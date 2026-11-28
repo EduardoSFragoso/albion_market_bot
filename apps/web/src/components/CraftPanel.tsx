@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
+import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, getRecipe } from '@albion/core';
 import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
 import { api, type CraftResponse } from '../api';
 import type { Locale } from '../i18n';
@@ -20,6 +21,10 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [rrrMode, setRrrMode] = useState<'base' | 'bonus' | 'caerleon' | 'custom'>('base');
   const [rrr, setRrr] = useState(0.152);
   const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
+  const [plannedQuantity, setPlannedQuantity] = useState(1);
+  const [masteryLevel, setMasteryLevel] = useState(0);
+  const [masteryProgress, setMasteryProgress] = useState(0);
+  const [targetMastery, setTargetMastery] = useState(1);
   const tax = premium ? 4 : 8;
   const fee = premium ? 1.5 : 2.5;
   const [data, setData] = useState<CraftResponse | null>(null);
@@ -44,6 +49,13 @@ export default function CraftPanel({ item, locale, premium }: Props) {
 
   const r = data?.result;
   const profitable = (r?.profit ?? 0) > 0;
+  const baseFame = craftingFamePerItem(item.id);
+  const famePerItem = baseFame === null ? null : baseFame * (premium ? 1.5 : 1);
+  const famePerCraftAction = famePerItem === null ? null : famePerItem * (getRecipe(item.id)?.amount ?? 1);
+  const fameNeeded = fameNeededToTargetMastery(item.cat, masteryLevel, targetMastery, masteryProgress);
+  const craftsNeeded = famePerCraftAction === null ? null : craftsForMasteryTarget(
+    item.cat, masteryLevel, targetMastery, masteryProgress, famePerCraftAction,
+  );
 
   return (
     <div className="space-y-4">
@@ -213,7 +225,44 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           )}
         </>
       )}
+
+      {baseFame !== null && (
+        <section className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div>
+            <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t(locale, 'craftFameTitle')}</h3>
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftFameHelp')}</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <NumberField label={t(locale, 'craftFameQuantity')} value={plannedQuantity} min={1} max={100000} onChange={setPlannedQuantity} />
+            <NumberField label={t(locale, 'craftMasteryCurrent')} value={masteryLevel} min={0} max={100} onChange={(v) => { setMasteryLevel(v); setTargetMastery((target) => Math.max(target, v)); }} />
+            <NumberField label={t(locale, 'craftMasteryProgress')} value={masteryProgress} min={0} max={100000000} onChange={setMasteryProgress} />
+            <NumberField label={t(locale, 'craftMasteryTarget')} value={targetMastery} min={masteryLevel} max={100} onChange={setTargetMastery} />
+          </div>
+          <div className="grid gap-3 sm:grid-cols-3">
+            <Card title={t(locale, 'craftFamePerItem')} value={fmt(famePerItem ?? 0)} />
+            <Card title={t(locale, 'craftFameForQuantity')} value={fmt((famePerItem ?? 0) * plannedQuantity)} />
+            <Card title={t(locale, 'craftFameRemaining')} value={fameNeeded === null ? '—' : fmt(fameNeeded)} sub={craftsNeeded === null ? undefined : `${fmt(craftsNeeded)} ${t(locale, 'craftActionsNeeded')}`} />
+          </div>
+          {fameNeeded === null && <p className="text-xs text-amber-600 dark:text-amber-400">{t(locale, 'craftFameUnsupported')}</p>}
+        </section>
+      )}
     </div>
+  );
+}
+
+function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+  return (
+    <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400">
+      <span className="mb-1 block">{label}</span>
+      <input
+        type="number" min={min} max={max} step={1} value={value}
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          if (Number.isFinite(next)) onChange(Math.min(max, Math.max(min, Math.floor(next))));
+        }}
+        className="h-10 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800 outline-none focus:border-amber-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
+      />
+    </label>
   );
 }
 
