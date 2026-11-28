@@ -211,6 +211,8 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 | 11 | Limite best-effort para `/api/*`: Worker interno + binding de serviço Pages; 60 unidades/60s/IP, `/rank` vale 10 | ✅ publicado e ativo (2026-11; PR #21, commit `a327a67`; smoke HTTPS `/api/search` = 200; sem teste de carga em produção) |
 | 12 | Privacidade do IP de saída do app AODP: considerar túnel dividido por aplicativo ou proxy explícito com falha fechada; adiado junto com a infraestrutura do servidor. Hoje as conexões HTTP do app saem diretamente e o AODP observa o IP de saída | pendência de longo prazo (não implementar sem retomar o tópico) |
 | 13 | Auditoria do catálogo em 2026-11-27: [relatório](docs/auditoria-catalogo-2026-11-27.md). Dump upstream mais recente gera 11.164 itens/9.041 receitas (+6/+2); 7 IDs do OpenAlbion não entram por falta de nomes no dump. JSONs gerados permanecem inalterados até revisão dos itens/receitas candidatos | revisão pendente |
+| 14 | Calculadora de fama de craft e estimativa de crafts até maestria: usar somente curvas/categorias e materiais com referência conhecida; Premium considera +50%; dados sem cobertura devem aparecer indisponíveis, sem estimativa silenciosa | em implementação (`codex/craft-fame-calculator`) |
+| 15 | Ideias futuras do site: calculadora de refino/transmutação e diários de trabalhadores; painel de preço do ouro com variação diária; trackers de dungeon/dano/loot/coleta; guia de personal island e guild island | backlog, sem escopo/ordem definidos |
 
 ## 8. Histórico estrutural
 

@@ -4,6 +4,7 @@ import {
   searchItems, getItem, getRecipe, displayName, expandRecipeTree,
   calcBestFlip, calcCraft, rankUniverse, scoreCraftItem,
   compareEnchants, craftMaterialCost, enchantFamilyIds,
+  craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget,
 } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
 
@@ -28,6 +29,30 @@ const mk = (item: string, city: string, sell: number, buy: number, stale = false
 };
 
 // ---- search / items ----
+eq(craftingFamePerItem('T4_BAG') ?? 0, 360, 'fama base por Bolsa do Adepto');
+eq(craftingFamePerItem('T4_BAG@3') ?? 0, 2880, 'fama encantada por Bolsa do Adepto .3');
+eq(craftingFamePerItem('T5_BAG') ?? 0, 1440, 'tabela: Bolsa T5.0');
+eq(craftingFamePerItem('T6_BAG') ?? 0, 4320, 'tabela: Bolsa T6.0');
+eq(craftingFamePerItem('T7_BAG') ?? 0, 10320, 'tabela: Bolsa T7.0');
+eq(craftingFamePerItem('T8_BAG') ?? 0, 22320, 'tabela: Bolsa T8.0');
+eq(craftingFamePerItem('T8_BAG@4') ?? 0, 357120, 'tabela: Bolsa T8.4');
+eq(craftingFamePerItem('T4_MAIN_SWORD') ?? 0, 540, 'tabela: arma de uma mão T4.0');
+eq(craftingFamePerItem('T4_2H_BOW') ?? 0, 720, 'tabela: arma de duas mãos T4.0');
+eq(craftingFamePerItem('T4_ARMOR_CLOTH_SET1') ?? 0, 360, 'tabela: armadura T4.0');
+eq(craftingFamePerItem('T4_HEAD_CLOTH_SET1') ?? 0, 180, 'tabela: capacete T4.0');
+eq(craftingFamePerItem('T4_SHOES_CLOTH_SET1') ?? 0, 180, 'tabela: botas T4.0');
+eq(craftingFamePerItem('T4_CAPE') ?? 0, 180, 'tabela: capa T4.0');
+eq(craftingFamePerItem('T4_OFF_BOOK') ?? 0, 180, 'tabela: off-hand T4.0');
+eq(craftingFamePerItem('T4_MAIN_ROCKMACE_KEEPER') ?? 0, 594, 'fator de artefato na fama de craft');
+eq(fameNeededToTargetMastery('bags', 0, 1, 0) ?? 0, 7212, 'fama exata de Maestria da Bolsa nível 0→1');
+eq(fameNeededToTargetMastery('bags', 0, 100, 0) ?? 0, 6439736, 'curva completa de Maestria da Bolsa');
+eq(fameNeededToTargetMastery('weapons', 0, 100, 0) ?? 0, 12879472, 'curva de maestria de armas é o dobro da bolsa');
+eq(fameNeededToTargetMastery('head', 0, 100, 0) ?? 0, 3219897, 'curva de maestria de capacetes aplica arredondamento por nível');
+eq(fameNeededToTargetMastery('bags', 0, 1, 1000) ?? 0, 6212, 'desconta fama já acumulada no nível atual');
+assert(fameNeededToTargetMastery('crafting', 0, 1, 0) === null, 'categoria sem curva não gera estimativa');
+assert(fameNeededToTargetMastery('bags', 0, 1, 7212) === null, 'progresso acima do nível atual é rejeitado');
+eq(craftsForMasteryTarget('bags', 0, 1, 0, 540) ?? 0, 14, 'crafts necessários com Premium para Maestria 0→1');
+
 const r1 = searchItems('bolsa adepto .1', { locale: 'pt', limit: 3 });
 assert(r1[0]?.id === 'T4_BAG@1', 'search PT com hint de encantamento', r1.map((i) => i.id).join(','));
 const r2 = searchItems('adept bag', { locale: 'en', limit: 5 });
