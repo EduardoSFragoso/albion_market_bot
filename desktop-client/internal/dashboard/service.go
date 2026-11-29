@@ -73,8 +73,8 @@ func (s *DashboardService) GetMarketArchive(search, locationID, region string, l
 }
 
 // GetMarketArchiveFiltered returns a bounded view using item, location, region,
-// and local calendar-date filters. The end date is inclusive in the UI.
-func (s *DashboardService) GetMarketArchiveFiltered(itemID, locationID, region, fromDate, toDate string, limit int) marketarchive.Result {
+// quality, and local calendar-date filters. The end date is inclusive in the UI.
+func (s *DashboardService) GetMarketArchiveFiltered(itemID, locationID, region, fromDate, toDate string, qualityLevel, limit int) marketarchive.Result {
 	if s.Archive == nil {
 		return marketarchive.Result{Error: "Local market archive is unavailable."}
 	}
@@ -82,6 +82,10 @@ func (s *DashboardService) GetMarketArchiveFiltered(itemID, locationID, region, 
 	if err != nil {
 		return marketarchive.Result{Path: s.Archive.Path(), Error: err.Error()}
 	}
+	if qualityLevel < 0 || qualityLevel > 5 {
+		return marketarchive.Result{Path: s.Archive.Path(), Error: "invalid quality filter"}
+	}
+	filter.QualityLevel = qualityLevel
 	result, err := s.Archive.QueryFiltered(filter, limit)
 	if err != nil {
 		return marketarchive.Result{Path: s.Archive.Path(), Error: err.Error()}
@@ -90,7 +94,7 @@ func (s *DashboardService) GetMarketArchiveFiltered(itemID, locationID, region, 
 }
 
 // ExportMarketArchiveCSV writes all records matching the supplied filters.
-func (s *DashboardService) ExportMarketArchiveCSV(destination, itemID, locationID, region, fromDate, toDate string) (marketarchive.ExportResult, error) {
+func (s *DashboardService) ExportMarketArchiveCSV(destination, itemID, locationID, region, fromDate, toDate string, qualityLevel int) (marketarchive.ExportResult, error) {
 	if s.Archive == nil {
 		return marketarchive.ExportResult{}, errors.New("Local market archive is unavailable.")
 	}
@@ -98,6 +102,10 @@ func (s *DashboardService) ExportMarketArchiveCSV(destination, itemID, locationI
 	if err != nil {
 		return marketarchive.ExportResult{}, err
 	}
+	if qualityLevel < 0 || qualityLevel > 5 {
+		return marketarchive.ExportResult{}, errors.New("invalid quality filter")
+	}
+	filter.QualityLevel = qualityLevel
 	return s.Archive.ExportCSV(destination, filter)
 }
 

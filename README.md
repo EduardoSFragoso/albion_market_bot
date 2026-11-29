@@ -125,6 +125,8 @@ Depois disso o bot responde `/preco T4_BAG`, `/craft item:T5_CLOTH`, `/lucro ite
 - [x] Guia para contribuir scans com o cliente da comunidade (leitura passiva; execução manual na máquina do usuário, sem daemon próprio): [docs/scan-daemon.md](docs/scan-daemon.md)
 - [x] Rank de melhores flushes/crafts entre vários itens (tipo ScanAlbion) — aba Oportunidades no site + `/oportunidades` no bot
 - [x] Lucro de encantamento comparando comprar pronto vs. craftar .0/.1/.2 — aba Encantamento no site + `/encantamento` no bot
+- [x] Arquivo local do app: filtra por qualidade e compara o menor preço histórico com Normal para o mesmo item, local e tipo de ordem.
+- [ ] Trackers locais de dungeon, dano, loot e coleta — dependem de fixtures reais mascaradas; plano em [docs/trackers-desktop-client.md](docs/trackers-desktop-client.md).
 
 ## Créditos e licenças
 

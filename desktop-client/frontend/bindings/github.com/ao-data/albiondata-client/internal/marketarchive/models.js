@@ -153,6 +153,80 @@ export class ExportResult {
 }
 
 /**
+ * QualityPriceDifference compares each quality's lowest observed price with
+ * quality Normal for the same item, location, order type, and date range.
+ */
+export class QualityPriceDifference {
+    /**
+     * Creates a new QualityPriceDifference instance.
+     * @param {Partial<QualityPriceDifference>} [$$source = {}] - The source object to create the QualityPriceDifference.
+     */
+    constructor($$source = {}) {
+        if (!("ItemID" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["ItemID"] = "";
+        }
+        if (!("LocationID" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["LocationID"] = "";
+        }
+        if (!("AuctionType" in $$source)) {
+            /**
+             * @member
+             * @type {string}
+             */
+            this["AuctionType"] = "";
+        }
+        if (!("QualityLevel" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["QualityLevel"] = 0;
+        }
+        if (!("LowestPrice" in $$source)) {
+            /**
+             * @member
+             * @type {number}
+             */
+            this["LowestPrice"] = 0;
+        }
+        if (!("DifferenceSilver" in $$source)) {
+            /**
+             * @member
+             * @type {number | null}
+             */
+            this["DifferenceSilver"] = null;
+        }
+        if (!("DifferencePercent" in $$source)) {
+            /**
+             * @member
+             * @type {number | null}
+             */
+            this["DifferencePercent"] = null;
+        }
+
+        Object.assign(this, $$source);
+    }
+
+    /**
+     * Creates a new QualityPriceDifference instance from a string or object.
+     * @param {any} [$$source = {}]
+     * @returns {QualityPriceDifference}
+     */
+    static createFrom($$source = {}) {
+        let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
+        return new QualityPriceDifference(/** @type {Partial<QualityPriceDifference>} */($$parsedSource));
+    }
+}
+
+/**
  * Result contains the newest matching records and the total number of matches.
  */
 export class Result {
@@ -167,6 +241,13 @@ export class Result {
              * @type {Entry[]}
              */
             this["Orders"] = [];
+        }
+        if (!("QualityDifferences" in $$source)) {
+            /**
+             * @member
+             * @type {QualityPriceDifference[]}
+             */
+            this["QualityDifferences"] = [];
         }
         if (!("Total" in $$source)) {
             /**
@@ -207,9 +288,13 @@ export class Result {
      */
     static createFrom($$source = {}) {
         const $$createField0_0 = $$createType1;
+        const $$createField1_0 = $$createType3;
         let $$parsedSource = typeof $$source === 'string' ? JSON.parse($$source) : $$source;
         if ("Orders" in $$parsedSource) {
             $$parsedSource["Orders"] = $$createField0_0($$parsedSource["Orders"]);
+        }
+        if ("QualityDifferences" in $$parsedSource) {
+            $$parsedSource["QualityDifferences"] = $$createField1_0($$parsedSource["QualityDifferences"]);
         }
         return new Result(/** @type {Partial<Result>} */($$parsedSource));
     }
@@ -218,3 +303,5 @@ export class Result {
 // Private type creation functions
 const $$createType0 = Entry.createFrom;
 const $$createType1 = $Create.Array($$createType0);
+const $$createType2 = QualityPriceDifference.createFrom;
+const $$createType3 = $Create.Array($$createType2);

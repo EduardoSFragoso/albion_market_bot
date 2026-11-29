@@ -10,6 +10,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -54,11 +55,24 @@ type Entry struct {
 
 // Result contains the newest matching records and the total number of matches.
 type Result struct {
-	Orders       []Entry
-	Total        int64
-	InvalidLines int64
-	Path         string
-	Error        string
+	Orders             []Entry
+	QualityDifferences []QualityPriceDifference
+	Total              int64
+	InvalidLines       int64
+	Path               string
+	Error              string
+}
+
+// QualityPriceDifference compares each quality's lowest observed price with
+// quality Normal for the same item, location, order type, and date range.
+type QualityPriceDifference struct {
+	ItemID            string
+	LocationID        string
+	AuctionType       string
+	QualityLevel      int
+	LowestPrice       int
+	DifferenceSilver  *int
+	DifferencePercent *float64
 }
 
 // QueryFilter selects archive records. From is inclusive and Before is exclusive.
@@ -66,6 +80,7 @@ type QueryFilter struct {
 	ItemID        string
 	Location      string
 	Region        string
+	QualityLevel  int // 0 means all qualities; otherwise 1–5.
 	From          *time.Time
 	Before        *time.Time
 	searchAll     bool
@@ -289,7 +304,99 @@ func (s *Store) QueryFiltered(filter QueryFilter, limit int) (Result, error) {
 		index := (result.Total - 1 - i) % int64(limit)
 		result.Orders = append(result.Orders, window[index])
 	}
+	if err := s.addQualityDifferences(&result, filter); err != nil {
+		return Result{}, err
+	}
 	return result, nil
+}
+
+type qualityGroup struct {
+	itemID      string
+	locationID  string
+	auctionType string
+}
+
+func (s *Store) addQualityDifferences(result *Result, filter QueryFilter) error {
+	groups := make(map[qualityGroup]struct{}, len(result.Orders))
+	for _, entry := range result.Orders {
+		groups[qualityGroup{entry.ItemID, entry.LocationID, entry.AuctionType}] = struct{}{}
+	}
+	if len(groups) == 0 {
+		return nil
+	}
+
+	// Read only the five price buckets for groups on this page. This second
+	// streaming pass keeps memory bounded even for a large 30-day archive.
+	prices := make(map[qualityGroup]map[int]int, len(groups))
+	file, err := os.Open(s.path)
+	if errors.Is(err, os.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	defer file.Close()
+
+	scanner := bufio.NewScanner(file)
+	scanner.Buffer(make([]byte, 64*1024), maxRecordSize)
+	for scanner.Scan() {
+		var entry Entry
+		if json.Unmarshal(scanner.Bytes(), &entry) != nil || !matchesBaseFilter(entry, filter) || entry.QualityLevel < 1 || entry.QualityLevel > 5 || entry.Price <= 0 {
+			continue
+		}
+		group := qualityGroup{entry.ItemID, entry.LocationID, entry.AuctionType}
+		if _, wanted := groups[group]; !wanted {
+			continue
+		}
+		byQuality := prices[group]
+		if byQuality == nil {
+			byQuality = make(map[int]int, 5)
+			prices[group] = byQuality
+		}
+		if previous, exists := byQuality[entry.QualityLevel]; !exists || entry.Price < previous {
+			byQuality[entry.QualityLevel] = entry.Price
+		}
+	}
+	if err := scanner.Err(); err != nil {
+		return err
+	}
+
+	orderedGroups := make([]qualityGroup, 0, len(prices))
+	for group := range prices {
+		orderedGroups = append(orderedGroups, group)
+	}
+	sort.Slice(orderedGroups, func(i, j int) bool {
+		if orderedGroups[i].itemID != orderedGroups[j].itemID {
+			return orderedGroups[i].itemID < orderedGroups[j].itemID
+		}
+		if orderedGroups[i].locationID != orderedGroups[j].locationID {
+			return orderedGroups[i].locationID < orderedGroups[j].locationID
+		}
+		return orderedGroups[i].auctionType < orderedGroups[j].auctionType
+	})
+	for _, group := range orderedGroups {
+		byQuality := prices[group]
+		basePrice, hasNormal := byQuality[1]
+		qualities := make([]int, 0, len(byQuality))
+		for quality := range byQuality {
+			qualities = append(qualities, quality)
+		}
+		sort.Ints(qualities)
+		for _, quality := range qualities {
+			comparison := QualityPriceDifference{
+				ItemID: group.itemID, LocationID: group.locationID, AuctionType: group.auctionType,
+				QualityLevel: quality, LowestPrice: byQuality[quality],
+			}
+			if hasNormal {
+				difference := byQuality[quality] - basePrice
+				percent := float64(difference) / float64(basePrice) * 100
+				comparison.DifferenceSilver = &difference
+				comparison.DifferencePercent = &percent
+			}
+			result.QualityDifferences = append(result.QualityDifferences, comparison)
+		}
+	}
+	return nil
 }
 
 // ExportCSV writes every matching record, streaming from the archive so large
@@ -396,6 +503,13 @@ func normalizeFilter(filter QueryFilter) QueryFilter {
 }
 
 func matchesFilter(entry Entry, filter QueryFilter) bool {
+	if !matchesBaseFilter(entry, filter) {
+		return false
+	}
+	return filter.QualityLevel == 0 || entry.QualityLevel == filter.QualityLevel
+}
+
+func matchesBaseFilter(entry Entry, filter QueryFilter) bool {
 	if filter.Location != "" {
 		if filter.exactLocation && !strings.EqualFold(entry.LocationID, filter.Location) {
 			return false

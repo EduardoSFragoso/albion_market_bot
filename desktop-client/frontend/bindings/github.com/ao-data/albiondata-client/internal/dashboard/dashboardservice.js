@@ -33,10 +33,11 @@ import * as $models from "./models.js";
  * @param {string} region
  * @param {string} fromDate
  * @param {string} toDate
+ * @param {number} qualityLevel
  * @returns {$CancellablePromise<marketarchive$0.ExportResult>}
  */
-export function ExportMarketArchiveCSV(destination, itemID, locationID, region, fromDate, toDate) {
-    return $Call.ByID(125597401, destination, itemID, locationID, region, fromDate, toDate).then(/** @type {($result: any) => any} */(($result) => {
+export function ExportMarketArchiveCSV(destination, itemID, locationID, region, fromDate, toDate, qualityLevel) {
+    return $Call.ByID(125597401, destination, itemID, locationID, region, fromDate, toDate, qualityLevel).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType0($result);
     }));
 }
@@ -57,17 +58,18 @@ export function GetMarketArchive(search, locationID, region, limit) {
 
 /**
  * GetMarketArchiveFiltered returns a bounded view using item, location, region,
- * and local calendar-date filters. The end date is inclusive in the UI.
+ * quality, and local calendar-date filters. The end date is inclusive in the UI.
  * @param {string} itemID
  * @param {string} locationID
  * @param {string} region
  * @param {string} fromDate
  * @param {string} toDate
+ * @param {number} qualityLevel
  * @param {number} limit
  * @returns {$CancellablePromise<marketarchive$0.Result>}
  */
-export function GetMarketArchiveFiltered(itemID, locationID, region, fromDate, toDate, limit) {
-    return $Call.ByID(687124116, itemID, locationID, region, fromDate, toDate, limit).then(/** @type {($result: any) => any} */(($result) => {
+export function GetMarketArchiveFiltered(itemID, locationID, region, fromDate, toDate, qualityLevel, limit) {
+    return $Call.ByID(687124116, itemID, locationID, region, fromDate, toDate, qualityLevel, limit).then(/** @type {($result: any) => any} */(($result) => {
         return $$createType1($result);
     }));
 }

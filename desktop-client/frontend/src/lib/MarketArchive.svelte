@@ -16,6 +16,7 @@
   let search = $state('');
   let locationID = $state('');
   let region = $state('');
+  let qualityLevel = $state('0');
   let fromDate = $state('');
   let toDate = $state('');
   let itemNames = $state({});
@@ -65,7 +66,7 @@
     const currentID = ++requestID;
     loading = true;
     try {
-      const next = await DashboardService.GetMarketArchiveFiltered(search, locationID, region, fromDate, toDate, pageSize);
+      const next = await DashboardService.GetMarketArchiveFiltered(search, locationID, region, fromDate, toDate, Number(qualityLevel), pageSize);
       if (currentID === requestID) result = next;
     } catch (error) {
       if (currentID === requestID) {
@@ -81,6 +82,22 @@
     return Number.isNaN(date.getTime())
       ? value
       : date.toLocaleString($language === 'en' ? 'en-US' : 'pt-BR');
+  }
+
+  function findQualityDifference(entry) {
+    return result.QualityDifferences?.find((comparison) =>
+      comparison.ItemID === entry.ItemID
+      && comparison.LocationID === entry.LocationID
+      && comparison.AuctionType === entry.AuctionType
+      && comparison.QualityLevel === entry.QualityLevel,
+    );
+  }
+
+  function formatQualityDifference(comparison) {
+    if (comparison.DifferenceSilver === null || comparison.DifferencePercent === null) return $t('archive.qualityNoNormal');
+    const silver = comparison.DifferenceSilver;
+    const sign = silver > 0 ? '+' : '';
+    return `${sign}${silverFormat.format(silver)} (${sign}${comparison.DifferencePercent.toFixed(1)}%)`;
   }
 
   async function copyPath() {
@@ -102,7 +119,7 @@
     exporting = true;
     try {
       const exported = await DashboardService.ExportMarketArchiveCSV(
-        destination, search, locationID, region, fromDate, toDate,
+        destination, search, locationID, region, fromDate, toDate, Number(qualityLevel),
       );
       exportMessage = $t('archive.exported', { count: silverFormat.format(exported.Exported) });
     } catch {
@@ -143,6 +160,15 @@
       </select>
     </label>
     <label>
+      <span>{$t('archive.qualityFilter')}</span>
+      <select bind:value={qualityLevel} onchange={load}>
+        <option value="0">{$t('archive.all')}</option>
+        {#each [1, 2, 3, 4, 5] as quality}
+          <option value={String(quality)}>{formatQuality(quality, $t)}</option>
+        {/each}
+      </select>
+    </label>
+    <label>
       <span>{$t('archive.fromDate')}</span>
       <input type="date" bind:value={fromDate} onchange={load} />
     </label>
@@ -151,6 +177,8 @@
       <input type="date" bind:value={toDate} onchange={load} />
     </label>
   </div>
+
+  <p class="quality-help">{$t('archive.qualityDifferenceHelp')}</p>
 
   <div class="summary">
     <span><strong>{silverFormat.format(result.Total)}</strong> {$t('archive.recordsNoun')}</span>
@@ -179,11 +207,13 @@
             <th>{$t('archive.quantity')}</th>
             <th>{$t('archive.unitPrice')}</th>
             <th>{$t('archive.quality')}</th>
+            <th>{$t('archive.qualityLowestPrice')}</th>
             <th>{$t('archive.enchantment')}</th>
           </tr>
         </thead>
         <tbody>
           {#each result.Orders as entry (`${entry.ID}-${entry.CapturedAt}-${entry.ItemID}`)}
+            {@const comparison = findQualityDifference(entry)}
             <tr>
               <td>{formatDate(entry.CapturedAt)}</td>
               <td class="location">
@@ -198,6 +228,12 @@
               <td>{silverFormat.format(entry.Amount)}</td>
               <td>{silverFormat.format(entry.Price)}</td>
               <td>{formatQuality(entry.QualityLevel, $t)}</td>
+              <td class="quality-difference">
+                {#if comparison}
+                  <span>{silverFormat.format(comparison.LowestPrice)}</span>
+                  <small>{formatQualityDifference(comparison)}</small>
+                {:else}—{/if}
+              </td>
               <td>{formatEnchantment(entry.EnchantmentLevel, $t)}</td>
             </tr>
           {/each}
@@ -271,7 +307,7 @@
   }
   .filters {
     display: grid;
-    grid-template-columns: minmax(12rem, 2fr) minmax(8rem, 1fr) minmax(7rem, 0.8fr) repeat(2, minmax(8rem, 1fr));
+    grid-template-columns: minmax(12rem, 2fr) minmax(8rem, 1fr) repeat(2, minmax(7rem, 0.8fr)) repeat(2, minmax(8rem, 1fr));
     gap: 0.65rem;
   }
   .filters label,
@@ -299,6 +335,11 @@
   .summary {
     color: var(--text-muted);
     font-size: 0.76rem;
+  }
+  .quality-help {
+    margin-top: -0.5rem;
+    color: var(--text-faint);
+    font-size: 0.68rem;
   }
   .summary > span:first-child { margin-right: auto; }
   .summary strong {
@@ -358,6 +399,18 @@
   }
   td.location {
     font-family: var(--font-body);
+  }
+  td.quality-difference {
+    font-family: var(--font-mono);
+  }
+  td.quality-difference span,
+  td.quality-difference small {
+    display: block;
+  }
+  td.quality-difference small {
+    margin-top: 0.2rem;
+    color: var(--text-faint);
+    font-size: 0.64rem;
   }
   .empty,
   .notice {

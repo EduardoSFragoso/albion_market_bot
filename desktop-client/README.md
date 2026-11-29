@@ -15,7 +15,11 @@ Albion Online Data Project (AODP), ferramenta comunitária.
 - Mostra até 200 ordens mais recentes por consulta, com nomes de itens no idioma
   selecionado quando o banco gerado do core está disponível, código original,
   tipo da ordem, qualidade, encantamento, cidade/local, servidor, preço em
-  prata e filtros por item, cidade/local, servidor e intervalo de datas.
+  prata e filtros por item, cidade/local, servidor, intervalo de datas e
+  qualidade. A tabela mostra o menor preço capturado no período por qualidade
+  e a diferença em prata e percentual para a qualidade Normal, no mesmo item,
+  local e tipo de ordem. É uma comparação histórica da amostra local, não uma
+  cotação atual; sem preço Normal no período, a diferença fica indisponível.
 - Exporta todas as ordens que correspondem aos filtros para CSV, mesmo quando a
   tabela mostra apenas as 200 mais recentes.
 - Os índices PT-BR e EN são arquivos JSON estáticos separados; o painel carrega
