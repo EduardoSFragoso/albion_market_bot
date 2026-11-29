@@ -24,6 +24,14 @@ export const RRR_PRESETS = {
   caerleon: 0.435,
 } as const;
 
+/** Applies Albion's +59 production bonus from Focus to a base resource return rate. */
+export function resourceReturnRateWithFocus(rrr: number): number {
+  if (!Number.isFinite(rrr) || rrr < 0 || rrr >= 1) throw new RangeError('invalid resource return rate');
+  const productionBonus = rrr / (1 - rrr);
+  const focusedBonus = productionBonus + 0.59;
+  return focusedBonus / (1 + focusedBonus);
+}
+
 export const SALES_TAX = { base: 8, premium: 4 } as const;
 export const SETUP_FEE = { base: 2.5, premium: 1.5 } as const;
 

@@ -63,3 +63,20 @@ test('rejeita chamadas únicas acima do teto em voo', async (t) => {
   assert.equal(calls, 64);
   assert.equal(results.filter((result) => result.status === 'rejected').length, 1);
 });
+
+test('interrompe a consulta quando o AODP não responde no prazo', async (t) => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options = {}) => {
+    if (!options.signal) return response;
+    return new Promise((_, reject) => {
+      if (options.signal.aborted) reject(options.signal.reason);
+      else options.signal.addEventListener('abort', () => reject(options.signal.reason), { once: true });
+    });
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  await assert.rejects(
+    fetchPrices('west', ['T4_CACHE_TIMEOUT_AUDIT'], { timeoutMs: 5 }),
+    { name: 'TimeoutError' },
+  );
+});

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
-import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, getRecipe } from '@albion/core';
+import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, getRecipe, resourceReturnRateWithFocus } from '@albion/core';
 import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
 import { api, type CraftResponse } from '../api';
 import type { Locale } from '../i18n';
@@ -20,6 +20,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [sellCity, setSellCity] = useState('Black Market');
   const [rrrMode, setRrrMode] = useState<'base' | 'bonus' | 'caerleon' | 'custom'>('base');
   const [rrr, setRrr] = useState(0.152);
+  const [useFocus, setUseFocus] = useState(false);
   const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
   const [plannedQuantity, setPlannedQuantity] = useState(1);
   const [masteryLevel, setMasteryLevel] = useState(0);
@@ -27,6 +28,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [targetMastery, setTargetMastery] = useState(1);
   const tax = premium ? 4 : 8;
   const fee = premium ? 1.5 : 2.5;
+  const effectiveRrr = useFocus ? resourceReturnRateWithFocus(rrr) : rrr;
   const [data, setData] = useState<CraftResponse | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -34,11 +36,11 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   useEffect(() => {
     let alive = true;
     setState('loading');
-    api.craft({ item: item.id, buyCity, sellCity, rrr, buyMode, salesTax: tax, setupFee: fee })
+    api.craft({ item: item.id, buyCity, sellCity, rrr: effectiveRrr, buyMode, salesTax: tax, setupFee: fee })
       .then((d) => { if (alive) { setData(d); setState('ok'); } })
       .catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
     return () => { alive = false; };
-  }, [item.id, buyCity, sellCity, rrr, buyMode, tax, fee]);
+  }, [item.id, buyCity, sellCity, effectiveRrr, buyMode, tax, fee]);
 
   const sel = 'h-10 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-800 outline-none focus:border-amber-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200';
   const label = 'mb-1 flex h-9 items-end text-xs leading-4 font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400';
@@ -73,7 +75,13 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           </select>
         </div>
         <div>
-          <label className={label}>{t(locale, 'returnRate')}</label>
+          <div className="mb-1 flex min-h-9 items-end justify-between gap-2">
+            <label className={label}>{t(locale, 'returnRate')}</label>
+            <label className="mb-1 flex shrink-0 items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
+              <input type="checkbox" checked={useFocus} onChange={(e) => setUseFocus(e.target.checked)} className="accent-amber-500" />
+              {t(locale, 'useFocus')}
+            </label>
+          </div>
           <select
             value={rrrMode}
             onChange={(e) => {
@@ -90,6 +98,11 @@ export default function CraftPanel({ item, locale, premium }: Props) {
             <option value="caerleon">{t(locale, 'rrrCaerleon')}</option>
             <option value="custom">{t(locale, 'custom')}</option>
           </select>
+          {useFocus && (
+            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+              {t(locale, 'focusRrr').replace('{rrr}', `${new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(effectiveRrr * 100)}%`)}
+            </p>
+          )}
         </div>
         <div className="min-w-0">
           <label className={label}>{t(locale, 'buyMode')}</label>
@@ -235,7 +248,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <NumberField label={t(locale, 'craftFameQuantity')} value={plannedQuantity} min={1} max={100000} onChange={setPlannedQuantity} />
             <NumberField label={t(locale, 'craftMasteryCurrent')} value={masteryLevel} min={0} max={100} onChange={(v) => { setMasteryLevel(v); setTargetMastery((target) => Math.max(target, v)); }} />
-            <NumberField label={t(locale, 'craftMasteryProgress')} value={masteryProgress} min={0} max={100000000} onChange={setMasteryProgress} />
+            <NumberField label={t(locale, 'craftMasteryProgress')} help={t(locale, 'craftMasteryProgressHelp')} value={masteryProgress} min={0} max={100000000} onChange={setMasteryProgress} />
             <NumberField label={t(locale, 'craftMasteryTarget')} value={targetMastery} min={masteryLevel} max={100} onChange={setTargetMastery} />
           </div>
           <div className="grid gap-3 sm:grid-cols-3">
@@ -250,7 +263,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   );
 }
 
-function NumberField({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
+function NumberField({ label, help, value, min, max, onChange }: { label: string; help?: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
   return (
     <label className="block text-xs font-medium text-zinc-500 dark:text-zinc-400">
       <span className="mb-1 block">{label}</span>
@@ -262,6 +275,7 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
         }}
         className="h-10 w-full rounded-md border border-zinc-300 bg-white px-2.5 text-sm text-zinc-800 outline-none focus:border-amber-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200"
       />
+      {help && <span className="mt-1 block text-[11px] leading-4 font-normal normal-case tracking-normal text-zinc-400">{help}</span>}
     </label>
   );
 }
