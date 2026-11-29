@@ -29,6 +29,11 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const tax = premium ? 4 : 8;
   const fee = premium ? 1.5 : 2.5;
   const effectiveRrr = useFocus ? resourceReturnRateWithFocus(rrr) : rrr;
+  const formatRrr = (value: number) => `${new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(value * 100)}%`;
+  const rrrOption = (key: string, value: number) => {
+    const label = t(locale, key).replace(/\s*\([^()]*\)\s*$/, '');
+    return `${label} (${formatRrr(useFocus ? resourceReturnRateWithFocus(value) : value)})`;
+  };
   const [data, setData] = useState<CraftResponse | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [error, setError] = useState('');
@@ -90,16 +95,11 @@ export default function CraftPanel({ item, locale, premium }: Props) {
             }}
             className={`${sel} w-full min-w-0`}
           >
-            <option value="base">{t(locale, 'rrrBase')}</option>
-            <option value="bonus">{t(locale, 'rrrBonus')}</option>
-            <option value="caerleon">{t(locale, 'rrrCaerleon')}</option>
-            <option value="custom">{t(locale, 'custom')}</option>
+            <option value="base">{rrrOption('rrrBase', 0.152)}</option>
+            <option value="bonus">{rrrOption('rrrBonus', 0.248)}</option>
+            <option value="caerleon">{rrrOption('rrrCaerleon', 0.435)}</option>
+            <option value="custom">{rrrOption('custom', rrr)}</option>
           </select>
-          {useFocus && (
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
-              {t(locale, 'focusRrr').replace('{rrr}', `${new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(effectiveRrr * 100)}%`)}
-            </p>
-          )}
         </div>
         <div className="min-w-0">
           <label className={label}>{t(locale, 'buyMode')}</label>
@@ -124,14 +124,14 @@ export default function CraftPanel({ item, locale, premium }: Props) {
         />
       )}
 
-      {state === 'loading' && <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'loading')}</p>}
+      {state === 'loading' && !data && <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'loading')}</p>}
       {state === 'error' && <p className="py-6 text-center text-sm text-red-600">{t(locale, 'error')}: {error}</p>}
 
-      {state === 'ok' && data?.error === 'no-recipe' && (
+      {data?.error === 'no-recipe' && (
         <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'noRecipe')}</p>
       )}
 
-      {state === 'ok' && r && !r.ok && r.reason === 'missing-price' && (
+      {data && r && !r.ok && r.reason === 'missing-price' && (
         <p className="py-6 text-center text-sm text-amber-600 dark:text-amber-400">
           ⚠️ {t(locale, 'craftNoEstimate')}{' '}
           {[...r.missingCities.map((id) => {
@@ -141,7 +141,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
         </p>
       )}
 
-      {state === 'ok' && r?.ok && (
+      {data && r?.ok && (
         <div className="grid gap-3 sm:grid-cols-4">
             <Card title={t(locale, 'materialCost')} value={fmt(r.totalCost)} sub={`≈ ${fmt(r.totalCost / r.amountPerCraft)} ${t(locale, 'perUnit')}`} />
             <Card title={t(locale, 'revenue')} value={fmt(r.revenue)} sub={`${fmt(r.salePrice)} × ${r.amountPerCraft}`} />
@@ -158,7 +158,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
         </div>
       )}
 
-      {state === 'ok' && data?.recipe && (
+      {data?.recipe && (
         <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
           <div className="flex flex-wrap items-start justify-between gap-3">
             <div>
@@ -170,11 +170,6 @@ export default function CraftPanel({ item, locale, premium }: Props) {
               {t(locale, 'useFocus')}
             </label>
           </div>
-          {useFocus && (
-            <p className="-mt-2 text-xs text-zinc-500 dark:text-zinc-400">
-              {t(locale, 'focusRrr').replace('{rrr}', `${new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(effectiveRrr * 100)}%`)}
-            </p>
-          )}
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <NumberField label={t(locale, 'craftFameQuantity')} value={plannedQuantity} min={1} max={100000} onChange={setPlannedQuantity} />

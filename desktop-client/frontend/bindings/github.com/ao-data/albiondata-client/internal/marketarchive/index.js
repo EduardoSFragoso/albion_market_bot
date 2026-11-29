@@ -5,5 +5,6 @@
 export {
     Entry,
     ExportResult,
+    QualityPriceDifference,
     Result
 } from "./models.js";

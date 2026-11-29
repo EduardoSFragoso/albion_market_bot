@@ -47,6 +47,68 @@ func TestQueryFilteredMatchesItemCityAndInclusiveDateRange(t *testing.T) {
 	}
 }
 
+func TestQueryFilteredFiltersQualityAndComparesLowestPricesToNormal(t *testing.T) {
+	store, err := New(filepath.Join(t.TempDir(), "market-orders.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.now = func() time.Time { return time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC) }
+	appendOrders(t, store,
+		marketOrder{ID: 1, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 1, Price: 100},
+		marketOrder{ID: 2, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 1, Price: 80},
+		marketOrder{ID: 3, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 2, Price: 150},
+		marketOrder{ID: 4, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 2, Price: 120},
+		marketOrder{ID: 5, ItemID: "T4_BAG", LocationID: "Martlock Market", AuctionType: "offer", QualityLevel: 1, Price: 1},
+	)
+
+	result, err := store.QueryFiltered(QueryFilter{
+		ItemID: "T4_BAG", Location: "Thetford", QualityLevel: 2,
+	}, 200)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result.Total != 2 || len(result.Orders) != 2 {
+		t.Fatalf("QueryFiltered() quality 2 = total %d rows %d, want 2", result.Total, len(result.Orders))
+	}
+	for _, entry := range result.Orders {
+		if entry.QualityLevel != 2 {
+			t.Fatalf("QueryFiltered() returned quality %d, want 2", entry.QualityLevel)
+		}
+	}
+	if len(result.QualityDifferences) != 2 {
+		t.Fatalf("QualityDifferences() = %+v, want normal and good quality", result.QualityDifferences)
+	}
+	var good *QualityPriceDifference
+	for i := range result.QualityDifferences {
+		if result.QualityDifferences[i].QualityLevel == 2 {
+			good = &result.QualityDifferences[i]
+		}
+	}
+	if good == nil || good.LowestPrice != 120 || good.DifferenceSilver == nil || *good.DifferenceSilver != 40 || good.DifferencePercent == nil || *good.DifferencePercent != 50 {
+		t.Fatalf("quality 2 difference = %+v, want lowest 120 and +40 (+50%%) vs normal 80", good)
+	}
+}
+
+func TestExportCSVHonorsQualityFilter(t *testing.T) {
+	store, err := New(filepath.Join(t.TempDir(), "market-orders.jsonl"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	store.now = func() time.Time { return time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC) }
+	appendOrders(t, store,
+		marketOrder{ID: 1, ItemID: "T4_BAG", QualityLevel: 1, Price: 100},
+		marketOrder{ID: 2, ItemID: "T4_BAG", QualityLevel: 3, Price: 300},
+	)
+	path := filepath.Join(t.TempDir(), "quality.csv")
+	exported, err := store.ExportCSV(path, QueryFilter{QualityLevel: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exported.Exported != 1 {
+		t.Fatalf("ExportCSV() exported %d rows, want only quality 3", exported.Exported)
+	}
+}
+
 func TestExportCSVWritesEveryFilteredRowAndEscapesSpreadsheetFormula(t *testing.T) {
 	store, err := New(filepath.Join(t.TempDir(), "market-orders.jsonl"))
 	if err != nil {
