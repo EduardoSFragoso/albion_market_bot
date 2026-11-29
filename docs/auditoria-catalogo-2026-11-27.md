@@ -72,3 +72,24 @@ válidas. Nenhuma correção ou inclusão desses sete itens foi aplicada nesta a
 O código gerado continua inalterado. Antes de regenerar e publicar os dados, revisar os
 seis itens novos, as duas receitas de avatar e a ausência de tradução/receita das sete
 entradas cruzadas pelo OpenAlbion.
+
+## Atualização — scan local do mercado, 2026-11-29
+
+O mantenedor confirmou que o arquivo foi produzido pela leitura do mercado dentro do
+jogo, em Thetford. A análise local encontrou 305.046 registros válidos, todos no mesmo
+local, e 7.028 IDs distintos. A comparação com o índice versionado encontrou 69 IDs de
+mercado ausentes. O dump bruto, preços, ordens e identificadores de personagem não foram
+copiados para o repositório; somente a lista pública de IDs foi versionada como fixture.
+
+Os 69 IDs agora são indexados com os metadados disponíveis no dump comunitário. Quando a
+fonte não traz nome localizado, EN e PT usam o próprio ID, sem tradução inventada. A
+regeneração atual acrescenta 23 registros adicionais presentes no dump comunitário mais
+recente, que não são apresentados como observados no scan, e remove seis IDs incorretos
+`@1`–`@3` de extratos e molhos T1. O catálogo resultante contém 11.244 itens e 9.097
+receitas.
+
+O sanity do core confirma presença, nome, categoria e tier dos 69 IDs, além de verificar
+os IDs exatos de encantamento e que `_LEVEL` em itens intrínsecos não vira encantamento.
+O teste novo falhou contra o catálogo antigo por ausência e metadados incompletos e passou
+após a regeneração. A cobertura valida IDs e indexação; não afirma validar cada receita
+ou nome contra uma segunda fonte independente.
