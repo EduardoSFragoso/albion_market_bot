@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
-import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, getRecipe, resourceReturnRateWithFocus } from '@albion/core';
+import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus } from '@albion/core';
 import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
 import { api, type CraftResponse } from '../api';
 import type { Locale } from '../i18n';
@@ -53,7 +53,10 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const profitable = (r?.profit ?? 0) > 0;
   const baseFame = craftingFamePerItem(item.id);
   const famePerItem = baseFame === null ? null : baseFame * (premium ? 1.5 : 1);
-  const famePerCraftAction = famePerItem === null ? null : famePerItem * (getRecipe(item.id)?.amount ?? 1);
+  const famePerCraftAction = famePerItem === null ? null : famePerItem * (data?.recipe?.amount ?? getRecipe(item.id)?.amount ?? 1);
+  const plannedActions = craftActionsForQuantity(plannedQuantity, data?.recipe?.amount ?? getRecipe(item.id)?.amount ?? 1);
+  const plannedMaterialsCost = r?.ok ? r.totalCost * plannedActions : null;
+  const plannedFame = famePerCraftAction === null ? null : famePerCraftAction * plannedActions;
   const fameNeeded = fameNeededToTargetMastery(item.cat, masteryLevel, targetMastery, masteryProgress);
   const craftsNeeded = famePerCraftAction === null ? null : craftsForMasteryTarget(
     item.cat, masteryLevel, targetMastery, masteryProgress, famePerCraftAction,
@@ -75,13 +78,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           </select>
         </div>
         <div>
-          <div className="mb-1 flex min-h-9 items-end justify-between gap-2">
-            <label className={label}>{t(locale, 'returnRate')}</label>
-            <label className="mb-1 flex shrink-0 items-center gap-1.5 text-xs font-medium text-zinc-600 dark:text-zinc-300">
-              <input type="checkbox" checked={useFocus} onChange={(e) => setUseFocus(e.target.checked)} className="accent-amber-500" />
-              {t(locale, 'useFocus')}
-            </label>
-          </div>
+          <label className={label}>{t(locale, 'returnRate')}</label>
           <select
             value={rrrMode}
             onChange={(e) => {
@@ -145,8 +142,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
       )}
 
       {state === 'ok' && r?.ok && (
-        <>
-          <div className="grid gap-3 sm:grid-cols-4">
+        <div className="grid gap-3 sm:grid-cols-4">
             <Card title={t(locale, 'materialCost')} value={fmt(r.totalCost)} sub={`≈ ${fmt(r.totalCost / r.amountPerCraft)} ${t(locale, 'perUnit')}`} />
             <Card title={t(locale, 'revenue')} value={fmt(r.revenue)} sub={`${fmt(r.salePrice)} × ${r.amountPerCraft}`} />
             <Card
@@ -159,9 +155,44 @@ export default function CraftPanel({ item, locale, premium }: Props) {
               value={`${(r.profitPctOfCost * 100).toFixed(1)}%`}
               tone={profitable ? 'good' : 'bad'}
             />
+        </div>
+      )}
+
+      {state === 'ok' && data?.recipe && (
+        <section className="space-y-4 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t(locale, 'craftMaterialsFameTitle')}</h3>
+              <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftFameHelp')}</p>
+            </div>
+            <label className="flex shrink-0 items-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-200">
+              <input type="checkbox" checked={useFocus} onChange={(e) => setUseFocus(e.target.checked)} className="accent-amber-500" />
+              {t(locale, 'useFocus')}
+            </label>
+          </div>
+          {useFocus && (
+            <p className="-mt-2 text-xs text-zinc-500 dark:text-zinc-400">
+              {t(locale, 'focusRrr').replace('{rrr}', `${new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(effectiveRrr * 100)}%`)}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <NumberField label={t(locale, 'craftFameQuantity')} value={plannedQuantity} min={1} max={100000} onChange={setPlannedQuantity} />
+            <NumberField label={t(locale, 'craftMasteryCurrent')} value={masteryLevel} min={0} max={100} onChange={(v) => { setMasteryLevel(v); setTargetMastery((target) => Math.max(target, v)); }} />
+            <NumberField label={t(locale, 'craftMasteryProgress')} help={t(locale, 'craftMasteryProgressHelp')} value={masteryProgress} min={0} max={100000000} onChange={setMasteryProgress} />
+            <NumberField label={t(locale, 'craftMasteryTarget')} value={targetMastery} min={masteryLevel} max={100} onChange={setTargetMastery} />
           </div>
 
-          <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Card title={t(locale, 'craftPlannedCost')} value={plannedMaterialsCost === null ? '—' : fmt(plannedMaterialsCost)} sub={`${fmt(plannedActions)} ${t(locale, 'craftActionsForPlan')}`} />
+            <Card title={t(locale, 'craftFamePerItem')} value={famePerItem === null ? '—' : fmt(famePerItem)} />
+            <Card title={t(locale, 'craftFameForQuantity')} value={plannedFame === null ? '—' : fmt(plannedFame)} />
+            <Card title={t(locale, 'craftFameRemaining')} value={fameNeeded === null ? '—' : fmt(fameNeeded)} sub={craftsNeeded === null ? undefined : `${fmt(craftsNeeded)} ${t(locale, 'craftActionsNeeded')}`} />
+          </div>
+          {baseFame === null && <p className="text-xs text-amber-600 dark:text-amber-400">{t(locale, 'craftFameUnsupported')}</p>}
+
+          {r?.ok && (
+            <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
             <table className="w-full min-w-[560px] text-sm">
               <thead>
                 <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
@@ -195,14 +226,14 @@ export default function CraftPanel({ item, locale, premium }: Props) {
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-zinc-700 dark:text-zinc-300">
-                        {m.countPerCraft}
-                        <span className="ml-1 text-xs text-zinc-400">→ {m.effectiveCount.toFixed(1)}</span>
+                        {m.countPerCraft * plannedActions}
+                        <span className="ml-1 text-xs text-zinc-400">→ {(m.effectiveCount * plannedActions).toFixed(1)}</span>
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums text-zinc-700 dark:text-zinc-300">
                         {m.missingPrice ? <span className="text-red-500">?</span> : fmt(m.unitPrice)}
                       </td>
                       <td className="px-4 py-2.5 text-right tabular-nums font-medium text-zinc-800 dark:text-zinc-200">
-                        {m.missingPrice ? '—' : fmt(m.cost)}
+                        {m.missingPrice ? '—' : fmt(m.cost * plannedActions)}
                       </td>
                     </tr>
                   );
@@ -210,53 +241,36 @@ export default function CraftPanel({ item, locale, premium }: Props) {
                 {(data?.recipe?.silver ?? 0) > 0 && (
                   <tr key="recipe-silver" className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">
                     <td className="px-4 py-2.5 font-medium text-zinc-800 dark:text-zinc-200">{t(locale, 'recipeSilver')}</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums text-zinc-700 dark:text-zinc-300">1</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums text-zinc-700 dark:text-zinc-300">{plannedActions}</td>
                     <td className="px-4 py-2.5 text-right text-zinc-500">—</td>
-                    <td className="px-4 py-2.5 text-right tabular-nums font-medium text-zinc-800 dark:text-zinc-200">{fmt(data?.recipe?.silver ?? 0)}</td>
+                    <td className="px-4 py-2.5 text-right tabular-nums font-medium text-zinc-800 dark:text-zinc-200">{fmt((data.recipe.silver ?? 0) * plannedActions)}</td>
                   </tr>
                 )}
               </tbody>
             </table>
-          </div>
-          {data?.recipe?.resources.some((resource) => resource.components.length > 0) && (
-            <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-              <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t(locale, 'craftRecipeTree')}</h3>
-              <p className="text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftRecipeTreeHelp')}</p>
+            </div>
+          )}
+
+          {data.recipe.resources.some((resource) => resource.components.length > 0) && (
+            <div className="space-y-2">
+              <div>
+                <h4 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t(locale, 'craftRecipeTree')}</h4>
+                <p className="text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftRecipeTreeHelp')}</p>
+              </div>
               <ul className="space-y-2 pt-1">
-                {data.recipe.resources.map((resource) => (
+                {scaleRecipeTree(data.recipe.resources, plannedActions).map((resource) => (
                   <li key={resource.id} className="rounded-md bg-zinc-50 px-3 py-2 text-xs dark:bg-zinc-800/60">
                     <RecipeTree items={[resource]} locale={locale} />
                   </li>
                 ))}
               </ul>
-            </section>
+            </div>
           )}
-          {r.missingCities.length > 0 && (
+          {r?.ok && r.missingCities.length > 0 && (
             <p className="text-xs text-zinc-500 dark:text-zinc-400">
               ⚠ sem preço recente: {r.missingCities.join(', ')} ({t(locale, 'noData')})
             </p>
           )}
-        </>
-      )}
-
-      {baseFame !== null && (
-        <section className="space-y-3 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <div>
-            <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t(locale, 'craftFameTitle')}</h3>
-            <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftFameHelp')}</p>
-          </div>
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <NumberField label={t(locale, 'craftFameQuantity')} value={plannedQuantity} min={1} max={100000} onChange={setPlannedQuantity} />
-            <NumberField label={t(locale, 'craftMasteryCurrent')} value={masteryLevel} min={0} max={100} onChange={(v) => { setMasteryLevel(v); setTargetMastery((target) => Math.max(target, v)); }} />
-            <NumberField label={t(locale, 'craftMasteryProgress')} help={t(locale, 'craftMasteryProgressHelp')} value={masteryProgress} min={0} max={100000000} onChange={setMasteryProgress} />
-            <NumberField label={t(locale, 'craftMasteryTarget')} value={targetMastery} min={masteryLevel} max={100} onChange={setTargetMastery} />
-          </div>
-          <div className="grid gap-3 sm:grid-cols-3">
-            <Card title={t(locale, 'craftFamePerItem')} value={fmt(famePerItem ?? 0)} />
-            <Card title={t(locale, 'craftFameForQuantity')} value={fmt((famePerItem ?? 0) * plannedQuantity)} />
-            <Card title={t(locale, 'craftFameRemaining')} value={fameNeeded === null ? '—' : fmt(fameNeeded)} sub={craftsNeeded === null ? undefined : `${fmt(craftsNeeded)} ${t(locale, 'craftActionsNeeded')}`} />
-          </div>
-          {fameNeeded === null && <p className="text-xs text-amber-600 dark:text-amber-400">{t(locale, 'craftFameUnsupported')}</p>}
         </section>
       )}
     </div>
@@ -286,7 +300,7 @@ function RecipeTree({ items, locale, depth = 0 }: { items: RecipeTreeIngredient[
       {items.map((item) => (
         <li key={`${item.id}-${depth}`}>
           <span className="flex items-center gap-1.5 text-zinc-700 dark:text-zinc-200">
-            {depth === 0 && <img src={iconUrl(item.id, 64)} alt="" className="h-[30px] w-[30px] shrink-0" loading="lazy" />}
+            <img src={iconUrl(item.id, 64)} alt="" className="h-6 w-6 shrink-0" loading="lazy" />
             <span>{item.count} × {displayItemName(item, locale)}</span>
           </span>
           {item.components.length > 0 && <RecipeTree items={item.components} locale={locale} depth={depth + 1} />}
@@ -294,6 +308,14 @@ function RecipeTree({ items, locale, depth = 0 }: { items: RecipeTreeIngredient[
       ))}
     </ul>
   );
+}
+
+function scaleRecipeTree(items: RecipeTreeIngredient[], multiplier: number): RecipeTreeIngredient[] {
+  return items.map((item) => ({
+    ...item,
+    count: item.count * multiplier,
+    components: scaleRecipeTree(item.components, multiplier),
+  }));
 }
 
 function Card({ title, value, sub, tone }: { title: string; value: string; sub?: string; tone?: 'good' | 'bad' }) {
