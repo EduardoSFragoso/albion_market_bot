@@ -67,7 +67,7 @@ export default function App() {
 
   return (
     <div className="min-h-screen">
-      <header className="border-b border-zinc-200 bg-white/80 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/80">
+      <header className="sticky top-0 z-30 border-b border-zinc-200 bg-white/95 backdrop-blur dark:border-zinc-800 dark:bg-zinc-950/95">
         <div className="mx-auto flex max-w-4xl items-center justify-between px-4 py-3">
           <div className="flex items-center gap-2.5">
             <img src={iconUrl('T4_BAG', 64)} alt="" className="h-8 w-8" />
@@ -79,14 +79,15 @@ export default function App() {
           <div className="flex items-center gap-2">
             <button
               onClick={() => setPremium((p) => !p)}
-              title={t(locale, 'salesTax')}
+              title={t(locale, 'premiumMode')}
+              aria-pressed={premium}
               className={`rounded-md px-2.5 py-1.5 text-xs font-semibold ring-1 transition ${
                 premium
                   ? 'bg-amber-500 text-white ring-amber-500'
                   : 'bg-transparent text-zinc-600 ring-zinc-300 hover:bg-zinc-100 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800'
               }`}
             >
-              Premium
+              {premium ? 'Premium' : t(locale, 'normalMode')}
             </button>
             <button
               onClick={() => setLocale((l) => (l === 'pt' ? 'en' : 'pt'))}

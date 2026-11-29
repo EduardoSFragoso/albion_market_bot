@@ -26,6 +26,7 @@ export const MAIN_CITIES = [
 type CacheEntry = { at: number; value: unknown };
 const MAX_CACHE_ENTRIES = 256;
 const MAX_IN_FLIGHT_REQUESTS = 64;
+const AODP_PRICE_TIMEOUT_MS = 20_000;
 const cache = new Map<string, CacheEntry>();
 const inFlight = new Map<string, Promise<unknown>>();
 
@@ -65,6 +66,7 @@ export interface PricesOptions {
   locations?: string[];
   qualities?: number[];
   ttlMs?: number;
+  timeoutMs?: number;
 }
 
 /** Current sell/buy prices for one or more item ids. */
@@ -79,7 +81,10 @@ export async function fetchPrices(
   const qualities = opts.qualities?.length ? opts.qualities.join(',') : '1';
   const url = `${HOSTS[server]}/api/v2/stats/prices/${ids}?locations=${encodeURIComponent(locations)}&qualities=${qualities}`;
   return cached(`prices:${server}:${url}`, opts.ttlMs ?? 90_000, async () => {
-    const res = await fetch(url, { headers: { 'Accept-Encoding': 'gzip' } });
+    const res = await fetch(url, {
+      headers: { 'Accept-Encoding': 'gzip' },
+      signal: AbortSignal.timeout(opts.timeoutMs ?? AODP_PRICE_TIMEOUT_MS),
+    });
     if (!res.ok) throw new Error(`AODP prices ${res.status}`);
     return (await res.json()) as MarketPrice[];
   });

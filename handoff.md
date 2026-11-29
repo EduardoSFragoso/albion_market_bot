@@ -147,7 +147,7 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 
 - Instant buy → `sell_price_min`; buy order → `buy_price_max`; instant sell → `buy_price_max` (maior lance vivo); sell order → `sell_price_min`.
 - Impostos de venda: base 8% (premium 4%) + setup 2.5% (premium 1.5%) — **calcCraft aplica AMBOS** desde a feature de rank (antes ignorava o setup fee; alinhamento com flip e bot).
-- Resource Return Rate (RRR): presets 0.152 (base), 0.248 (cidade bônus/refineria), 0.435 (Caerleon).
+- Resource Return Rate (RRR): presets 0.152 (base), 0.248 (cidade bônus/refineria), 0.435 (Caerleon). Focus soma 59 pontos percentuais ao bônus de produção antes de converter em RRR (`bonus / (100 + bonus)`); a especialização reduz o custo de Focus, não altera o RRR. A fama de craft considera Premium (+50%), nunca Focus.
 - Receitas geradas preservam rotas alternativas com recursos, quantidade produzida e prata próprios por rota, `@enchantmentlevel` dos insumos e `@maxreturnamount`. Craft e ranking selecionam a rota com menos preços ausentes e menor custo por unidade; o custo inclui a prata fixa da receita. O RRR esperado por insumo é limitado ao máximo retornável quando o dump informa esse campo; itens com máximo zero não recebem desconto de RRR.
 - Quando há várias rotas de craft, cálculos escolhem a de menor custo com preço completo; se nenhuma estiver completa, preferem a rota com menos preços ausentes e depois menor custo parcial.
 - Craft sem preço vivo do material → usa cidade mais barata com preço e marca `fallbackCity`; **nunca custo 0 silencioso**.
@@ -183,7 +183,7 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 - Ordem de deploy: primeiro `npm run deploy --workspace @albion/api-limiter` (cria o Worker sem URL pública); depois o deploy automático de Pages na `main` ativa a chamada ao binding. `namespace_id` da configuração deve ser único na conta.
 - **`wrangler pages dev` não recompila quando só `packages/core` muda** (core é symlink em node_modules, fora do watcher). Editar um arquivo de `functions/` força rebuild. Deploy em produção nunca deve pegar esse estado (build CI roda do zero).
 - **Dashboard Cloudflare (2026):** o fluxo "Create application" mostra um formulário de **Worker** (com "Deploy command: npx wrangler deploy") — o create de **Pages** clássico fica escondido atrás do link **"Continue to Pages"** (última linha das opções). No formulário certo de Pages não existe Deploy command, e sim Build output directory + Root directory.
-- **AODP é serviço comunitário:** sempre gzip, respeitar throttle (`Throttled, be nice...` volta non-JSON → tratar como erro, não quebrar). Cachear no core (TTLs acima: 90s/600s/300s).
+- **AODP é serviço comunitário:** sempre gzip, respeitar throttle (`Throttled, be nice...` volta non-JSON → tratar como erro, não quebrar). Cachear no core (TTLs acima: 90s/600s/300s). Consultas de preços abortam após 20s para uma indisponibilidade do AODP não deixar o scan de Oportunidades pendurado; o cliente do site também limita chamadas à API a 90s.
 
 ## 6. Git
 
@@ -211,7 +211,7 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 | 11 | Limite best-effort para `/api/*`: Worker interno + binding de serviço Pages; 60 unidades/60s/IP, `/rank` vale 10 | ✅ publicado e ativo (2026-11; PR #21, commit `a327a67`; smoke HTTPS `/api/search` = 200; sem teste de carga em produção) |
 | 12 | Privacidade do IP de saída do app AODP: considerar túnel dividido por aplicativo ou proxy explícito com falha fechada; adiado junto com a infraestrutura do servidor. Hoje as conexões HTTP do app saem diretamente e o AODP observa o IP de saída | pendência de longo prazo (não implementar sem retomar o tópico) |
 | 13 | Auditoria do catálogo em 2026-11-27: [relatório](docs/auditoria-catalogo-2026-11-27.md). Dump upstream mais recente gera 11.164 itens/9.041 receitas (+6/+2); 7 IDs do OpenAlbion não entram por falta de nomes no dump. JSONs gerados permanecem inalterados até revisão dos itens/receitas candidatos | revisão pendente |
-| 14 | Calculadora de fama de craft e estimativa de crafts até maestria: usar somente curvas/categorias e materiais com referência conhecida; Premium considera +50%; dados sem cobertura devem aparecer indisponíveis, sem estimativa silenciosa | em implementação (`codex/craft-fame-calculator`) |
+| 14 | Calculadora de fama de craft e estimativa de crafts até maestria: usar somente curvas/categorias e materiais com referência conhecida; Premium considera +50%; dados sem cobertura devem aparecer indisponíveis, sem estimativa silenciosa | ✅ feita (PR #40; Focus afeta RRR/custo, não fama) |
 | 15 | Ideias futuras do site: calculadora de refino/transmutação e diários de trabalhadores; painel de preço do ouro com variação diária; trackers de dungeon/dano/loot/coleta; guia de personal island e guild island | backlog, sem escopo/ordem definidos |
 
 ## 8. Histórico estrutural

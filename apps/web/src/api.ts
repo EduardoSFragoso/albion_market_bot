@@ -3,10 +3,11 @@ import type { MarketPrice, LocationHistory, ItemIndexEntry, RankResult, EnchantR
 
 const SEARCH_CACHE_TTL_MS = 60_000;
 const SEARCH_CACHE_MAX = 50;
+const API_TIMEOUT_MS = 90_000;
 const searchCache = new Map<string, { expiresAt: number; results: ItemIndexEntry[] }>();
 
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(path);
+  const res = await fetch(path, { signal: AbortSignal.timeout(API_TIMEOUT_MS) });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any)?.error ?? `${res.status}`);
