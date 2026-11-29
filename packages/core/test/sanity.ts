@@ -6,6 +6,7 @@ import {
   compareEnchants, craftMaterialCost, enchantFamilyIds,
   craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget,
   resourceReturnRateWithFocus,
+  craftActionsForQuantity,
 } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
 
@@ -22,6 +23,8 @@ function eq(actual: number, expected: number, name: string, eps = 1e-6): void {
 eq(resourceReturnRateWithFocus(0.152), 0.435, 'RRR base com foco', 0.001);
 eq(resourceReturnRateWithFocus(0.248), 0.479, 'RRR cidade com bônus e foco', 0.001);
 eq(resourceReturnRateWithFocus(0.435), 0.577, 'RRR Caerleon com foco', 0.001);
+eq(craftActionsForQuantity(5, 3), 2, 'lote planeja ações inteiras para a quantidade pedida');
+eq(craftActionsForQuantity(6, 3), 2, 'lote exato não adiciona uma ação desnecessária');
 const when = new Date(Date.now() - 3_600_000).toISOString().slice(0, 19);
 const mk = (item: string, city: string, sell: number, buy: number, stale = false): MarketPrice => {
   const d = stale ? '0000' : when; // year 0000 = eternal stale sentinel (~7d old)

@@ -32,6 +32,14 @@ export function resourceReturnRateWithFocus(rrr: number): number {
   return focusedBonus / (1 + focusedBonus);
 }
 
+/** Craft actions needed to produce at least the requested number of output items. */
+export function craftActionsForQuantity(quantity: number, amountPerCraft: number): number {
+  if (!Number.isFinite(quantity) || quantity < 1 || !Number.isFinite(amountPerCraft) || amountPerCraft < 1) {
+    throw new RangeError('invalid craft quantity');
+  }
+  return Math.ceil(quantity / amountPerCraft);
+}
+
 export const SALES_TAX = { base: 8, premium: 4 } as const;
 export const SETUP_FEE = { base: 2.5, premium: 1.5 } as const;
 
