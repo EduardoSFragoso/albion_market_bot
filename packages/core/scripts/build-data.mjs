@@ -41,15 +41,18 @@ download(`${DUMP_BASE}/formatted/items.json`, namesDump);
 
 const dump = readJson(fullDump).items;
 const namesArr = readJson(namesDump);
+// Public IDs verified in an in-game Thetford market scan on 2026-11-29.
+// The raw archive stays local and is never used as a build input or committed.
+const marketConfirmedIds = new Set(readJson(path.resolve(here, '../data/market-confirmed-item-ids.json')));
 
 // ---------- helpers ----------
 const tl = (x) => (x == null ? [] : Array.isArray(x) ? x : [x]);
 // dump resource id -> market id: `T4_CLOTH_LEVEL1` -> `T4_CLOTH_LEVEL1@1`
 const mkMarketId = (dumpId) => {
-  const m = dumpId?.match?.(/^(.*_LEVEL)(\d+)$/i);
+  const m = dumpId?.match?.(/^(.*_(?:WOOD|ROCK|HIDE|ORE|FIBER|PLANKS|STONEBLOCK|LEATHER|METALBAR|CLOTH)_LEVEL)(\d+)$/i);
   return m ? `${m[1]}${m[2]}@${m[2]}` : dumpId;
 };
-const isFaction = (id) => /FACTION|_TOKEN|_ROADS/i.test(id ?? '');
+const isFaction = (id) => /FACTION|_ROADS/i.test(id ?? '') || (/_TOKEN/i.test(id ?? '') && !marketConfirmedIds.has(id));
 
 // ---------- 1. name map ----------
 const names = new Map(); // id -> { en, pt }
@@ -170,15 +173,26 @@ const pushItem = (id, tier, cat, craftable) => {
   const end = id.match(/@(\d+)$/i);
   const ench = end ? Number(end[1]) : 0;
   const n = nameFor(id);
-  if (!n.en && !n.pt) return;
-  items.push({ id, en: n.en, pt: n.pt, tier: t, ench, cat: cat ?? '', craftable: craftable ? 1 : 0 });
+  if (!n.en && !n.pt && !marketConfirmedIds.has(id)) return;
+  const fallbackName = marketConfirmedIds.has(id) ? id : '';
+  items.push({
+    id,
+    en: n.en || n.pt || fallbackName,
+    pt: n.pt || n.en || fallbackName,
+    tier: t,
+    ench,
+    cat: cat ?? '',
+    craftable: craftable ? 1 : 0,
+  });
 };
 
 for (const type of USER_TYPES) {
   for (const entry of tl(dump[type])) {
-    let id = entry?.['@uniquename'];
-    if (!id || typeof id !== 'string') continue;
-    id = mkMarketId(id); // `T4_CLOTH_LEVEL1` -> `T4_CLOTH_LEVEL1@1` (market id)
+    const dumpId = entry?.['@uniquename'];
+    if (!dumpId || typeof dumpId !== 'string') continue;
+    let id = mkMarketId(dumpId);
+    const enchantLevel = Number(entry['@enchantmentlevel'] ?? 0);
+    if (enchantLevel > 0 && !/@\d+$/.test(id)) id = `${id}@${enchantLevel}`;
     const tier = entry['@tier'] ? Number(entry['@tier']) : undefined;
     const cat = entry['@shopcategory'] ?? '';
     const craftable = addRecipe(id, entry.craftingrequirements, []);
@@ -188,12 +202,20 @@ for (const type of USER_TYPES) {
     for (const enc of tl(entry.enchantments?.enchantment)) {
       const lvl = Number(enc?.['@enchantmentlevel']);
       if (!lvl) continue;
-      const eid = `${id}@${lvl}`;
+      const eid = `${id.replace(/@\d+$/, '')}@${lvl}`;
       const upgrade = tl(enc.upgraderequirements?.upgraderesource);
       const eCraftable = addRecipe(eid, enc.craftingrequirements, upgrade);
       pushItem(eid, tier, cat, eCraftable);
     }
   }
+}
+
+// A few market-confirmed IDs are absent from current item records. Keep them
+// searchable using the verified tier and a neutral category fallback.
+for (const id of marketConfirmedIds) {
+  if (seen.has(id)) continue;
+  const tier = Number(id.match(/^T(\d+)/i)?.[1] ?? 0);
+  pushItem(id, tier, 'other', false);
 }
 
 // base (T) resources that might not have come through the dump iteration

@@ -8,6 +8,7 @@ import {
   resourceReturnRateWithFocus,
 } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
+import marketConfirmedItemIds from '../data/market-confirmed-item-ids.json' with { type: 'json' };
 
 let failed = false;
 function assert(cond: boolean, name: string, extra = ''): void {
@@ -32,6 +33,17 @@ const mk = (item: string, city: string, sell: number, buy: number, stale = false
   };
 };
 
+// IDs observed in the local Thetford scan must resolve with usable catalog metadata.
+const missingMarketItems = marketConfirmedItemIds.filter((id) => !getItem(id));
+assert(marketConfirmedItemIds.length === 69 && missingMarketItems.length === 0, 'all market-confirmed IDs are indexed', missingMarketItems.join(','));
+const incompleteMarketItems = marketConfirmedItemIds.filter((id) => {
+  const item = getItem(id);
+  return !item || !item.en || !item.pt || !item.cat || item.tier <= 0;
+});
+assert(incompleteMarketItems.length === 0, 'market-confirmed items have names, category, and tier', incompleteMarketItems.join(','));
+assert(getItem('T1_ALCHEMY_EXTRACT_LEVEL1')?.ench === 0 && !getItem('T1_ALCHEMY_EXTRACT_LEVEL1@1'), 'intrinsic _LEVEL suffix is not mistaken for enchantment');
+assert(getItem('T8_MOUNT_ARMORED_HORSE_MORGANA@1')?.ench === 1, 'explicit item enchantment maps to the exact market ID');
+assert(!!getRecipe('T1_ALCHEMY_EXTRACT_LEVEL1') && !!getRecipe('T1_FISHSAUCE_LEVEL1'), 'T1 crafting recipes use their exact market IDs');
 // ---- search / items ----
 eq(craftingFamePerItem('T4_BAG') ?? 0, 360, 'fama base por Bolsa do Adepto');
 eq(craftingFamePerItem('T4_BAG@3') ?? 0, 2880, 'fama encantada por Bolsa do Adepto .3');

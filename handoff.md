@@ -4,6 +4,13 @@ Leia este arquivo **antes** de mexer no repositório. Ele descreve estrutura, co
 contratos que não podem quebrar, armadilhas conhecidas e pendências. Atualizar **na
 mesma alteração** que mudar algo estrutural (regra do [AGENTS.md](AGENTS.md)).
 
+## Ponto salvo — 2026-11-29 (catálogo confirmado pelo scan do mercado)
+
+- O scan local de Thetford continha 305.046 registros válidos e 7.028 IDs distintos; nenhum dado bruto, preço ou ordem foi incluído no repositório.
+- O catálogo agora inclui 69 IDs exatos observados no mercado. IDs sem tradução no dump oficial usam o próprio ID como nome; não foram inventadas traduções.
+- `build-data.mjs` permite tokens apenas quando listados em `packages/core/data/market-confirmed-item-ids.json`; recursos só convertem `_LEVELn` em `@n` nas famílias conhecidas. O nível explícito do dump gera a forma exata do ID de mercado.
+- A regeneração com o dump comunitário atualizado também acrescentou 23 outros registros disponíveis nessa fonte e removeu seis IDs incorretos de extratos/molhos T1 com `@n`; esses 23 não são alegados como observados no scan.
+- Totais gerados: 11.244 itens e 9.097 receitas. O fixture versionado contém somente os 69 IDs; o dump bruto fica local/ignorado.
 ## Ponto salvo — 2026-11-26 (CodeQL + CI do app desktop)
 
 - PR #29 restaurou o CodeQL avançado; Default setup foi desabilitado. O ruleset exige
@@ -67,8 +74,8 @@ packages/core/            @albion/core
   src/calc/flip.ts        calcBestFlip, calcFlipBetween, craftMaterialCost (custo de materiais por cidade mais barata, RRR)
   src/calc/rank.ts        rankOpportunities/rankUniverse/scoreCraftItem — scan em massa de oportunidades
   src/calc/enchant.ts     compareEnchants/enchantFamilyIds — comprar pronto vs. craftar por nível (.0–.3)
-  src/data/items.json     11.158 itens (nomes PT-BR) — GERADO, não editar à mão
-  src/data/recipes.json   9.039 receitas — GERADO; inclui alternativas e limites individuais de RRR
+  src/data/items.json     11.244 itens (nomes PT-BR) — GERADO, não editar à mão
+  src/data/recipes.json   9.097 receitas — GERADO; inclui alternativas e limites individuais de RRR
   test/sanity.ts          rede de segurança (npx tsx)
 apps/web/                 site (Vite + React + Tailwind v4)
   functions/api/[[route]].ts   backend compartilhado site+bot
@@ -160,7 +167,7 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 - **Recurso encantado: `T4_CLOTH_LEVEL1@1`** (formato `<BASE>_LEVEL<n>@<n>` — os formatos `T4_CLOTH@1` e `T4_CLOTH_LEVEL1` sem `@` NÃO retornam dados da API).
 - Runes/souls/relics: sem sufixo (`T4_RUNE`).
 - Runes entram nas receitas via `upgraderequirements` das entradas de encantamento.
-- Receitas de faction/tokens são filtradas por regex `FACTION|_TOKEN|_ROADS` no build-data.
+- Receitas de faction e roads são filtradas; tokens continuam filtrados, exceto IDs confirmados pelo scan listados em `packages/core/data/market-confirmed-item-ids.json`.
 - Mudou algo nisso? Rodar `npm run build:data` e **validar contra a API real** antes de commitar.
 - **Ícones (item render):** o CDN `render.albiononline.com/v1/item/{id}.png` só aceita `size=16/64/128` — os antigos 1/3/8 retornam **HTTP 500** (queimou no deploy: ícones quebrados no site e thumbnail vazia no bot; corrigido 2026-11).
 
