@@ -30,7 +30,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const fee = premium ? 1.5 : 2.5;
   const effectiveRrr = useFocus ? resourceReturnRateWithFocus(rrr) : rrr;
   const formatRrr = (value: number) => `${new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(value * 100)}%`;
-  const rrrOption = (key: string, value: number) => {
+  const rrrOption = (key: Parameters<typeof t>[1], value: number) => {
     const label = t(locale, key).replace(/\s*\([^()]*\)\s*$/, '');
     return `${label} (${formatRrr(useFocus ? resourceReturnRateWithFocus(value) : value)})`;
   };
