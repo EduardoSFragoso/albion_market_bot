@@ -41,7 +41,7 @@ export default function PricesPanel({ itemId, locale, premium }: { itemId: strin
           </button>
         ))}
       </div>
-      <PriceTable prices={prices} locale={locale} />
+      <PriceTable prices={prices} locale={locale} quality={quality} />
     </div>
   );
 }

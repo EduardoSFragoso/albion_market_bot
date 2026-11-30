@@ -17,11 +17,12 @@ function age(dateStr: string): string {
 interface Props {
   prices: MarketPrice[];
   locale: Locale;
+  quality?: number;
 }
 
 /** City rows with instant-buy / instant-sell / spread. */
-export default function PriceTable({ prices, locale }: Props) {
-  const rows = prices.filter((p) => p.quality === 1);
+export default function PriceTable({ prices, locale, quality = 1 }: Props) {
+  const rows = prices.filter((p) => p.quality === quality);
   if (!rows.length) return <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'noData')}</p>;
 
   const bestSell = Math.max(0, ...rows.map((r) => r.buy_price_max || 0)); // insta-sell target
