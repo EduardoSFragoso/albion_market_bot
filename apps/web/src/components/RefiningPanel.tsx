@@ -8,11 +8,11 @@ import { fmt } from './PriceTable';
 
 const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien'] as const;
 const FAMILIES = [
-  { key: 'planks', output: 'PLANKS', bonusCity: 'Fort Sterling' },
-  { key: 'cloth', output: 'CLOTH', bonusCity: 'Lymhurst' },
-  { key: 'stone', output: 'STONEBLOCK', bonusCity: 'Bridgewatch' },
-  { key: 'leather', output: 'LEATHER', bonusCity: 'Martlock' },
-  { key: 'metalBars', output: 'METALBAR', bonusCity: 'Thetford' },
+  { key: 'planks', label: 'refineFamilyPlanks', output: 'PLANKS', bonusCity: 'Fort Sterling' },
+  { key: 'cloth', label: 'refineFamilyCloth', output: 'CLOTH', bonusCity: 'Lymhurst' },
+  { key: 'stone', label: 'refineFamilyStone', output: 'STONEBLOCK', bonusCity: 'Bridgewatch' },
+  { key: 'leather', label: 'refineFamilyLeather', output: 'LEATHER', bonusCity: 'Martlock' },
+  { key: 'metalBars', label: 'refineFamilyMetalBars', output: 'METALBAR', bonusCity: 'Thetford' },
 ] as const;
 
 export default function RefiningPanel({ locale, premium }: { locale: Locale; premium: boolean }) {
@@ -72,7 +72,7 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
               const next = FAMILIES.find((candidate) => candidate.key === event.target.value) ?? FAMILIES[0];
               setFamilyKey(next.key); setRefineCity(next.bonusCity);
             }}>
-              {FAMILIES.map((entry) => <option key={entry.key} value={entry.key}>{t(locale, `refineFamily${entry.key}` as Parameters<typeof t>[1])}</option>)}
+              {FAMILIES.map((entry) => <option key={entry.key} value={entry.key}>{t(locale, entry.label)}</option>)}
             </select>
           </label>
           <label><span className={labelClass}>{t(locale, 'tier')}</span>

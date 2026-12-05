@@ -92,18 +92,35 @@ const RANKING = ['profitOne', 'profitTwo', 'profitThree', 'profitFour'] as const
 
 const th = 'px-3 py-2 text-left text-xs uppercase tracking-wide text-zinc-500 dark:text-zinc-400';
 const td = 'px-3 py-2 text-zinc-600 dark:text-zinc-300';
+const card = 'rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900';
+const cardTitle = 'text-sm font-semibold text-zinc-900 dark:text-zinc-100';
+
+function GroupHeading({ children }: { children: string }) {
+  return (
+    <h2 className="pt-2 text-sm font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">{children}</h2>
+  );
+}
 
 export default function IslandGuide({ locale }: { locale: Locale }) {
   return (
     <div className="space-y-4">
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+      <section className={card}>
         <h2 className="text-base font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandTitle')}</h2>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t(locale, 'islandIntro')}</p>
+        <div className="mt-3 rounded-lg border border-amber-300 bg-amber-50 p-3 dark:border-amber-500/40 dark:bg-amber-500/10">
+          <h3 className="text-sm font-semibold text-amber-800 dark:text-amber-300">{t(locale, 'islandTldrTitle')}</h3>
+          <ol className="mt-2 list-decimal space-y-1.5 pl-5 text-sm text-zinc-700 dark:text-zinc-300">
+            <li>{t(locale, 'islandTldr1')}</li>
+            <li>{t(locale, 'islandTldr2')}</li>
+            <li>{t(locale, 'islandTldr3')}</li>
+            <li>{t(locale, 'islandTldr4')}</li>
+          </ol>
+        </div>
       </section>
 
       <section className="grid gap-3 md:grid-cols-2">
-        <article className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'personalIslandTitle')}</h3>
+        <article className={card}>
+          <h3 className={cardTitle}>{t(locale, 'personalIslandTitle')}</h3>
           <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
             <li>{t(locale, 'personalIslandUse')}</li>
             <li>{t(locale, 'personalIslandGrow')}</li>
@@ -111,8 +128,8 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
           </ul>
         </article>
 
-        <article className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-          <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'guildIslandTitle')}</h3>
+        <article className={card}>
+          <h3 className={cardTitle}>{t(locale, 'guildIslandTitle')}</h3>
           <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
             <li>{t(locale, 'guildIslandUse')}</li>
             <li>{t(locale, 'guildIslandGrow')}</li>
@@ -121,8 +138,10 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         </article>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandTiersTitle')}</h3>
+      <GroupHeading>{t(locale, 'islandCostsTitle')}</GroupHeading>
+
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'islandTiersTitle')}</h3>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t(locale, 'islandTiersIntro')}</p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
           <table className="w-full text-sm">
@@ -155,8 +174,8 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         </p>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandMaterialsTitle')}</h3>
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'islandMaterialsTitle')}</h3>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t(locale, 'islandMaterialsIntro')}</p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
           <table className="w-full text-sm">
@@ -205,8 +224,10 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-500">{t(locale, 'houseNote')}</p>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'cityBonusTitle')}</h3>
+      <GroupHeading>{t(locale, 'islandWhereTitle')}</GroupHeading>
+
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'cityBonusTitle')}</h3>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t(locale, 'cityBonusIntro')}</p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
           <table className="w-full text-sm">
@@ -228,8 +249,8 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         </div>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandRefineTitle')}</h3>
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'islandRefineTitle')}</h3>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t(locale, 'islandRefineIntro')}</p>
         <div className="mt-3 overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
           <table className="w-full text-sm">
@@ -254,8 +275,10 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         <p className="mt-2 text-xs text-zinc-500 dark:text-zinc-500">{t(locale, 'islandRefineNote')}</p>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandArchetypesTitle')}</h3>
+      <GroupHeading>{t(locale, 'islandIncomeTitle')}</GroupHeading>
+
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'islandArchetypesTitle')}</h3>
         <div className="mt-3 grid gap-3 md:grid-cols-2">
           {ARCHETYPES.map((arch) => (
             <article key={arch.title} className="rounded-lg border border-zinc-200 p-3 dark:border-zinc-800">
@@ -282,10 +305,7 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
             </article>
           ))}
         </div>
-      </section>
-
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandProfitTitle')}</h3>
+        <h4 className="mt-4 text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandProfitTitle')}</h4>
         <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">{t(locale, 'islandProfitIntro')}</p>
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
           {RANKING.map((key) => (
@@ -295,8 +315,8 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         <p className="mt-3 text-xs text-zinc-500 dark:text-zinc-500">{t(locale, 'profitNote')}</p>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandLaborersTitle')}</h3>
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'islandLaborersTitle')}</h3>
         <ul className="mt-2 list-disc space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
           <li>{t(locale, 'laborerJournals')}</li>
           <li>{t(locale, 'laborerHappiness')}</li>
@@ -305,8 +325,8 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         </ul>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandFirstTitle')}</h3>
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'islandFirstTitle')}</h3>
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
           <li>{t(locale, 'islandStepOne')}</li>
           <li>{t(locale, 'islandStepTwo')}</li>
@@ -316,8 +336,8 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
         </ol>
       </section>
 
-      <section className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
-        <h3 className="text-sm font-semibold text-zinc-900 dark:text-zinc-100">{t(locale, 'islandPlanTitle')}</h3>
+      <section className={card}>
+        <h3 className={cardTitle}>{t(locale, 'islandPlanTitle')}</h3>
         <ol className="mt-2 list-decimal space-y-2 pl-5 text-sm text-zinc-600 dark:text-zinc-400">
           <li>{t(locale, 'islandPlanOne')}</li>
           <li>{t(locale, 'islandPlanTwo')}</li>
