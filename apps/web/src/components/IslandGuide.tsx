@@ -11,12 +11,12 @@ const sources = [
 
 // Valores base do jogo; podem mudar entre patches — o texto lembra de conferir.
 const TIERS = [
-  { tier: 1, first: '20.000', regular: '1.000.000', plots: '1' },
-  { tier: 2, first: '500.000', regular: '2.500.000', plots: '5 (3 + 2 pequenos)' },
-  { tier: 3, first: '1.125.000', regular: '4.000.000', plots: '8 (6 + 2 pequenos)' },
-  { tier: 4, first: '1.312.500', regular: '5.000.000', plots: '11 (9 + 2 pequenos)' },
-  { tier: 5, first: '1.500.000', regular: '6.000.000', plots: '14 (12 + 2 pequenos)' },
-  { tier: 6, first: '2.000.000', regular: '8.000.000', plots: '18 (16 + 2 pequenos)' },
+  { tier: 1, first: '20.000', regular: '1.000.000', plots: 1, small: 0 },
+  { tier: 2, first: '500.000', regular: '2.500.000', plots: 3, small: 2 },
+  { tier: 3, first: '1.125.000', regular: '4.000.000', plots: 6, small: 2 },
+  { tier: 4, first: '1.312.500', regular: '5.000.000', plots: 9, small: 2 },
+  { tier: 5, first: '1.500.000', regular: '6.000.000', plots: 12, small: 2 },
+  { tier: 6, first: '2.000.000', regular: '8.000.000', plots: 16, small: 2 },
 ];
 
 const ARCHETYPES = [
@@ -73,7 +73,7 @@ export default function IslandGuide({ locale }: { locale: Locale }) {
                   <td className="px-3 py-2 font-semibold text-zinc-800 dark:text-zinc-200">T{row.tier}</td>
                   <td className="px-3 py-2 tabular-nums text-zinc-600 dark:text-zinc-300">{row.first}</td>
                   <td className="px-3 py-2 tabular-nums text-zinc-600 dark:text-zinc-300">{row.regular}</td>
-                  <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">{row.plots}</td>
+                  <td className="px-3 py-2 text-zinc-600 dark:text-zinc-300">{row.small ? t(locale, 'islandPlotsValue').replace('{n}', String(row.plots)).replace('{s}', String(row.small)) : String(row.plots)}</td>
                 </tr>
               ))}
             </tbody>
