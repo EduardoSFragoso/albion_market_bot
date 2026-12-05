@@ -77,13 +77,14 @@ export const api = {
   },
   history: (itemId: string, days = 14) =>
     get<{ history: LocationHistory[] }>(`/api/history?item=${encodeURIComponent(itemId)}&days=${days}&timeScale=24&qualities=1`),
-  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; sellCity: string; buyMode: 'instant' | 'order'; rrr: number; salesTax: number; setupFee: number; topN?: number }) => {
+  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; sellCity: string; buyMode: 'instant' | 'order'; rrr: number; salesTax: number; setupFee: number; topN?: number; categories?: string[] }) => {
     const p = new URLSearchParams({
       tierMin: String(args.tierMin), tierMax: String(args.tierMax), sellCity: args.sellCity,
       buyMode: args.buyMode, rrr: String(args.rrr), salesTax: String(args.salesTax), setupFee: String(args.setupFee),
       topN: String(args.topN ?? 100),
     });
     if (args.enchants) p.set('enchants', args.enchants);
+    if (args.categories?.length) p.set('cats', args.categories.join(','));
     return get<RankResult>(`/api/rank?${p}`);
   },
   enchant: (args: { item: string; rrr: number; buyMode: 'instant' | 'order' }) =>

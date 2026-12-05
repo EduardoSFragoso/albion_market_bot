@@ -7,14 +7,13 @@ import SearchBar from './components/SearchBar';
 import PricesPanel from './components/PricesPanel';
 import CraftPanel from './components/CraftPanel';
 import FlipPanel from './components/FlipPanel';
-import HistoryPanel from './components/HistoryPanel';
 import OpportunitiesPanel from './components/OpportunitiesPanel';
 import EnchantPanel from './components/EnchantPanel';
 import RefiningPanel from './components/RefiningPanel';
-import GoldTab, { GoldHistoryTab } from './components/GoldTab';
+import GoldWidget from './components/GoldWidget';
 import IslandGuide from './components/IslandGuide';
 
-type Tab = 'rank' | 'prices' | 'craft' | 'enchant' | 'flip' | 'refine' | 'gold' | 'goldHistory' | 'history' | 'islands';
+type Tab = 'rank' | 'prices' | 'craft' | 'enchant' | 'flip' | 'refine' | 'islands';
 
 function readPreference(key: string): string | null {
   try {
@@ -66,9 +65,6 @@ export default function App() {
     { id: 'enchant', label: t(locale, 'tabEnchant') },
     { id: 'flip', label: t(locale, 'tabFlip') },
     { id: 'refine', label: t(locale, 'tabRefine') },
-    { id: 'gold', label: t(locale, 'tabGold') },
-    { id: 'goldHistory', label: t(locale, 'tabGoldHistory') },
-    { id: 'history', label: t(locale, 'tabHistory') },
     { id: 'islands', label: t(locale, 'tabIslands') },
   ];
 
@@ -84,6 +80,7 @@ export default function App() {
             </div>
           </div>
           <div className="flex items-center gap-2">
+            <GoldWidget locale={locale} />
             <button
               onClick={() => setPremium((p) => !p)}
               title={t(locale, 'premiumMode')}
@@ -157,7 +154,7 @@ export default function App() {
               }}
             />
           )}
-          {tab !== 'rank' && tab !== 'islands' && tab !== 'refine' && tab !== 'gold' && tab !== 'goldHistory' && !item && (
+          {tab !== 'rank' && tab !== 'islands' && tab !== 'refine' && !item && (
             <div className="mt-10 text-center">
               <img src={iconUrl('T8_MAIN_SWORD', 128)} alt="" className="mx-auto h-20 w-20 opacity-80" />
               <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'search')}</p>
@@ -167,10 +164,7 @@ export default function App() {
           {tab === 'craft' && item && <CraftPanel item={item} locale={locale} premium={premium} />}
           {tab === 'enchant' && item && <EnchantPanel itemId={item.id} locale={locale} />}
           {tab === 'flip' && item && <FlipPanel itemId={item.id} locale={locale} premium={premium} />}
-          {tab === 'history' && item && <HistoryPanel itemId={item.id} locale={locale} />}
           {tab === 'refine' && <RefiningPanel locale={locale} premium={premium} />}
-          {tab === 'gold' && <GoldTab locale={locale} />}
-          {tab === 'goldHistory' && <GoldHistoryTab locale={locale} />}
           {tab === 'islands' && <IslandGuide locale={locale} />}
         </div>
       </main>

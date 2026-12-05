@@ -3,6 +3,7 @@ import { api } from '../api';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import PriceTable from './PriceTable';
+import HistoryPanel from './HistoryPanel';
 
 export default function PricesPanel({ itemId, locale, premium }: { itemId: string; locale: Locale; premium: boolean }) {
   const [quality, setQuality] = useState(1);
@@ -42,6 +43,7 @@ export default function PricesPanel({ itemId, locale, premium }: { itemId: strin
         ))}
       </div>
       <PriceTable prices={prices} locale={locale} quality={quality} />
+      <HistoryPanel itemId={itemId} locale={locale} />
     </div>
   );
 }
