@@ -117,7 +117,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     }
 
     if (path === '/gold') {
-      const prices = await fetchGold(server, 3);
+      // padrão 8 dias: cobre a janela semanal da aba do ouro
+      const days = clamp(num(url.searchParams.get('days'), 8), 1, 31);
+      const prices = await fetchGold(server, days);
       return json({ server, prices });
     }
 

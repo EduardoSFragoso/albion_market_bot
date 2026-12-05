@@ -58,7 +58,7 @@ export const api = {
   },
   prices: (itemId: string, qualities = 1) =>
     get<{ prices: MarketPrice[] }>(`/api/prices?items=${encodeURIComponent(itemId)}&qualities=${qualities}`),
-  gold: () => get<{ server: string; prices: GoldPrice[] }>('/api/gold'),
+  gold: (days = 8) => get<{ server: string; prices: GoldPrice[] }>(`/api/gold?days=${days}`),
   flip: (args: { item: string; salesTax: number; setupFee: number }) => {
     const p = new URLSearchParams({ item: args.item, salesTax: String(args.salesTax), setupFee: String(args.setupFee) });
     return get<{ prices: MarketPrice[]; best: import('@albion/core').FlipResult | null }>(`/api/flip?${p}`);
