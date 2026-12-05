@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
 import type { RankEntry } from '@albion/core';
+import { RANK_GROUPS } from '@albion/core';
 import { api } from '../api';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -17,25 +18,24 @@ interface Filters {
   tierMax: number;
   ench: string; // '' = all
   sellCity: string; // 'Black Market' | 'best'
-  catKeys: string[]; // grupos de categoria selecionados; vazio = todos
+  groupKeys: string[]; // grupos de RANK_GROUPS selecionados; vazio = todos
 }
 
-const EMPTY: Filters = { tierMin: 4, tierMax: 6, ench: '', sellCity: 'Black Market', catKeys: [] };
+const EMPTY: Filters = { tierMin: 4, tierMax: 6, ench: '', sellCity: 'Black Market', groupKeys: [] };
 
-// Grupos de categorias do índice de itens (i.cat). Label explícito para não repetir
-// o bug de chave de tradução dinâmica do RefiningPanel.
-const CAT_GROUPS = [
-  { key: 'weapons', label: 'rankCatWeapons', cats: ['weapons'] },
-  { key: 'armor', label: 'rankCatArmor', cats: ['armors', 'head', 'shoes', 'offhands'] },
-  { key: 'accessory', label: 'rankCatAccessory', cats: ['bags', 'capes'] },
-  { key: 'resource', label: 'rankCatResource', cats: ['gathering', 'resource'] },
-  { key: 'consumable', label: 'rankCatConsumable', cats: ['consumables'] },
-  { key: 'artefact', label: 'rankCatArtefact', cats: ['artefacts'] },
-  { key: 'mount', label: 'rankCatMount', cats: ['mounts'] },
-  { key: 'other', label: 'rankCatOther', cats: ['crafting', 'other', 'magical'] },
-] as const;
-
-const catsFor = (keys: string[]) => CAT_GROUPS.filter((g) => keys.includes(g.key)).flatMap((g) => g.cats);
+// Label de cada grupo (chave explícita — sem montar chave dinamicamente).
+const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
+  weapons: 'rankCatWeapons',
+  armor: 'rankCatArmor',
+  accessory: 'rankCatAccessory',
+  resource: 'rankCatResource',
+  tool: 'rankCatTools',
+  consumable: 'rankCatConsumable',
+  artefact: 'rankCatArtefact',
+  mount: 'rankCatMount',
+  magical: 'rankCatMagical',
+  other: 'rankCatOther',
+};
 
 export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
   const [filters, setFilters] = useState<Filters>(EMPTY);
@@ -54,7 +54,7 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
     api.rank({
       tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, sellCity: f.sellCity,
       buyMode: 'instant', rrr: 0.152, salesTax: tax, setupFee: fee,
-      categories: catsFor(f.catKeys),
+      groups: f.groupKeys,
     })
       .then((d) => {
         if (!alive) return;
@@ -93,14 +93,14 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankCategory')}</span>
         <div className="flex flex-wrap items-center gap-1">
-          {CAT_GROUPS.map((group) => {
-            const active = filters.catKeys.includes(group.key);
+          {RANK_GROUPS.map((group) => {
+            const active = filters.groupKeys.includes(group.key);
             return (
               <button
                 key={group.key}
                 onClick={() => setFilters((f) => ({
                   ...f,
-                  catKeys: active ? f.catKeys.filter((k) => k !== group.key) : [...f.catKeys, group.key],
+                  groupKeys: active ? f.groupKeys.filter((k) => k !== group.key) : [...f.groupKeys, group.key],
                 }))}
                 aria-pressed={active}
                 className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ${
@@ -109,7 +109,7 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
                     : 'bg-white text-zinc-500 ring-zinc-300 hover:bg-zinc-100 dark:bg-zinc-800 dark:text-zinc-400 dark:ring-zinc-700 dark:hover:bg-zinc-700'
                 }`}
               >
-                {t(locale, group.label)}
+                {t(locale, GROUP_LABELS[group.key])}
               </button>
             );
           })}
