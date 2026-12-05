@@ -72,14 +72,15 @@ packages/core/            @albion/core
   src/items.ts            índice de itens + RECIPES, searchItems (aceita sufixo .1/@n), displayName (pt/en), iconUrl
   src/calc/craft.ts       calcCraft, cheapestCityFor, unitPrice/livePrice, RRR_PRESETS, SALES_TAX, SETUP_FEE
   src/calc/flip.ts        calcBestFlip, calcFlipBetween, craftMaterialCost (custo de materiais por cidade mais barata, RRR)
-  src/calc/rank.ts        rankOpportunities/rankUniverse/scoreCraftItem — scan em massa de oportunidades
+  src/calc/rank.ts        rankOpportunities/rankUniverse/scoreCraftItem, RANK_GROUPS/rankGroupPredicate — scan em massa de oportunidades
   src/calc/enchant.ts     compareEnchants/enchantFamilyIds — comprar pronto vs. craftar por nível (.0–.3)
+  src/calc/refining.ts    calcRefining — refino (RRR na receita, taxa da estação, custo/lucro)
   src/data/items.json     11.244 itens (nomes PT-BR) — GERADO, não editar à mão
   src/data/recipes.json   9.097 receitas — GERADO; inclui alternativas e limites individuais de RRR
   test/sanity.ts          rede de segurança (npx tsx)
 apps/web/                 site (Vite + React + Tailwind v4)
   functions/api/[[route]].ts   backend compartilhado site+bot
-  src/components/         SearchBar, PriceTable, PricesPanel, CraftPanel, FlipPanel, HistoryPanel, OpportunitiesPanel, EnchantPanel
+  src/components/         SearchBar, PriceTable, PricesPanel (com o HistoryPanel embutido), CraftPanel, FlipPanel, HistoryPanel, OpportunitiesPanel (filtros por RANK_GROUPS), EnchantPanel, RefiningPanel, GoldWidget (resumo do ouro no header + popover de histórico), IslandGuide (guia de ilhas)
   src/i18n.ts             dicionário PT/EN (site tem toggle de idioma + tema claro/escuro)
 apps/api-limiter/         Worker interno sem URL workers.dev, chamado por Service Binding das Pages Functions
   src/worker.ts           rate limit aproximado por IP: 60 unidades/60s; /rank custa 10
@@ -131,10 +132,12 @@ Respostas JSON com `content-type`, CORS `*`,
 | `/api/search` | `q (≤100 chars), locale=pt\|en, limit (1-30)` | `{ results: ItemIndexEntry[] }` |
 | `/api/prices` | `items` (1–200 IDs), `locations` (MAIN_CITIES, até 8), `qualities` (1–5) | `{ server, prices: MarketPrice[] }` |
 | `/api/craft` | `item, buyCity, sellCity, buyMode=instant\|order, salesTax, setupFee, rrr` | `{ server, item, recipe, buyCity, sellCity, result: CraftResult, cheapest }`; `recipe.resources` apresenta a alternativa selecionada por custo e expande os componentes (máx. 5 níveis/200 nós, quantidades acumuladas sem desconto de RRR); alternativas sem preço completo não vencem uma rota completa; `error:'no-recipe'` quando sem receita; 404 item desconhecido |
+| `/api/refine` | `item (T2–8 PLANKS/CLOTH/STONEBLOCK/LEATHER/METALBAR, com `_LEVELn@n`), buyCity, sellCity, refineCity, buyMode, rrr, salesTax, setupFee, stationFee` | `{ server, item, recipe (alternativa selecionada + árvore), buyCity, sellCity, refineCity, result: RefiningResult, cheapest }`; `error:'no-recipe'` sem receita; 404 fora do padrão de refino |
 | `/api/flip` | `item, salesTax, setupFee` | `{ server, item, prices, best: FlipResult\|null }` |
 | `/api/history` | `item, days (1-30), timeScale=1\|6\|24, locations=, qualities=` | `{ server, history }` |
 | `/api/rank` | `tierMin, tierMax, enchants, maxItems (≤1500), buyMode, sellCity ('best'=maior lance), rrr, salesTax, setupFee, topN (≤250), groups (lista de chaves de RANK_GROUPS, no core)` | `{ universeSize, scanned, skippedMissing, chunks, entries: RankEntry[], paramsOk }` |
 | `/api/enchant` | `item (id ou id@n), buyMode=instant\|order, rrr` | `{ server, baseId, rows: EnchantRow[] }` — uma linha por nível .0–.3 existente; cada linha inclui `ingredients` da receita; `.0` é o item base sem encantamento; `craftCost/buyPrice: null` = sem dado vivo; sufixo `@n` no input é removido antes (usa `enchantBaseId`) |
+| `/api/gold` | `days (1–31, default 8)` | `{ server, prices: { timestamp, price }[] }` — fechamentos do ouro em prata (cache 300s); consumido pelo widget do header |
 
 Importante na 4a: parâmetros **ausentes/empty → default do endpoint** (helper `num` trata `null`/`''` explicitamente — `Number(null)=0` já enganou uma vez: `/api/rank` primeira versão capava o universo em 1 item). Erros: `{ error: string }` com status 400/404/429/502/503 (nunca stack trace). Respostas 429/503 usam `Cache-Control: no-store`; o restante mantém cache público de 60s.
 
@@ -219,7 +222,7 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 | 12 | Privacidade do IP de saída do app AODP: considerar túnel dividido por aplicativo ou proxy explícito com falha fechada; adiado junto com a infraestrutura do servidor. Hoje as conexões HTTP do app saem diretamente e o AODP observa o IP de saída | pendência de longo prazo (não implementar sem retomar o tópico) |
 | 13 | Auditoria do catálogo: [relatório](docs/auditoria-catalogo-2026-11-27.md). Scan de mercado em Thetford confirmou 69 IDs ausentes; PR #43 adicionou esses IDs e regenerou o catálogo para 11.244 itens/9.097 receitas, sem versionar o dump bruto | ✅ feito (PR #43) |
 | 14 | Calculadora de fama de craft e estimativa de crafts até maestria: usar somente curvas/categorias e materiais com referência conhecida; Premium considera +50%; dados sem cobertura devem aparecer indisponíveis, sem estimativa silenciosa | ✅ feita (PR #40; Focus afeta RRR/custo, não fama) |
-| 15 | Roadmap do site — refino, painel do ouro e guia de ilhas ✅ recuperados e publicados (PR #47): `refining.ts` + `/api/refine`, `fetchGold` por período + `/api/gold`, `IslandGuide` PT/EN expandido (tiers, arquétipos, trabalhadores, primeira ilha). **Transmutação e diários (faction): pendentes** — as taxas/recompensas não existem na AODP nem nos dumps e o mantenedor ainda não forneceu os dados; não implementar sem fonte confirmada. Trackers = pendência #16 | transmutação/diários aguardando dados do jogo |
+| 15 | Roadmap do site — refino, ouro e guia de ilhas ✅ publicados e revisados (PRs #47 e #51–54): `refining.ts` + `/api/refine`, `fetchGold` + `/api/gold` (resumo do ouro fixo no header com popover de histórico de 31 dias), `IslandGuide` v2 (custo por nível, materiais de construção, bônus por cidade, prós/contras dos arquétipos, ranking de retorno por tempo), filtros de categoria no scan (`RANK_GROUPS`/`rankGroupPredicate` no core, param `groups` do `/api/rank`). **Transmutação e diários (faction): pendentes** — as taxas/recompensas não existem na AODP nem nos dumps e o mantenedor ainda não forneceu os dados; não implementar sem fonte confirmada. Trackers = pendência #16 | transmutação/diários aguardando dados do jogo |
 | 16 | Trackers locais do app desktop: plano e limites em [docs/trackers-desktop-client.md](docs/trackers-desktop-client.md). Implementação depende de fixtures reais mascaradas e segue evento por evento | pendente; sem fixtures ainda |
 
 ## 8. Histórico estrutural
@@ -231,5 +234,6 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 | `418883a` | diretrizes (AGENTS.md, docs/), handoff.md, package-lock.json |
 | `0378b8a` | ranking de oportunidades (core rank + /api/rank + aba + /oportunidades) |
 | `2a965bf` | CI (ci.yml), dependabot, template de PR |
-| (este)    | comparação de encantamento (core enchant.ts + /api/enchant + aba Encantamento + /encantamento no bot) |
+| (2026-11) | comparação de encantamento (core enchant.ts + /api/enchant + aba Encantamento + /encantamento no bot) |
+| (este)    | refino, ouro e guia de ilhas (core refining.ts + /api/refine + /api/gold); guia de ilhas v2 (custos, materiais, prós/contras, ranking); ouro fixo no header com popover de histórico; histórico do item embutido na aba Preços (eixo Y redondo, tooltip, legenda clicável); filtros de categoria no scan (RANK_GROUPS + param groups no /api/rank) |
 | (2026-11) | deploy GitHub→Pages→Workers no ar; ícones 64px (CDN quebrou 16/8); embeds do bot redesenhados; majors: vite 8, plugin-react 6, react-dom 19, workers-types 5, wrangler 4.166; CodeQL no portão de merge (fix stack-trace em /api/*); licença MIT |
