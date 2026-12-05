@@ -16,6 +16,7 @@ export interface RankOptions {
   enchants?: number[]; // default [0]
   categories?: string[]; // keep only these cats (default: all)
   excludeCategories?: string[];
+  matchItem?: (item: ItemIndexEntry) => boolean; // predicado extra sobre o item (AND com os filtros acima)
   maxItems?: number; // universe cap in deterministic order (default 1200)
   requireComplete?: boolean; // skip items with ANY missing ingredient price (default true — prevents unpriced materials looking like free profit)
   cities?: string[]; // scanned cities (default MAIN_CITIES)
@@ -64,7 +65,7 @@ export interface RankResult {
 }
 
 /** Items that can be scored, in deterministic order (tier asc, then id). */
-export function rankUniverse(opts: Pick<RankOptions, 'minTier' | 'maxTier' | 'enchants' | 'categories' | 'excludeCategories' | 'maxItems'> = {}): ItemIndexEntry[] {
+export function rankUniverse(opts: Pick<RankOptions, 'minTier' | 'maxTier' | 'enchants' | 'categories' | 'excludeCategories' | 'matchItem' | 'maxItems'> = {}): ItemIndexEntry[] {
   const minTier = opts.minTier ?? 4;
   const maxTier = opts.maxTier ?? 6;
   const enchants = new Set(opts.enchants?.length ? opts.enchants : [0]);
@@ -78,9 +79,45 @@ export function rankUniverse(opts: Pick<RankOptions, 'minTier' | 'maxTier' | 'en
       i.tier <= maxTier &&
       enchants.has(i.ench) &&
       (!cats || cats.has(i.cat)) &&
-      !excl.has(i.cat),
+      !excl.has(i.cat) &&
+      (!opts.matchItem || opts.matchItem(i)),
   ).sort((a, b) => a.tier - b.tier || a.id.localeCompare(b.id));
   return universe.slice(0, opts.maxItems ?? 1200);
+}
+
+export interface RankGroup {
+  key: string;
+  cats: string[];
+  // cat sozinha não separa recurso de insumo de alquimia (ambas em 'crafting'),
+  // então grupos com idPattern refinam por padrão de ID do jogo.
+  idPattern?: RegExp;
+}
+
+// Recurso bruto ou refinado, com ou sem encantamento: T4_ORE, T6_PLANKS_LEVEL3@3, T8_METALBAR...
+const RESOURCE_ID = /^T\d+_(ORE|WOOD|FIBER|HIDE|ROCK|METALBAR|PLANKS|CLOTH|LEATHER|STONEBLOCK)(_LEVEL\d+)?(@\d+)?$/;
+// Insumos de alquimia/cozinha que o dump classifica em 'crafting': extratos, molhos, peixe.
+const CRAFTING_CONSUMABLE_ID = /^T\d+_(ALCHEMY|FISH|SEAWEED)/;
+
+/** Grupos do filtro de categoria do scan de oportunidades (chips da UI / param `groups` de /api/rank). */
+export const RANK_GROUPS: readonly RankGroup[] = [
+  { key: 'weapons', cats: ['weapons'] },
+  { key: 'armor', cats: ['armors', 'head', 'shoes', 'offhands'] },
+  { key: 'accessory', cats: ['bags', 'capes'] },
+  { key: 'resource', cats: ['crafting', 'resource'], idPattern: RESOURCE_ID },
+  { key: 'tool', cats: ['gathering'] },
+  { key: 'consumable', cats: ['consumables', 'crafting'], idPattern: CRAFTING_CONSUMABLE_ID },
+  { key: 'artefact', cats: ['artefacts'] },
+  { key: 'mount', cats: ['mounts'] },
+  { key: 'magical', cats: ['magical'] },
+  { key: 'other', cats: ['other'] },
+];
+
+/** Predicado OR dos grupos selecionados; sem grupos = undefined (tudo passa). */
+export function rankGroupPredicate(keys: string[]): ((item: ItemIndexEntry) => boolean) | undefined {
+  const selected = RANK_GROUPS.filter((g) => keys.includes(g.key));
+  if (!selected.length) return undefined;
+  return (item) =>
+    selected.some((g) => g.cats.includes(item.cat) && (!g.idPattern || g.idPattern.test(item.id)));
 }
 
 /**

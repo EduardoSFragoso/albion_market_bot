@@ -7,6 +7,7 @@
 import {
   fetchPrices, fetchHistory, fetchGold, searchItems, getItem, getRecipe, expandRecipeTree, recipeOptions,
   calcCraft, calcRefining, calcBestFlip, cheapestCityFor, rankOpportunities, compareEnchants, enchantFamilyIds, MAIN_CITIES,
+  RANK_GROUPS, rankGroupPredicate,
 } from '@albion/core';
 import {
   isMarketItemId, isSearchQueryValid, MAX_LOCATIONS, MAX_PRICE_ITEMS,
@@ -212,10 +213,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const tierMax = clamp(num(url.searchParams.get('tierMax'), 6), tierMin, 8);
       const enchantParams = parseCommaList(url.searchParams.get('enchants'), 4, (value) => /^[0-3]$/.test(value));
       if (enchantParams === null) return bad('invalid enchants');
-      // categorias do índice de itens; filtrar aqui evita estourar o cap de universe
-      const ALLOWED_CATS = ['weapons', 'armors', 'head', 'shoes', 'offhands', 'bags', 'capes', 'gathering', 'resource', 'consumables', 'artefacts', 'mounts', 'crafting', 'other', 'magical'];
-      const catParams = parseCommaList(url.searchParams.get('cats'), ALLOWED_CATS.length, (value) => ALLOWED_CATS.includes(value));
-      if (catParams === null) return bad('invalid cats');
+      // grupos do filtro de categoria (chips da UI) — classificação vive no core
+      const groupParams = parseCommaList(url.searchParams.get('groups'), RANK_GROUPS.length, (value) => RANK_GROUPS.some((g) => g.key === value));
+      if (groupParams === null) return bad('invalid groups');
       const enchants = enchantParams.map(Number);
       const maxItems = clamp(num(url.searchParams.get('maxItems'), 1200), 1, 1500);
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
@@ -228,7 +228,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const result = await rankOpportunities({
         server, minTier: tierMin, maxTier: tierMax,
         enchants: enchants.length ? enchants : undefined,
-        categories: catParams.length ? catParams : undefined,
+        matchItem: rankGroupPredicate(groupParams),
         excludeCategories: ['furniture', 'vanity', 'farming'],
         maxItems, buyMode, sellCity, rrr, salesTaxPct, setupFeePct, topN,
       });

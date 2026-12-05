@@ -27,6 +27,8 @@ export async function fetchGold() { return []; }
 export function calcBestFlip() { return undefined; }
 export function cheapestCityFor() { return undefined; }
 export async function rankOpportunities() { return {}; }
+export const RANK_GROUPS = [{ key: 'weapons', cats: ['weapons'] }];
+export function rankGroupPredicate() { return undefined; }
 export function compareEnchants() { return []; }
 export function enchantFamilyIds(id) { return id === 'T4_BAG' ? ['T4_BAG', 'T4_BAG@1'] : []; }
 `;

@@ -7,7 +7,9 @@ import {
   craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget,
   resourceReturnRateWithFocus,
   craftActionsForQuantity,
+  rankGroupPredicate,
 } from '../src/index.ts';
+import type { ItemIndexEntry } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
 import marketConfirmedItemIds from '../data/market-confirmed-item-ids.json' with { type: 'json' };
 
@@ -138,6 +140,22 @@ assert(uni.length === 60, 'universe respeita maxItems');
 assert(uni.every((i) => i.tier === 4 && i.ench === 0 && i.craftable === 1), 'universe filtra tier/ench/craftable');
 const uni2 = rankUniverse({ minTier: 4, maxTier: 4, enchants: [0], maxItems: 60, excludeCategories: ['weapons'] });
 assert(uni2.length === 60 && uni2.every((i) => i.cat !== 'weapons'), 'universe exclui categoria');
+
+// ---- rank: grupos de categoria (RANK_GROUPS/rankGroupPredicate) ----
+const resourcePred = rankGroupPredicate(['resource'])!;
+assert(resourcePred({ id: 'T4_METALBAR', cat: 'crafting' } as ItemIndexEntry), 'recurso refinado entra no grupo resource');
+assert(resourcePred({ id: 'T6_PLANKS_LEVEL3@3', cat: 'resource' } as ItemIndexEntry), 'recurso encantado entra no grupo resource');
+assert(!resourcePred({ id: 'T4_2H_TOOL_AXE', cat: 'gathering' } as ItemIndexEntry), 'ferramenta de coleta NÃO é resource (fica em tool)');
+assert(!resourcePred({ id: 'T1_ALCHEMY_COMMON', cat: 'crafting' } as ItemIndexEntry), 'insumo de alquimia NÃO é resource (fica em consumable)');
+const toolPred = rankGroupPredicate(['tool'])!;
+assert(toolPred({ id: 'T4_2H_TOOL_AXE', cat: 'gathering' } as ItemIndexEntry), 'ferramenta de coleta entra no grupo tool');
+const consumablePred = rankGroupPredicate(['consumable'])!;
+assert(consumablePred({ id: 'T1_ALCHEMY_COMMON', cat: 'crafting' } as ItemIndexEntry), 'alquimia entra no grupo consumable');
+assert(!consumablePred({ id: 'T4_METALBAR', cat: 'crafting' } as ItemIndexEntry), 'recurso não vaza pro grupo consumable');
+assert(rankGroupPredicate([]) === undefined, 'sem grupos = sem predicado (tudo passa)');
+// matchItem dentro do universe: só itens do grupo tool passam
+const uniTool = rankUniverse({ minTier: 4, maxTier: 4, enchants: [0], maxItems: 60, matchItem: toolPred });
+assert(uniTool.length > 0 && uniTool.every((i) => i.cat === 'gathering'), 'matchItem restringe o universe ao grupo');
 
 // ---- rank: scoreCraftItem (pure, fictional) ----
 const bag = getItem('T4_BAG@1')!;
