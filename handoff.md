@@ -80,7 +80,7 @@ packages/core/            @albion/core
   test/sanity.ts          rede de segurança (npx tsx)
 apps/web/                 site (Vite + React + Tailwind v4)
   functions/api/[[route]].ts   backend compartilhado site+bot
-  src/components/         SearchBar, PriceTable, PricesPanel (com o HistoryPanel embutido), CraftPanel, FlipPanel, HistoryPanel, OpportunitiesPanel (filtros por RANK_GROUPS), EnchantPanel, RefiningPanel, GoldWidget (resumo do ouro no header + popover de histórico), IslandGuide (guia de ilhas)
+  src/components/         SearchBar, PriceTable, PricesPanel (com o HistoryPanel embutido), CraftPanel, FlipPanel, HistoryPanel, OpportunitiesPanel (filtros por RANK_GROUPS; scan manual — só o botão dispara /api/rank, com coluna de frescor por scannedAt), EnchantPanel, RefiningPanel, GoldWidget (resumo do ouro no header + popover de histórico), IslandGuide (guia de ilhas)
   src/i18n.ts             dicionário PT/EN (site tem toggle de idioma + tema claro/escuro)
 apps/api-limiter/         Worker interno sem URL workers.dev, chamado por Service Binding das Pages Functions
   src/worker.ts           rate limit aproximado por IP: 60 unidades/60s; /rank custa 10
@@ -135,7 +135,7 @@ Respostas JSON com `content-type`, CORS `*`,
 | `/api/refine` | `item (T2–8 PLANKS/CLOTH/STONEBLOCK/LEATHER/METALBAR, com `_LEVELn@n`), buyCity, sellCity, refineCity, buyMode, rrr, salesTax, setupFee, stationFee` | `{ server, item, recipe (alternativa selecionada + árvore), buyCity, sellCity, refineCity, result: RefiningResult, cheapest }`; `error:'no-recipe'` sem receita; 404 fora do padrão de refino |
 | `/api/flip` | `item, salesTax, setupFee` | `{ server, item, prices, best: FlipResult\|null }` |
 | `/api/history` | `item, days (1-30), timeScale=1\|6\|24, locations=, qualities=` | `{ server, history }` |
-| `/api/rank` | `tierMin, tierMax, enchants, maxItems (≤1500), buyMode, sellCity ('best'=maior lance), rrr, salesTax, setupFee, topN (≤250), groups (lista de chaves de RANK_GROUPS, no core)` | `{ universeSize, scanned, skippedMissing, chunks, entries: RankEntry[], paramsOk }` |
+| `/api/rank` | `tierMin, tierMax, enchants, maxItems (≤1500), buyMode, sellCity ('best'=maior lance), rrr, salesTax, setupFee, topN (≤250), groups (lista de chaves de RANK_GROUPS, no core)` | `{ universeSize, scanned, skippedMissing, chunks, entries: RankEntry[], paramsOk }` — cada `RankEntry` traz `scannedAt` (epoch ms do lance de venda usado na pontuação; frescor real do preço do item) |
 | `/api/enchant` | `item (id ou id@n), buyMode=instant\|order, rrr` | `{ server, baseId, rows: EnchantRow[] }` — uma linha por nível .0–.3 existente; cada linha inclui `ingredients` da receita; `.0` é o item base sem encantamento; `craftCost/buyPrice: null` = sem dado vivo; sufixo `@n` no input é removido antes (usa `enchantBaseId`) |
 | `/api/gold` | `days (1–31, default 8)` | `{ server, prices: { timestamp, price }[] }` — fechamentos do ouro em prata (cache 300s); consumido pelo widget do header |
 
