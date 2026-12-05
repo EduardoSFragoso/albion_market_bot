@@ -6,3 +6,4 @@ export * from './calc/flip';
 export * from './calc/rank';
 export * from './calc/enchant';
 export * from './calc/fame';
+export * from './calc/refining';

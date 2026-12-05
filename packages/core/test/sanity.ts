@@ -2,7 +2,7 @@
 // Failed assert = hard failure. Run: npx tsx packages/core/test/sanity.ts
 import {
   searchItems, getItem, getRecipe, displayName, expandRecipeTree,
-  calcBestFlip, calcCraft, rankUniverse, scoreCraftItem,
+  calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreCraftItem,
   compareEnchants, craftMaterialCost, enchantFamilyIds,
   craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget,
   resourceReturnRateWithFocus,
@@ -244,6 +244,19 @@ const noReturnCraft = calcCraft({
 eq(noReturnCraft.materials[0]?.effectiveCount ?? 0, 4, 'ingrediente sem retorno não recebe RRR');
 eq(noReturnCraft.materials[1]?.effectiveCount ?? 0, 3, 'máximo retornável limita o RRR do ingrediente');
 eq(craftMaterialCost(noReturnRecipe, noReturnPrices, { buyMode: 'instant', rrr: 0.5 }).cost, 70, 'custo aplica limites de retorno por ingrediente');
+
+const refineRecipe = { resources: [{ id: 'REFINE_RAW', count: 2 }], amount: 1, silver: 3 } satisfies Recipe;
+const refinePrices = [mk('REFINE_RAW', 'Fort Sterling', 10, 8), mk('REFINE_OUTPUT', 'Fort Sterling', 100, 90)];
+const refine = calcRefining({
+  itemId: 'REFINE_OUTPUT', recipe: refineRecipe, prices: refinePrices,
+  buyCity: 'Fort Sterling', sellCity: 'Fort Sterling',
+  settings: { rrr: 0.367, buyMode: 'instant', salesTaxPct: 0, setupFeePct: 0 },
+  stationFeePerAction: 25,
+});
+eq(refine.materialCost, 12.66, 'refino aplica RRR à receita e preserva o custo dos materiais');
+eq(refine.totalCost, 40.66, 'refino soma prata da receita e taxa informada da estação');
+eq(refine.profit, 49.34, 'refino calcula retorno líquido depois da taxa da estação');
+assert(refine.stationFeePerAction === 25, 'refino expõe a taxa informada por ação');
 const cost0 = (8 * 150 + 8 * 180) * (1 - 0.152); // 8x T4_CLOTH + 8x T4_LEATHER, RRR
 assert(row0.buyPrice === 9500 && row0.cheaper === 'craft', '.0: craft dos crus é mais barato que comprar pronto');
 eq(row0.craftCost, cost0, '.0: craftCost = crus × RRR');
