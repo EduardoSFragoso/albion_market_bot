@@ -170,7 +170,7 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
                         <div className="min-w-0">
                           <div className="truncate font-medium text-zinc-800 dark:text-zinc-200">{displayItemName(r, locale)}</div>
                           <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                            T{r.tier}{r.ench ? `.${r.ench}` : ''} · {r.sellCity}
+                            T{r.tier}{r.ench ? `.${r.ench}` : ''} · {t(locale, 'rankSellAt')} {r.sellCity}
                           </div>
                         </div>
                       </div>
