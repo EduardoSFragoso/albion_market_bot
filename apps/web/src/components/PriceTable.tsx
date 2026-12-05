@@ -4,14 +4,19 @@ import { t } from '../i18n';
 import { fmt } from '../format';
 export { fmt } from '../format';
 
-function age(dateStr: string): string {
-  if (!dateStr || dateStr.startsWith('0001-01-01')) return '—';
-  const ms = Date.now() - (Date.parse(dateStr + ('Z'.includes('T') === false ? 'Z' : '')) || Date.parse(dateStr));
+/** Idade compacta em minutos/horas/dias — compartilhada com a coluna de frescor do scan. */
+export function ageFromMs(ms: number | null): string {
+  if (ms === null || !Number.isFinite(ms) || ms < 0) return '—';
+  const min = Math.floor(ms / 60_000);
+  if (min < 60) return `${Math.max(1, min)} min`;
   const h = Math.floor(ms / 3_600_000);
-  if (Number.isNaN(h)) return '—';
-  if (h < 1) return '<1h';
   if (h < 24) return `${h}h`;
   return `${Math.floor(h / 24)}d`;
+}
+
+function age(dateStr: string): string {
+  if (!dateStr || dateStr.startsWith('0001-01-01')) return '—';
+  return ageFromMs(Date.now() - (Date.parse(dateStr + 'Z') || Date.parse(dateStr)));
 }
 
 interface Props {

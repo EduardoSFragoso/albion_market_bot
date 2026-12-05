@@ -5,7 +5,7 @@ import { RANK_GROUPS } from '@albion/core';
 import { api } from '../api';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
-import { fmt } from './PriceTable';
+import { fmt, ageFromMs } from './PriceTable';
 
 interface Props {
   locale: Locale;
@@ -18,10 +18,10 @@ interface Filters {
   tierMax: number;
   ench: string; // '' = all
   sellCity: string; // 'Black Market' | 'best'
-  groupKeys: string[]; // grupos de RANK_GROUPS selecionados; vazio = todos
+  groupKey: string; // chave de RANK_GROUPS; '' = todas
 }
 
-const EMPTY: Filters = { tierMin: 4, tierMax: 6, ench: '', sellCity: 'Black Market', groupKeys: [] };
+const EMPTY: Filters = { tierMin: 4, tierMax: 6, ench: '', sellCity: 'Black Market', groupKey: '' };
 
 // Label de cada grupo (chave explícita — sem montar chave dinamicamente).
 const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
@@ -37,8 +37,11 @@ const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
   other: 'rankCatOther',
 };
 
+const TH = 6 * 3_600_000; // >6h desde o scan do preço = amarelo
+
 export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
   const [filters, setFilters] = useState<Filters>(EMPTY);
+  const [applied, setApplied] = useState<Filters>(EMPTY); // filtros do último scan exibido
   const [entries, setEntries] = useState<RankEntry[] | null>(null);
   const [universe, setUniverse] = useState(0);
   const [busy, setBusy] = useState(false);
@@ -54,19 +57,23 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
     api.rank({
       tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, sellCity: f.sellCity,
       buyMode: 'instant', rrr: 0.152, salesTax: tax, setupFee: fee,
-      groups: f.groupKeys,
+      groups: f.groupKey ? [f.groupKey] : undefined,
     })
       .then((d) => {
         if (!alive) return;
         setEntries(d.entries);
         setUniverse(d.universeSize);
+        setApplied(f);
       })
       .catch((e) => alive && setErr(String(e.message ?? e)))
       .finally(() => alive && setBusy(false));
     return () => { alive = false; };
   }, [tax, fee]);
 
-  useEffect(() => { const clean = scan(filters); return clean; }, [scan, filters]);
+  // primeiro scan uma vez na montagem; depois, só o botão dispara busca
+  useEffect(() => { const clean = scan(EMPTY); return clean; }, [scan]);
+
+  const dirty = JSON.stringify(filters) !== JSON.stringify(applied);
 
   const selCls = 'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200';
 
@@ -94,14 +101,11 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankCategory')}</span>
         <div className="flex flex-wrap items-center gap-1">
           {RANK_GROUPS.map((group) => {
-            const active = filters.groupKeys.includes(group.key);
+            const active = filters.groupKey === group.key;
             return (
               <button
                 key={group.key}
-                onClick={() => setFilters((f) => ({
-                  ...f,
-                  groupKeys: active ? f.groupKeys.filter((k) => k !== group.key) : [...f.groupKeys, group.key],
-                }))}
+                onClick={() => setFilters((f) => ({ ...f, groupKey: active ? '' : group.key }))}
                 aria-pressed={active}
                 className={`rounded-full px-2.5 py-1 text-xs font-medium ring-1 transition ${
                   active
@@ -114,10 +118,16 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
             );
           })}
         </div>
+      </div>
+
+      <div className="flex items-center justify-end">
         <button
           onClick={() => scan(filters)}
           disabled={busy}
-          className="ml-auto rounded-md bg-zinc-800 px-3 py-1.5 font-semibold text-white disabled:opacity-50 dark:bg-amber-500 dark:text-zinc-950"
+          title={dirty ? t(locale, 'rankScanDirty') : undefined}
+          className={`rounded-md px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
+            dirty ? 'bg-amber-500' : 'bg-zinc-800 dark:bg-amber-500 dark:text-zinc-950'
+          }`}
         >
           {busy ? t(locale, 'rankScanning') : t(locale, 'rankScan')}
         </button>
@@ -132,46 +142,56 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
       {entries && entries.length > 0 && (
         <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
           {/* table-fixed: a coluna do item não pode empurrar as demais —
-              a última (COMPRAR EM) saía da viewport. Percentuais fixos + truncate. */}
+              a última (ATUALIZADO) saía da viewport. Percentuais fixos + truncate. */}
           <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
-                <th className="w-[38%] px-3 py-2.5">#{t(locale, 'item')}</th>
-                <th className="w-[14%] px-3 py-2.5 text-right">{t(locale, 'materialCost')}</th>
-                <th className="w-[14%] px-3 py-2.5 text-right">{t(locale, 'netPrice')}</th>
-                <th className="w-[18%] px-3 py-2.5 text-right">{t(locale, 'profit')}</th>
-                <th className="w-[16%] px-3 py-2.5 text-right">{t(locale, 'buyMaterialsIn')}</th>
+                <th className="w-[32%] px-3 py-2.5">#{t(locale, 'item')}</th>
+                <th className="w-[13%] px-3 py-2.5 text-right">{t(locale, 'materialCost')}</th>
+                <th className="w-[13%] px-3 py-2.5 text-right">{t(locale, 'netPrice')}</th>
+                <th className="w-[17%] px-3 py-2.5 text-right">{t(locale, 'profit')}</th>
+                <th className="w-[13%] px-3 py-2.5 text-right">{t(locale, 'buyMaterialsIn')}</th>
+                <th className="w-[12%] px-3 py-2.5 text-right">{t(locale, 'rankUpdated')}</th>
               </tr>
             </thead>
             <tbody>
-              {entries.map((r, i) => (
-                <tr
-                  key={r.itemId}
-                  onClick={() => onOpen(r)}
-                  className="cursor-pointer border-b border-zinc-100 last:border-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-800/40"
-                >
-                  <td className="px-3 py-2">
-                    <div className="flex items-center gap-2.5">
-                      <span className="w-6 shrink-0 text-right text-xs tabular-nums text-zinc-400">{i + 1}</span>
-                      <img src={iconUrl(r.itemId, 64)} alt="" className="h-8 w-8 shrink-0" />
-                      <div className="min-w-0">
-                        <div className="truncate font-medium text-zinc-800 dark:text-zinc-200">{displayItemName(r, locale)}</div>
-                        <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                          T{r.tier}{r.ench ? `.${r.ench}` : ''} · {r.sellCity}
+              {entries.map((r, i) => {
+                const stale = r.scannedAt !== null && Date.now() - r.scannedAt > TH;
+                return (
+                  <tr
+                    key={r.itemId}
+                    onClick={() => onOpen(r)}
+                    className="cursor-pointer border-b border-zinc-100 last:border-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-800/40"
+                  >
+                    <td className="px-3 py-2">
+                      <div className="flex items-center gap-2.5">
+                        <span className="w-6 shrink-0 text-right text-xs tabular-nums text-zinc-400">{i + 1}</span>
+                        <img src={iconUrl(r.itemId, 64)} alt="" className="h-8 w-8 shrink-0" />
+                        <div className="min-w-0">
+                          <div className="truncate font-medium text-zinc-800 dark:text-zinc-200">{displayItemName(r, locale)}</div>
+                          <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                            T{r.tier}{r.ench ? `.${r.ench}` : ''} · {r.sellCity}
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  </td>
-                  <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{fmt(r.materialCost)}</td>
-                  <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{fmt(r.netPrice)}</td>
-                  <td className={`overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums ${r.profit > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
-                    {r.profit > 0 ? '+' : ''}{fmt(r.profit)} <span className="font-normal text-xs">({(r.profitPct * 100).toFixed(0)}%)</span>
-                  </td>
-                  <td className="overflow-hidden px-3 py-2 text-right" title={r.buyCity}>
-                    <span className="inline-block max-w-full truncate tabular-nums text-zinc-500 dark:text-zinc-400">{r.buyCity}</span>
-                  </td>
-                </tr>
-              ))}
+                    </td>
+                    <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{fmt(r.materialCost)}</td>
+                    <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{fmt(r.netPrice)}</td>
+                    <td className={`overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums ${r.profit > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
+                      {r.profit > 0 ? '+' : ''}{fmt(r.profit)} <span className="font-normal text-xs">({(r.profitPct * 100).toFixed(0)}%)</span>
+                    </td>
+                    <td className="overflow-hidden px-3 py-2 text-right" title={r.buyCity}>
+                      <span className="inline-block max-w-full truncate tabular-nums text-zinc-500 dark:text-zinc-400">{r.buyCity}</span>
+                    </td>
+                    <td
+                      className={`overflow-hidden px-3 py-2 text-right text-xs tabular-nums ${stale ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}
+                      title={r.scannedAt !== null ? new Date(r.scannedAt).toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US') : undefined}
+                    >
+                      {ageFromMs(r.scannedAt === null ? null : Date.now() - r.scannedAt)}
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

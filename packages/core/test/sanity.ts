@@ -34,7 +34,7 @@ const mk = (item: string, city: string, sell: number, buy: number, stale = false
   return {
     item_id: item, city, quality: 1,
     sell_price_min: sell, sell_price_min_date: d, sell_price_max: sell,
-    buy_price_min: buy, buy_price_min_date: d, buy_price_max: buy,
+    buy_price_min: buy, buy_price_min_date: d, buy_price_max: buy, buy_price_max_date: d,
   };
 };
 
@@ -168,6 +168,8 @@ if (entry) {
   eq(entry.profit, revenue - matCost, 'rank profit');
   assert(entry.sellCity === 'Black Market' && entry.salePrice === 11000, 'sellCity Black Market com o lance de 11000');
   assert(entry.buyCity.includes('Bridgewatch') && entry.buyCity.includes('Caerleon'), 'buyCity resume as cidades');
+  // scannedAt = data do lance exato usado na venda (mk() usa when = now - 1h)
+  assert(entry.scannedAt !== null && Math.abs(Date.now() - entry.scannedAt - 3_600_000) < 300_000, 'scannedAt = data do lance de venda (~1h atrás)');
 }
 const best = scoreCraftItem(bag, gRecipe, prices, { ...opt, sellCity: 'best' });
 // instant sell = maior LANCE (buy_price_max) vivo; ofertas (sell_price_min) não são venda instantânea

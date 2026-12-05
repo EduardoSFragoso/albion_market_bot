@@ -46,6 +46,7 @@ export interface RankEntry {
   profit: number; // per unit
   profitPct: number; // profit / materialCost
   missing: string[]; // ingredients with no live price
+  scannedAt: number | null; // epoch ms do lance de venda usado (frescor do preço do item)
 }
 
 export interface RankResult {
@@ -140,11 +141,15 @@ export function scoreCraftItem(
   const outRows = rows.filter((p) => p.item_id === item.id && livePrice(p));
   let sellCity = opts.sellCity === 'best' ? '' : opts.sellCity;
   let salePrice = 0;
+  let scannedAt: number | null = null;
   for (const p of outRows) {
     if (opts.sellCity !== 'best' && p.city !== opts.sellCity) continue;
     const u = unitPrice(p, 'instant', 'sell');
     if (u > salePrice) {
       salePrice = u;
+      // frescor = data do lance exato usado na venda ('0000' do dump = sentinela velha → null)
+      const parsed = Date.parse(p.buy_price_max_date + 'Z');
+      scannedAt = Number.isFinite(parsed) ? parsed : null;
       if (opts.sellCity === 'best') sellCity = p.city;
     }
   }
@@ -162,6 +167,7 @@ export function scoreCraftItem(
     profit,
     profitPct: profit / materialCost,
     missing,
+    scannedAt,
   };
 }
 
