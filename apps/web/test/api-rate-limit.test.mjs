@@ -22,6 +22,8 @@ export function getRecipe(id) {
 export function recipeOptions(recipe) { return [{ resources: recipe.resources, amount: recipe.amount, silver: recipe.silver }, ...(recipe.alternatives ?? [])]; }
 export function expandRecipeTree(id) { return id === 'T4_BAG' ? [{ id: 'T4_CLOTH', count: 1, en: 'Fine Cloth', pt: 'Tecido Fino', ench: 0, components: [{ id: 'T3_CLOTH', count: 1, en: 'Simple Cloth', pt: 'Tecido Simples', ench: 0, components: [] }] }] : []; }
 export function calcCraft() { return { ok: true, profit: 1 }; }
+export function calcRefining() { return { ok: true, profit: 1 }; }
+export async function fetchGold() { return []; }
 export function calcBestFlip() { return undefined; }
 export function cheapestCityFor() { return undefined; }
 export async function rankOpportunities() { return {}; }
