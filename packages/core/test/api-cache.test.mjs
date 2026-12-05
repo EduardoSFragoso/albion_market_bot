@@ -5,7 +5,7 @@ import { pathToFileURL } from 'node:url';
 const apiUrl = process.env.CORE_API_UNDER_TEST
   ? pathToFileURL(process.env.CORE_API_UNDER_TEST).href
   : new URL('../src/api.ts', import.meta.url).href;
-const { fetchPrices } = await import(apiUrl);
+const { fetchGold, fetchPrices } = await import(apiUrl);
 
 const response = { ok: true, async json() { return []; } };
 
@@ -79,4 +79,23 @@ test('interrompe a consulta quando o AODP não responde no prazo', async (t) => 
     fetchPrices('west', ['T4_CACHE_TIMEOUT_AUDIT'], { timeoutMs: 5 }),
     { name: 'TimeoutError' },
   );
+});
+
+test('consulta histórico de ouro no endpoint documentado com gzip e intervalo limitado', async (t) => {
+  const previousFetch = globalThis.fetch;
+  let requestedUrl;
+  let requestedHeaders;
+  globalThis.fetch = async (url, options = {}) => {
+    requestedUrl = new URL(String(url));
+    requestedHeaders = new Headers(options.headers);
+    return response;
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  await fetchGold('west', 3);
+
+  assert.equal(requestedUrl.pathname, '/api/v2/stats/gold');
+  assert.equal(requestedUrl.searchParams.get('date'), new Date(Date.now() - 3 * 86_400_000).toISOString().slice(0, 10));
+  assert.equal(requestedUrl.searchParams.get('end_date'), new Date().toISOString().slice(0, 10));
+  assert.equal(requestedHeaders.get('accept-encoding'), 'gzip');
 });

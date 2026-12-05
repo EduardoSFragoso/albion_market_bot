@@ -5,8 +5,8 @@
 // Proxies the Albion Online Data Project API with caching and JSON contracts.
 // Env var AODP_SERVER selects west (default) | east | europe.
 import {
-  fetchPrices, fetchHistory, searchItems, getItem, getRecipe, expandRecipeTree, recipeOptions,
-  calcCraft, calcBestFlip, cheapestCityFor, rankOpportunities, compareEnchants, enchantFamilyIds, MAIN_CITIES,
+  fetchPrices, fetchHistory, fetchGold, searchItems, getItem, getRecipe, expandRecipeTree, recipeOptions,
+  calcCraft, calcRefining, calcBestFlip, cheapestCityFor, rankOpportunities, compareEnchants, enchantFamilyIds, MAIN_CITIES,
 } from '@albion/core';
 import {
   isMarketItemId, isSearchQueryValid, MAX_LOCATIONS, MAX_PRICE_ITEMS,
@@ -78,7 +78,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       return json({
         service: 'albion-market-api',
         server,
-        endpoints: ['/api/search', '/api/prices', '/api/craft', '/api/flip', '/api/history', '/api/rank', '/api/enchant'],
+        endpoints: ['/api/search', '/api/prices', '/api/craft', '/api/refine', '/api/flip', '/api/history', '/api/rank', '/api/enchant', '/api/gold'],
       });
     }
 
@@ -114,6 +114,11 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const limit = clamp(num(url.searchParams.get('limit'), 12), 1, 30);
       if (!q.trim()) return json({ results: [] });
       return json({ results: searchItems(q, { locale, limit }) });
+    }
+
+    if (path === '/gold') {
+      const prices = await fetchGold(server, 3);
+      return json({ server, prices });
     }
 
     if (path === '/prices') {
@@ -154,6 +159,37 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (!result.ok) return json({ server, item, recipe: displayRecipe, result });
       const cheapest = cheapestCityFor(selectedRecipe, prices, buyMode);
       return json({ server, item, recipe: displayRecipe, buyCity, sellCity, result, cheapest });
+    }
+
+    if (path === '/refine') {
+      const itemId = url.searchParams.get('item') ?? '';
+      const item = getItem(itemId);
+      const recipe = getRecipe(itemId);
+      if (!item || !/^T[2-8]_(?:PLANKS|CLOTH|STONEBLOCK|LEATHER|METALBAR)(?:_LEVEL[1-4]@[1-4])?$/.test(itemId)) {
+        return bad('unknown refining item', 404);
+      }
+      if (!recipe) return json({ server, item, recipe: null, error: 'no-recipe' });
+
+      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
+      const sellCity = url.searchParams.get('sellCity') || 'Black Market';
+      const refineCity = url.searchParams.get('refineCity') || 'Thetford';
+      if (!isMainCity(buyCity) || !isMainCity(sellCity) || !isMainCity(refineCity)) return bad('invalid city');
+      const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
+      const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
+      const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
+      const rrr = clamp(num(url.searchParams.get('rrr'), 0.152), 0, 0.6);
+      const stationFeePerAction = clamp(num(url.searchParams.get('stationFee'), 0), 0, 1_000_000_000);
+      const ids = [...new Set([...recipeOptions(recipe).flatMap((option) => option.resources.map((r) => r.id)), itemId])];
+      const prices = await fetchPrices(server, ids, { locations: [...MAIN_CITIES], qualities: [1] });
+      const result = calcRefining({
+        itemId, recipe, prices, buyCity, sellCity,
+        settings: { rrr, buyMode, salesTaxPct, setupFeePct }, stationFeePerAction,
+      });
+      const selectedRecipe = result.selectedRecipe ?? recipe;
+      const displayRecipe = { ...selectedRecipe, resources: expandRecipeTree(itemId, 4, selectedRecipe) };
+      if (!result.ok) return json({ server, item, recipe: displayRecipe, result });
+      const cheapest = cheapestCityFor(selectedRecipe, prices, buyMode);
+      return json({ server, item, recipe: displayRecipe, buyCity, sellCity, refineCity, result, cheapest });
     }
 
     if (path === '/flip') {

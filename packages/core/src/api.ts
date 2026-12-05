@@ -127,10 +127,15 @@ export interface GoldPrice {
   timestamp: string;
 }
 
-/** Latest gold price (silver per gold). */
-export async function fetchGold(server: AodpServer, count = 2): Promise<GoldPrice[]> {
-  const url = `${HOSTS[server]}/api/v2/stats/goldcount?count=${count}`;
-  return cached(`gold:${server}`, 300_000, async () => {
+/** Gold prices for the recent date range (AODP returns newest records first). */
+export async function fetchGold(server: AodpServer, days = 3): Promise<GoldPrice[]> {
+  const boundedDays = Math.max(1, Math.min(31, Math.floor(days)));
+  const end = new Date();
+  const start = new Date(end.getTime() - boundedDays * 86_400_000);
+  const date = start.toISOString().slice(0, 10);
+  const endDate = end.toISOString().slice(0, 10);
+  const url = `${HOSTS[server]}/api/v2/stats/gold?date=${date}&end_date=${endDate}`;
+  return cached(`gold:${server}:${boundedDays}:${date}:${endDate}`, 300_000, async () => {
     const res = await fetch(url, { headers: { 'Accept-Encoding': 'gzip' } });
     if (!res.ok) throw new Error(`AODP gold ${res.status}`);
     return (await res.json()) as GoldPrice[];
