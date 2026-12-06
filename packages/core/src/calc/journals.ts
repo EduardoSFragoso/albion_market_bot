@@ -4,7 +4,7 @@
 //   https://wiki.albiononline.com/wiki/Journal
 //   https://wiki.albiononline.com/wiki/Laborer
 // Market prices (journal and returned resources) come from AODP like everywhere else.
-// Not covered (no loot table in the source): fishing and trophy journals.
+// Not covered (no loot table in any source found — wiki or AlbionKit): trophy journals.
 import type { MarketPrice } from '../types';
 import { unitPrice, livePrice, type PriceMode } from './craft';
 
@@ -19,6 +19,10 @@ export interface JournalTypeDef {
   resource?: string;
   /** Crafting: share of each refined material in the return (sums to 1). */
   returns?: Partial<Record<JournalMaterial, number>>;
+  /** Fishing: one fixed return item per tier (no enchantment distribution). */
+  fish?: boolean;
+  /** Fill-fame table key; defaults to the category. */
+  fillFameKey?: string;
   laborerEn: string;
   laborerPt: string;
 }
@@ -46,6 +50,11 @@ export const JOURNAL_TYPES: JournalTypeDef[] = [
   { key: 'fiber', category: 'gathering', suffix: 'FIBER', resource: 'FIBER', laborerEn: 'Cropper', laborerPt: 'Lavrador' },
   { key: 'hide', category: 'gathering', suffix: 'HIDE', resource: 'HIDE', laborerEn: 'Gamekeeper', laborerPt: 'Guarda-caça' },
   { key: 'stone', category: 'gathering', suffix: 'STONE', resource: 'STONE', laborerEn: 'Stonecutter', laborerPt: 'Canteiro' },
+  // Fishing journals use the gathering base-loot table with a single fish item per
+  // tier, per AlbionKit's laborer calculator (https://www.albionkit.com/profits/labour,
+  // cross-checked against the wiki gathering table). Freshwater-only is their modeling
+  // choice — unconfirmed whether saltwater fish also come back in game.
+  { key: 'fishing', category: 'gathering', suffix: 'FISHING', fish: true, fillFameKey: 'fishing', laborerEn: 'Fisherman', laborerPt: 'Pescador' },
   { key: 'warrior', category: 'crafting', suffix: 'WARRIOR', returns: CRAFTING_PROPORTIONS.warrior, laborerEn: 'Blacksmith', laborerPt: 'Ferreiro' },
   { key: 'hunter', category: 'crafting', suffix: 'HUNTER', returns: CRAFTING_PROPORTIONS.hunter, laborerEn: 'Fletcher', laborerPt: 'Flecheiro' },
   { key: 'mage', category: 'crafting', suffix: 'MAGE', returns: CRAFTING_PROPORTIONS.mage, laborerEn: 'Imbuer', laborerPt: 'Imbuidor' },
@@ -62,6 +71,7 @@ export const JOURNAL_NPC_COST: Record<number, number> = { 2: 500, 3: 1000, 4: 20
 /** Base fame (without premium bonus) needed to fill each journal, per tier. */
 export const JOURNAL_FILL_FAME: Record<string, Record<number, number>> = {
   gathering: { 2: 450, 3: 900, 4: 1800, 5: 3600, 6: 7200, 7: 14400, 8: 28800 },
+  fishing: { 2: 720, 3: 1360, 4: 2223, 5: 3680, 6: 4880, 7: 6640, 8: 8320 },
   crafting: { 2: 900, 3: 1800, 4: 3600, 5: 7200, 6: 14400, 7: 28380, 8: 58590 },
   mercenary: { 2: 1412, 3: 2171, 4: 3264, 5: 4368, 6: 5856, 7: 7968, 8: 10800 },
 };
@@ -85,10 +95,15 @@ export const MERCENARY_SILVER_RETURN: Record<number, number> = { 2: 371, 3: 660,
 
 export const journalItemId = (type: JournalTypeDef, tier: number): string => `T${tier}_JOURNAL_${type.suffix}`;
 
+/** Common freshwater fish of the tier — the fishing journal's return item. */
+export const fishItemId = (tier: number): string => `T${tier}_FISH_FRESHWATER_ALL_COMMON`;
+
 /** Item IDs whose prices the journal calculation needs (journal + every returned resource). */
 export function journalPriceIds(type: JournalTypeDef, tier: number): string[] {
   const ids = [journalItemId(type, tier)];
-  if (type.category === 'gathering') {
+  if (type.fish) {
+    ids.push(fishItemId(tier));
+  } else if (type.category === 'gathering') {
     for (const { ench } of enchantmentsFor(tier)) {
       ids.push(enchantedId(`T${tier}_${type.resource}`, ench));
     }
@@ -175,7 +190,7 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
   const journalCostSource: 'market' | 'npc' = marketCost > 0 ? 'market' : 'npc';
   const journalCost = journalCostSource === 'market' ? marketCost : JOURNAL_NPC_COST[tier];
 
-  const fillFame = JOURNAL_FILL_FAME[type.category][tier];
+  const fillFame = JOURNAL_FILL_FAME[type.fillFameKey ?? type.category][tier];
 
   if (type.category === 'mercenary') {
     // Yield above 100% is a chance of double silver, not a multiplier of the base
@@ -194,9 +209,14 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
 
   if (type.category === 'gathering') {
     const base = BASE_LOOT.gathering[tier] * factor;
-    for (const { ench, share } of enchantmentsFor(tier)) {
-      const id = enchantedId(`T${tier}_${type.resource}`, ench);
-      returns.push(priceRow(id, base * share, args));
+    if (type.fish) {
+      // Fish have no enchantment: the whole return is the tier's common freshwater fish.
+      returns.push(priceRow(fishItemId(tier), base, args));
+    } else {
+      for (const { ench, share } of enchantmentsFor(tier)) {
+        const id = enchantedId(`T${tier}_${type.resource}`, ench);
+        returns.push(priceRow(id, base * share, args));
+      }
     }
   } else {
     const base = BASE_LOOT.crafting[tier] * factor;
