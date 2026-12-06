@@ -1,13 +1,19 @@
 // Artifact Foundry / Energy Manipulator calculator: runes, souls, relics and
-// Avalonian shards. Data comes from the game client itself — build-data.mjs
-// extracts each family's <craftingrequirements> into src/data/foundry.json
-// (20 items, T4–T8). Each item has up to three routes per craft:
+// Avalonian shards, plus the Antiquarian's Den trades (faction crests, hell
+// spider babies) and the war mounts. Data comes from the game client itself —
+// build-data.mjs extracts each item's <craftingrequirements> into
+// src/data/foundry.json. Each item has up to these routes per craft:
 //   - combine 5× of the previous chain item (rune→soul→relic→shard), silver 0;
 //   - silver base + 1 ingredient — the dump's base silver is charged by the
 //     game with the global NPC markup floor(base × 1.156), validated in game
 //     (souls 625→722 … 40,000→46,240; 625×1.156=722.5→722 proves the floor);
 //   - N × Siphoned Energy (UNIQUE_GVGTOKEN_GENERIC) yielding `yield` units
-//     (runes T4/T5/T6 = 75/15/3 per energy; T4 souls = 7).
+//     (runes T4/T5/T6 = 75/15/3 per energy; T4 souls = 7);
+//   - resources: a fixed shopping list (mount base + materials + Siphoned
+//     Energy for war mounts; 50× runes for Demon Crests at the Den);
+//   - Favor: Den trades priced by Favor, converted to silver through the
+//     Siphoned Energy market price (150 Favor = 1 energy). Optional standing
+//     gates ({type, min}) are informational — shown in the UI, not priced.
 // Siphoned Energy trades on the market, so every route prices with AODP.
 // Wiki cross-reference: wiki.albiononline.com/wiki/Artifact_Foundry (its
 // silver values are the raw dump base, not the charged price).
@@ -18,6 +24,9 @@ import foundryJson from '../data/foundry.json';
 /** Market id of Siphoned Energy (the Manipulator's energy currency). */
 export const SIPHONED_ENERGY_ID = 'UNIQUE_GVGTOKEN_GENERIC';
 
+/** Favor per Siphoned Energy — the Den's fixed exchange (1 energy = 150 Favor). */
+export const FAVOR_PER_ENERGY = 150;
+
 /**
  * Global vendor markup over the dump's base silver, handoff 4b — the game
  * charges floor(base × 1.156) at every NPC-priced building (foundry silver,
@@ -26,13 +35,17 @@ export const SIPHONED_ENERGY_ID = 'UNIQUE_GVGTOKEN_GENERIC';
 export const NPC_MARKUP = 1.156;
 export const npcPrice = (baseSilver: number): number => Math.floor(baseSilver * NPC_MARKUP);
 
-export type FoundryFamily = 'rune' | 'soul' | 'relic' | 'shard';
+export type FoundryFamily = 'rune' | 'soul' | 'relic' | 'shard' | 'demon' | 'avalon' | 'brecilien' | 'smuggler';
 
 const FAMILY_SUFFIX: Record<FoundryFamily, string> = {
   rune: 'RUNE',
   soul: 'SOUL',
   relic: 'RELIC',
   shard: 'SHARD_AVALONIAN',
+  demon: 'CAPEITEM_DEMON_BP',
+  avalon: 'CAPEITEM_AVALON_BP',
+  brecilien: 'CAPEITEM_FW_BRECILIEN_BP',
+  smuggler: 'CAPEITEM_SMUGGLER_BP',
 };
 
 export interface FoundryRouteData {
@@ -47,6 +60,12 @@ export interface FoundryRouteData {
   se?: number;
   /** Units produced per craft (runes yield 75/15/3 per energy). */
   yield?: number;
+  /** Fixed shopping list (war mounts; Den trades paid in resources). */
+  resources?: { id: string; count: number }[];
+  /** Favor cost at the Antiquarian's Den (or spider vendor). */
+  favor?: number;
+  /** Standing gate for the Favor route — informational, not priced. */
+  standing?: { type: string; min: number };
 }
 
 export interface FoundryItemData {
@@ -59,20 +78,24 @@ const FOUNDRY = foundryJson as unknown as Record<string, FoundryItemData>;
 export const foundryItemId = (family: FoundryFamily, tier: number): string => `T${tier}_${FAMILY_SUFFIX[family]}`;
 export const getFoundryItem = (id: string): FoundryItemData | undefined => FOUNDRY[id];
 
+/** Den-and-mount items: no family/tier selector — the UI lists them by id. */
+export const FOUNDRY_SPECIAL_IDS = Object.keys(FOUNDRY).filter((id) => /_MOUNT_|_FARM_SPIDER_HELL_BABY$/.test(id));
+
 /** Item ids whose prices the foundry calculation needs (target + every route input). */
-export function foundryPriceIds(family: FoundryFamily, tier: number): string[] {
-  const data = FOUNDRY[foundryItemId(family, tier)];
-  const ids = new Set<string>([foundryItemId(family, tier), SIPHONED_ENERGY_ID]);
+export function foundryPriceIds(targetId: string): string[] {
+  const data = FOUNDRY[targetId];
+  const ids = new Set<string>([targetId, SIPHONED_ENERGY_ID]);
   for (const route of data?.routes ?? []) {
     if (route.combine) ids.add(route.combine);
     if (route.ingredient) ids.add(route.ingredient);
+    for (const resource of route.resources ?? []) ids.add(resource.id);
   }
   return [...ids];
 }
 
 export interface FoundryCalcArgs {
-  family: FoundryFamily;
-  tier: number; // 4..8
+  /** Foundry item id (see foundry.json / FOUNDRY_SPECIAL_IDS). */
+  targetId: string;
   quantity: number;
   buyCity: string;
   sellCity: string;
@@ -84,7 +107,7 @@ export interface FoundryCalcArgs {
 }
 
 export interface FoundryRouteResult {
-  kind: 'combine' | 'silver' | 'se';
+  kind: 'combine' | 'silver' | 'se' | 'resources' | 'favor';
   /** Silver cost of ONE craft (all inputs included). */
   craftCost: number;
   /** Units produced per craft. */
@@ -98,13 +121,15 @@ export interface FoundryRouteResult {
   missingPrice: boolean;
   /** Which route input has no live price (absent when complete). */
   missingId?: string;
+  /** Favor cost of the route (kind 'favor'). */
+  favor?: number;
+  /** Standing gate of the route (kind 'favor'), when the vendor demands one. */
+  standing?: { type: string; min: number };
 }
 
 export interface FoundryCalcResult {
   ok: boolean;
   reason?: 'missing-price';
-  family: FoundryFamily;
-  tier: number;
   targetId: string;
   quantity: number;
   routes: FoundryRouteResult[];
@@ -135,48 +160,56 @@ function pickUnit(prices: MarketPrice[], id: string, city: string, mode: PriceMo
  * for a quantity of 8, and the surplus is part of the deal.
  */
 export function calcFoundry(args: FoundryCalcArgs): FoundryCalcResult {
-  const family = args.family;
-  const tier = Math.floor(args.tier);
-  if (tier < 4 || tier > 8) throw new RangeError('foundry tier must be 4..8');
+  const targetId = args.targetId;
   const quantity = Math.floor(args.quantity);
   if (!Number.isFinite(quantity) || quantity < 1) throw new RangeError('invalid foundry quantity');
 
-  const targetId = foundryItemId(family, tier);
   const data = FOUNDRY[targetId];
   if (!data) throw new RangeError(`no foundry data for ${targetId} (run npm run build:data)`);
 
   const routes: FoundryRouteResult[] = data.routes.map((route) => {
-    if (route.combine) {
-      const unit = pickUnit(args.prices, route.combine, args.buyCity, args.buyMode, 'buy');
-      const craftCost = unit * (route.count ?? 1);
-      const yieldUnits = 1;
+    const whole = (craftCost: number, yieldUnits: number, missingId?: string): Omit<FoundryRouteResult, 'kind'> => {
       const crafts = Math.ceil(quantity / yieldUnits);
       return {
-        kind: 'combine', craftCost, yield: yieldUnits, crafts,
+        craftCost, yield: yieldUnits, crafts,
         totalCost: crafts * craftCost, perUnit: crafts * craftCost / quantity,
-        missingPrice: unit <= 0, ...(unit <= 0 ? { missingId: route.combine } : {}),
+        missingPrice: missingId !== undefined, ...(missingId !== undefined ? { missingId } : {}),
+      };
+    };
+    if (route.combine) {
+      const unit = pickUnit(args.prices, route.combine, args.buyCity, args.buyMode, 'buy');
+      return { kind: 'combine', ...whole(unit * (route.count ?? 1), 1, unit <= 0 ? route.combine : undefined) };
+    }
+    if (route.resources) {
+      // Fixed shopping list: sum every ingredient at the buy city; the first
+      // unpriced one marks the route incomplete (never a silent 0 cost).
+      let craftCost = 0;
+      let missingId: string | undefined;
+      for (const resource of route.resources) {
+        const unit = pickUnit(args.prices, resource.id, args.buyCity, args.buyMode, 'buy');
+        if (unit <= 0 && !missingId) missingId = resource.id;
+        craftCost += unit * resource.count;
+      }
+      return { kind: 'resources', ...whole(craftCost, 1, missingId) };
+    }
+    if (route.favor !== undefined) {
+      // Favor converts to silver through the energy market: 150 Favor = 1 SE.
+      const seUnit = pickUnit(args.prices, SIPHONED_ENERGY_ID, args.buyCity, args.buyMode, 'buy');
+      const craftCost = (route.favor / FAVOR_PER_ENERGY) * seUnit;
+      return {
+        kind: 'favor',
+        ...whole(craftCost, 1, seUnit <= 0 ? SIPHONED_ENERGY_ID : undefined),
+        favor: route.favor,
+        ...(route.standing ? { standing: route.standing } : {}),
       };
     }
     if (route.ingredient) {
       const unit = pickUnit(args.prices, route.ingredient, args.buyCity, args.buyMode, 'buy');
       const craftCost = npcPrice(route.silver ?? 0) + unit * (route.ingredientCount ?? 1);
-      const yieldUnits = 1;
-      const crafts = Math.ceil(quantity / yieldUnits);
-      return {
-        kind: 'silver', craftCost, yield: yieldUnits, crafts,
-        totalCost: crafts * craftCost, perUnit: crafts * craftCost / quantity,
-        missingPrice: unit <= 0, ...(unit <= 0 ? { missingId: route.ingredient } : {}),
-      };
+      return { kind: 'silver', ...whole(craftCost, 1, unit <= 0 ? route.ingredient : undefined) };
     }
     const seUnit = pickUnit(args.prices, SIPHONED_ENERGY_ID, args.buyCity, args.buyMode, 'buy');
-    const yieldUnits = route.yield ?? 1;
-    const craftCost = seUnit * (route.se ?? 1);
-    const crafts = Math.ceil(quantity / yieldUnits);
-    return {
-      kind: 'se', craftCost, yield: yieldUnits, crafts,
-      totalCost: crafts * craftCost, perUnit: crafts * craftCost / quantity,
-      missingPrice: seUnit <= 0, ...(seUnit <= 0 ? { missingId: SIPHONED_ENERGY_ID } : {}),
-    };
+    return { kind: 'se', ...whole(seUnit * (route.se ?? 1), route.yield ?? 1, seUnit <= 0 ? SIPHONED_ENERGY_ID : undefined) };
   });
 
   const complete = routes.map((r, index) => ({ r, index })).filter(({ r }) => !r.missingPrice);
@@ -193,7 +226,7 @@ export function calcFoundry(args: FoundryCalcArgs): FoundryCalcResult {
   return {
     ok: !missing,
     ...(missing ? { reason: 'missing-price' as const } : {}),
-    family, tier, targetId, quantity,
+    targetId, quantity,
     routes,
     bestRoute: best ? best.index : -1,
     bestCost: best ? best.r.totalCost : 0,

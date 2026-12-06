@@ -9,6 +9,12 @@ export const RECIPES = recipesJson as Record<string, Recipe>;
 
 const byId = new Map<string, ItemIndexEntry>(ITEMS.map((i) => [i.id, i]));
 
+// The localization file only names the @1 variant of this mount; the plain id
+// is what war-mount recipes produce internally.
+const DISPLAY_FALLBACK: Record<string, { en: string; pt: string }> = {
+  T8_MOUNT_MAMMOTH_BATTLE: { en: "Elder's Command Mammoth", pt: 'Mamute de Comando do Ancião' },
+};
+
 export const getItem = (id: string): ItemIndexEntry | undefined => byId.get(id);
 export const getRecipe = (id: string): Recipe | undefined => RECIPES[id];
 export const hasRecipe = (id: string): boolean => !!RECIPES[id];
@@ -64,7 +70,13 @@ export function expandRecipeTree(itemId: string, maxDepth = 4, rootRecipe?: Reci
 /** Localized display name with enchantment suffix (e.g. "Bolsa do Adepto .2"). */
 export function displayName(id: string, locale: 'pt' | 'en' = 'en'): string {
   const item = getItem(id);
-  if (!item) return id;
+  if (!item) {
+    // Items that only exist enchanted in the game (@1) show up un-suffixed in
+    // crafting requirements — borrow the enchanted variant's name.
+    const fallback = DISPLAY_FALLBACK[id];
+    if (fallback) return fallback[locale];
+    return id;
+  }
   return displayItemName(item, locale);
 }
 
