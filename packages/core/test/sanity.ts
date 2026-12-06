@@ -9,6 +9,7 @@ import {
   craftActionsForQuantity,
   rankGroupPredicate,
   calcJournal, journalPriceIds, journalItemId, getJournalType,
+  planTransmute, calcTransmute, transmuteResourceId,
 } from '../src/index.ts';
 import type { ItemIndexEntry } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
@@ -410,6 +411,80 @@ const jTaxed = calcJournal({
   buyMode: 'instant', sellMode: 'order', salesTaxPct: 8, setupFeePct: 2.5, prices: woodPrices,
 });
 eq(jTaxed.netValue, jWood.grossValue * 0.92 * 0.975, 'diário T4: líquido aplica imposto e taxa de anúncio');
+
+// ---- transmutação (tabelas de referência da wiki, 19/11/2026) ----
+// Um passo: T5.0 → T6.0 custa 1.250 (tabela tier-up).
+const tOne = planTransmute('ore', 5, 0, 6, 0);
+assert(tOne.steps.length === 1 && tOne.steps[0].fee === 1250 && tOne.totalFee === 1250, 'transmute T5.0→T6.0: um passo, fee 1.250');
+eq(tOne.totalFee, 1250, 'transmute T5.0→T6.0: fee total');
+
+// Encantamento mantém o tier: T6.0 → T6.3 = 3.000 + 6.000 + 19.800.
+const tEnch = planTransmute('ore', 6, 0, 6, 3);
+eq(tEnch.totalFee, 3000 + 6000 + 19800, 'transmute T6.0→T6.3: sobe .1→.2→.3 pela tabela da linha T6');
+
+// A ordem importa: T4.0→T6.1 — tier primeiro (781+1250+3000=5031) é mais barato
+// que encantamento primeiro (1500+1563+2500=5563). O plano minimiza sobre estados.
+const tOrder = planTransmute('ore', 4, 0, 6, 1);
+eq(tOrder.totalFee, 781 + 1250 + 3000, 'transmute T4.0→T6.1: caminho mais barato é tier primeiro');
+assert(tOrder.steps[0].kind === 'tier' && tOrder.steps[1].kind === 'tier' && tOrder.steps[2].kind === 'enchant', 'transmute T4.0→T6.1: ordem dos passos');
+
+// Subir direto T4.0→T8.0: 781+1250+2500+5000.
+const tLong = planTransmute('fiber', 4, 0, 8, 0);
+eq(tLong.totalFee, 781 + 1250 + 2500 + 5000, 'transmute T4.0→T8.0: soma das quatro subidas de tier');
+
+// Pedra tem tabela própria no cliente — inclusive encantada, que a wiki não lista.
+const tStone = planTransmute('stone', 4, 0, 8, 0);
+eq(tStone.totalFee, 1180 + 2640 + 5640 + 14080, 'transmute pedra T4→T8: tabela própria do dump');
+const tStoneEnch = planTransmute('stone', 4, 0, 4, 1);
+eq(tStoneEnch.totalFee, 1800, 'transmute pedra encantada: T4→T4.1 = 1.800 (receita do dump, ausente na wiki)');
+
+// Discrepância T8 .3→.4: o cliente diz 748.440 (a wiki listava 784.440).
+const tT84 = planTransmute('fiber', 8, 3, 8, 4);
+eq(tT84.totalFee, 748440, 'transmute T8.3→T8.4: 748.440 do dump do cliente, não 784.440 da wiki');
+
+// IDs de mercado: recurso encantado usa _LEVELn@n (convenção confirmada no capture de Thetford).
+assert(transmuteResourceId('ore', 5, 2) === 'T5_ORE_LEVEL2@2', 'transmute: id encantado T5_ORE_LEVEL2@2');
+assert(transmuteResourceId('stone', 6, 0) === 'T6_ROCK', 'transmute: pedra sem encantamento é T6_ROCK');
+
+// Cálculo econômico: custo = recurso + fees (+ taxa da estação); alternativa de comprar direto exposta.
+const tCalc = calcTransmute({
+  plan: tOrder, quantity: 10, buyCity: 'Caerleon', sellCity: 'Bridgewatch',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 8, setupFeePct: 2.5, stationFeePct: 0,
+  prices: [
+    mk('T4_ORE', 'Caerleon', 300, 250),
+    mk('T6_ORE_LEVEL1@1', 'Bridgewatch', 2000, 1800),
+    mk('T6_ORE_LEVEL1@1', 'Caerleon', 2500, 2200),
+  ],
+});
+assert(tCalc.ok, 'transmute calc: preços vivos nos dois lados');
+eq(tCalc.sourceUnitPrice, 300, 'transmute calc: compra o recurso de origem a 300');
+eq(tCalc.unitCost, 300 + 5031, 'transmute calc: custo unitário = recurso + fees');
+eq(tCalc.totalCost, (300 + 5031) * 10, 'transmute calc: custo total × quantidade');
+eq(tCalc.targetUnitPrice, 2000, 'transmute calc: venda por ordem = sell_price_min');
+eq(tCalc.totalRevenue, 2000 * 0.92 * 0.975 * 10, 'transmute calc: receita líquida com imposto e taxa');
+eq(tCalc.profit, 2000 * 0.92 * 0.975 * 10 - (300 + 5031) * 10, 'transmute calc: lucro');
+eq(tCalc.directBuyTotal, 2500 * 10, 'transmute calc: alternativa comprar direto na cidade de compra');
+assert(tCalc.directBuyTotal < (300 + 5031) * 10, 'transmute calc: comparar transmutar vs comprar direto');
+
+// Taxa da estação (dono do prédio) incide sobre a base de cada passo.
+// Medição in game 06/12/2026: T5→T6 = 1.453 com base 1.250 (+16,24%).
+const tStation = calcTransmute({
+  plan: tOne, quantity: 1, buyCity: 'Caerleon', sellCity: 'Bridgewatch',
+  buyMode: 'instant', sellMode: 'instant', salesTaxPct: 0, setupFeePct: 0, stationFeePct: 16.24,
+  prices: [mk('T5_ORE', 'Caerleon', 300, 250), mk('T6_ORE', 'Bridgewatch', 1500, 1400)],
+});
+eq(tStation.totalFee, 1250, 'transmute: taxa base do dump segue exposta');
+eq(tStation.totalFeeWithStation, 1250 * 1.1624, 'transmute: taxa da estação multiplica a base (+16,24% ≈ 1.453 medido)');
+eq(tStation.unitCost, 300 + 1250 * 1.1624, 'transmute: custo unitário inclui a taxa da estação');
+
+// Sem preço vivo no destino: resultado incompleto, nunca lucro silencioso.
+const tMissing = calcTransmute({
+  plan: tOne, quantity: 1, buyCity: 'Caerleon', sellCity: 'Bridgewatch',
+  buyMode: 'instant', sellMode: 'instant', salesTaxPct: 0, setupFeePct: 0, stationFeePct: 0,
+  prices: [mk('T5_ORE', 'Caerleon', 300, 250)],
+});
+assert(!tMissing.ok && tMissing.reason === 'missing-price' && tMissing.targetMissing, 'transmute: destino sem preço → resultado incompleto, não custo 0');
+eq(tMissing.totalFee, 1250, 'transmute: fee de referência segue exposta mesmo sem preço');
 
 console.log(failed ? '\nSANITY FALHOU 💥' : '\nSanity OK ✅');
 if (failed) process.exit(1);

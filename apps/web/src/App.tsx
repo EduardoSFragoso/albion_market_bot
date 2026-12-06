@@ -13,8 +13,9 @@ import RefiningPanel from './components/RefiningPanel';
 import GoldWidget from './components/GoldWidget';
 import IslandGuide from './components/IslandGuide';
 import JournalsPanel from './components/JournalsPanel';
+import TransmutePanel from './components/TransmutePanel';
 
-type Tab = 'rank' | 'prices' | 'craft' | 'enchant' | 'flip' | 'refine' | 'journals' | 'islands';
+type Tab = 'rank' | 'prices' | 'craft' | 'enchant' | 'flip' | 'refine' | 'journals' | 'transmute' | 'islands';
 
 function readPreference(key: string): string | null {
   try {
@@ -67,6 +68,7 @@ export default function App() {
     { id: 'flip', label: t(locale, 'tabFlip') },
     { id: 'refine', label: t(locale, 'tabRefine') },
     { id: 'journals', label: t(locale, 'tabJournals') },
+    { id: 'transmute', label: t(locale, 'tabTransmute') },
     { id: 'islands', label: t(locale, 'tabIslands') },
   ];
 
@@ -156,7 +158,7 @@ export default function App() {
               }}
             />
           )}
-          {tab !== 'rank' && tab !== 'islands' && tab !== 'refine' && tab !== 'journals' && !item && (
+          {tab !== 'rank' && tab !== 'islands' && tab !== 'refine' && tab !== 'journals' && tab !== 'transmute' && !item && (
             <div className="mt-10 text-center">
               <img src={iconUrl('T8_MAIN_SWORD', 128)} alt="" className="mx-auto h-20 w-20 opacity-80" />
               <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'search')}</p>
@@ -168,6 +170,7 @@ export default function App() {
           {tab === 'flip' && item && <FlipPanel itemId={item.id} locale={locale} premium={premium} />}
           {tab === 'refine' && <RefiningPanel locale={locale} premium={premium} />}
           {tab === 'journals' && <JournalsPanel locale={locale} premium={premium} />}
+          {tab === 'transmute' && <TransmutePanel locale={locale} premium={premium} />}
           {tab === 'islands' && <IslandGuide locale={locale} />}
         </div>
       </main>
