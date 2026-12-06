@@ -272,3 +272,225 @@ test('rejeita corpo acima do limite antes de verificar assinatura', async () => 
   const response = await worker.fetch(request, env, ctx);
   assert.equal(response.status, 413);
 });
+
+test('craft com cidade_venda=melhor passa sellCity=best e mostra a cidade resolvida', async (t) => {
+  const previousFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    if (url.pathname.endsWith('/api/craft')) {
+      return Response.json({
+        sellCity: 'Martlock',
+        recipe: { resources: [{ id: 'T4_CLOTH', count: 2 }], amount: 1 },
+        result: {
+          ok: true, outputId: 'T4_BAG', amountPerCraft: 1,
+          materials: [{ id: 'T4_CLOTH', countPerCraft: 2, effectiveCount: 1.7, unitPrice: 100, cost: 170, missingPrice: false }],
+          materialCost: 170, totalCost: 170, salePrice: 500, revenue: 450,
+          profit: 280, profitPctOfCost: 280 / 170, missingCities: [],
+        },
+        cheapest: { id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 },
+      });
+    }
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [{ id: 'T4_CLOTH', en: 'Cloth', pt: 'Tecido', tier: 4, ench: 0, cat: 'material', craftable: 0 }] });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    data: {
+      id: 'command-craft-best', name: 'craft',
+      options: [
+        { name: 'item', value: 'T4_BAG', type: 3 },
+        { name: 'cidade_venda', value: 'best', type: 3 },
+        { name: 'incluir_risco', value: true, type: 5 },
+      ],
+    },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.equal(calls[0].searchParams.get('sellCity'), 'best');
+  assert.equal(calls[0].searchParams.get('risky'), '1');
+  // cidade resolvida pela API aparece no rodapé e no campo de receita
+  assert.match(message.data.embeds[0].footer.text, /Venda em Martlock/);
+  assert.equal(message.data.embeds[0].fields[2].name, 'Receita (Martlock)');
+});
+
+test('oportunidades ordena por lucro líquido por padrão e aceita margem', async (t) => {
+  const previousFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    return Response.json({ universeSize: 10, entries: [] });
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  await worker.fetch(signedRequest(undefined, {
+    type: 2, data: { id: 'c1', name: 'oportunidades', options: [] },
+  }), env, ctx);
+  await new Promise((resolve) => setTimeout(resolve, 10)); // deferred: espera o followup
+  await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    data: { id: 'c2', name: 'oportunidades', options: [{ name: 'ordenar', value: 'margem', type: 3 }] },
+  }), env, ctx);
+  await new Promise((resolve) => setTimeout(resolve, 10));
+
+  const rankCalls = calls.filter((u) => u.pathname.endsWith('/api/rank'));
+  assert.equal(rankCalls.length, 2);
+  assert.equal(rankCalls[0].searchParams.get('sort'), 'profit');
+  assert.equal(rankCalls[1].searchParams.get('sort'), 'profitPct');
+});
+
+test('encantamento mostra o plano de compra por cidade', async (t) => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/enchant')) {
+      return Response.json({
+        baseId: 'T4_BAG',
+        rows: [{
+          ench: 1, outputId: 'T4_BAG@1', en: 'Adept\u2019s Bag', pt: 'Bolsa do Adepto',
+          hasRecipe: true, buyPrice: 9500, buyCity: 'Bridgewatch', craftCost: 15331, craftCities: 'Lymhurst+Caerleon',
+          buyPlan: [
+            { city: 'Lymhurst', total: 500, items: [{ id: 'T4_LEATHER', en: 'Leather', pt: 'Couro', count: 16.96, unitPrice: 29.5, subtotal: 500 }] },
+            { city: 'Caerleon', total: 300, items: [{ id: 'T4_CLOTH', en: 'Cloth', pt: 'Tecido', count: 20, unitPrice: 15, subtotal: 300 }] },
+          ],
+          missing: [], cheaper: 'buy', savings: 5831, savingsPct: 0.38,
+        }],
+      });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2, data: { id: 'c-ench', name: 'encantamento', options: [{ name: 'item', value: 'T4_BAG', type: 3 }] },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  const field = message.data.embeds[0].fields[0].value;
+  assert.match(field, /📍 Lymhurst: 16,96× Couro/);
+  assert.match(field, /Caerleon: 20× Tecido/);
+});
+
+test('diarios compara rodar o job vs vender o journal cheio', async (t) => {
+  const previousFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    if (url.pathname.endsWith('/api/journals')) {
+      return Response.json({
+        server: 'west', type: 'ore', tier: 4, buyCity: 'Caerleon', sellCity: 'Martlock',
+        result: {
+          ok: true, journalId: 'T4_JOURNAL_ORE_FULL', fillFame: 0,
+          journalCost: 8000, journalCostSource: 'market',
+          fullJournalPrice: 30000, sellFullNet: 27150,
+          returns: [{ id: 'T4_ORE', count: 38, unitPrice: 200, value: 7600, missingPrice: false }],
+          grossValue: 7600, netValue: 6855, profit: 6855, firstCycleProfit: -1145,
+          missingPrice: false,
+        },
+      });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    data: {
+      id: 'c-diarios', name: 'diarios',
+      options: [{ name: 'tipo', value: 'ore', type: 3 }, { name: 'cidade_venda', value: 'best', type: 3 }],
+    },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.equal(calls[0].searchParams.get('sellCity'), 'best');
+  assert.equal(calls[0].searchParams.get('type'), 'ore');
+  assert.match(message.data.embeds[0].title, /Minério.*T4/);
+  assert.match(message.data.embeds[0].fields[0].value, /6\.855/);
+  assert.match(message.data.embeds[0].fields[1].name, /Martlock/);
+  assert.match(message.data.embeds[0].footer.text, /Venda em Martlock/);
+});
+
+test('transmutar compara transmutar vs comprar o destino pronto', async (t) => {
+  const previousFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    calls.push(url);
+    if (url.pathname.endsWith('/api/transmute')) {
+      return Response.json({
+        server: 'west', buyCity: 'Caerleon', sellCity: 'Bridgewatch',
+        result: {
+          ok: true, sourceId: 'T5_ORE', targetId: 'T6_ORE', quantity: 100,
+          totalFeeWithStation: 125000, stationFeePct: 0,
+          sourceUnitPrice: 1000, sourceMissing: false,
+          unitCost: 2250, totalCost: 225000,
+          targetUnitPrice: 2500, targetMissing: false,
+          totalRevenue: 230000, profit: 5000,
+          directBuyUnitPrice: 2400, directBuyTotal: 240000, directBuyMissing: false,
+        },
+      });
+    }
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [{ id: 'T5_ORE', en: 'Ore', pt: 'Minério', tier: 5, ench: 0, cat: 'material', craftable: 0 }] });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2, data: { id: 'c-transm', name: 'transmutar', options: [] },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.equal(calls[0].searchParams.get('fromTier'), '5');
+  assert.equal(calls[0].searchParams.get('toTier'), '6');
+  assert.match(message.data.embeds[0].title, /Minério/);
+  assert.match(message.data.embeds[0].fields[0].value, /5\.000/);
+  assert.match(message.data.embeds[0].fields.at(-1).value, /mais barato/);
+});
+
+test('fundicao mostra a rota mais barata e compara com comprar pronto', async (t) => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/foundry')) {
+      return Response.json({
+        server: 'west', item: 'T4_RUNE_BENEFACTOR', buyCity: 'Caerleon', sellCity: 'Caerleon',
+        result: {
+          ok: true, targetId: 'T4_RUNE_BENEFACTOR', quantity: 1,
+          routes: [
+            { kind: 'combine', craftCost: 1000, yield: 1, crafts: 1, totalCost: 1000, perUnit: 1000, missingPrice: false },
+            { kind: 'silver', craftCost: 1500, yield: 1, crafts: 1, totalCost: 1500, perUnit: 1500, missingPrice: false },
+          ],
+          bestRoute: 0, bestCost: 1000,
+          directBuyUnitPrice: 1200, directBuyTotal: 1200, directBuyMissing: false,
+          sellNetUnit: 1100, sellNetTotal: 1100,
+        },
+      });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    data: { id: 'c-fnd', name: 'fundicao', options: [{ name: 'item', value: 'T4_RUNE_BENEFACTOR', type: 3 }] },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.match(message.data.embeds[0].title, /fundição \(1×\)/);
+  assert.match(message.data.embeds[0].fields[0].value, /combinar 5×/);
+  assert.match(message.data.embeds[0].fields.at(-1).value, /200/);
+});

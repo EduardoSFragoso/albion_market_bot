@@ -8,6 +8,8 @@ import {
   fetchPrices, fetchHistory, fetchGold, searchItems, getItem, getRecipe, expandRecipeTree, recipeOptions,
   calcCraft, calcRefining, calcBestFlip, cheapestCityFor, rankOpportunities, compareEnchants, enchantFamilyIds, MAIN_CITIES,
   RANK_GROUPS, rankGroupPredicate,
+  bestSellCity, calcJournal, journalPriceIds, getJournalType,
+  planTransmute, calcTransmute, calcFoundry, foundryPriceIds, getFoundryItem,
 } from '@albion/core';
 import {
   isMarketItemId, isSearchQueryValid, MAX_LOCATIONS, MAX_PRICE_ITEMS,
@@ -79,7 +81,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       return json({
         service: 'albion-market-api',
         server,
-        endpoints: ['/api/search', '/api/prices', '/api/craft', '/api/refine', '/api/flip', '/api/history', '/api/rank', '/api/enchant', '/api/gold'],
+        endpoints: ['/api/search', '/api/prices', '/api/craft', '/api/refine', '/api/flip', '/api/history', '/api/rank', '/api/enchant', '/api/gold', '/api/journals', '/api/transmute', '/api/foundry'],
       });
     }
 
@@ -144,8 +146,13 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (!recipe) return json({ item, recipe: null, error: 'no-recipe' });
 
       const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
-      const sellCity = url.searchParams.get('sellCity') || 'Black Market';
-      if (!isMainCity(buyCity) || !isMainCity(sellCity)) return bad('invalid city');
+      // sellCity aceita 'best' (melhor cidade de venda; Caerleon/Black Market
+      // ficam fora salvo risky=1) ou qualquer MAIN_CITIES.
+      const sellCityParam = url.searchParams.get('sellCity') || 'Black Market';
+      const sellCityBest = sellCityParam === 'best';
+      if (!sellCityBest && !isMainCity(sellCityParam)) return bad('invalid city');
+      const risky = url.searchParams.get('risky') === '1';
+      if (!isMainCity(buyCity)) return bad('invalid city');
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
       const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
       const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
@@ -153,6 +160,10 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
 
       const ids = [...new Set([...recipeOptions(recipe).flatMap((option) => option.resources.map((r) => r.id)), itemId])];
       const prices = await fetchPrices(server, ids, { locations: [...MAIN_CITIES], qualities: [1] });
+      const sellCity = sellCityBest
+        ? bestSellCity(prices, [itemId], 'instant', { includeRisky: risky })?.city ?? null
+        : sellCityParam;
+      if (!sellCity) return bad('no safe sell city with price');
       const result = calcCraft({ itemId, recipe, prices, buyCity, sellCity, settings: { rrr, buyMode, salesTaxPct, setupFeePct } });
       const selectedRecipe = result.selectedRecipe ?? recipe;
       const displayRecipe = {
@@ -174,9 +185,12 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (!recipe) return json({ server, item, recipe: null, error: 'no-recipe' });
 
       const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
-      const sellCity = url.searchParams.get('sellCity') || 'Black Market';
+      const sellCityParam = url.searchParams.get('sellCity') || 'Black Market';
+      const sellCityBest = sellCityParam === 'best';
       const refineCity = url.searchParams.get('refineCity') || 'Thetford';
-      if (!isMainCity(buyCity) || !isMainCity(sellCity) || !isMainCity(refineCity)) return bad('invalid city');
+      if (!isMainCity(buyCity) || !isMainCity(refineCity)) return bad('invalid city');
+      if (!sellCityBest && !isMainCity(sellCityParam)) return bad('invalid city');
+      const risky = url.searchParams.get('risky') === '1';
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
       const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
       const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
@@ -184,6 +198,10 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const stationFeePerAction = clamp(num(url.searchParams.get('stationFee'), 0), 0, 1_000_000_000);
       const ids = [...new Set([...recipeOptions(recipe).flatMap((option) => option.resources.map((r) => r.id)), itemId])];
       const prices = await fetchPrices(server, ids, { locations: [...MAIN_CITIES], qualities: [1] });
+      const sellCity = sellCityBest
+        ? bestSellCity(prices, [itemId], 'instant', { includeRisky: risky })?.city ?? null
+        : sellCityParam;
+      if (!sellCity) return bad('no safe sell city with price');
       const result = calcRefining({
         itemId, recipe, prices, buyCity, sellCity,
         settings: { rrr, buyMode, salesTaxPct, setupFeePct }, stationFeePerAction,
@@ -234,6 +252,99 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         maxItems, buyMode, sellCity, rrr, salesTaxPct, setupFeePct, topN, sortBy,
       });
       return json(result);
+    }
+
+    if (path === '/journals') {
+      // Lucro de diário de trabalhador: mesmas regras do JournalsPanel (lootlist
+      // do dump, custo mercado x NPC, venda do journal cheio). sellCity aceita 'best'.
+      const typeKey = url.searchParams.get('type') || 'wood';
+      if (!getJournalType(typeKey)) return bad('invalid journal type');
+      const tier = clamp(num(url.searchParams.get('tier'), 4), 2, 8);
+      const yieldPct = clamp(num(url.searchParams.get('yield'), 100), 1, 400);
+      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
+      const sellCityParam = url.searchParams.get('sellCity') || 'Caerleon';
+      const sellCityBest = sellCityParam === 'best';
+      if (!isMainCity(buyCity) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
+      const risky = url.searchParams.get('risky') === '1';
+      const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
+      const sellMode = url.searchParams.get('sellMode') === 'instant' ? 'instant' : 'order';
+      const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
+      const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
+
+      const ids = journalPriceIds(getJournalType(typeKey)!, tier);
+      const prices = await fetchPrices(server, ids, { locations: [...MAIN_CITIES], qualities: [1] });
+      const fullId = ids[1]; // [empty, full, ...loot] — ver journalPriceIds
+      const sellCity = sellCityBest
+        ? bestSellCity(prices, [fullId], sellMode, { includeRisky: risky })?.city ?? null
+        : sellCityParam;
+      if (!sellCity) return bad('no safe sell city with price');
+      const result = calcJournal({
+        typeKey, tier, yieldPct, buyCity, sellCity, buyMode, sellMode,
+        salesTaxPct, setupFeePct, prices,
+      });
+      return json({ server, type: typeKey, tier, buyCity, sellCity, result });
+    }
+
+    if (path === '/transmute') {
+      // Transmutação de recursos: caminho mais barato por Dijkstra (mesma regra
+      // do TransmutePanel), taxa da estação do dono em % por cima da base.
+      const resourceParam = url.searchParams.get('resource') || 'ore';
+      const RESOURCES = ['fiber', 'wood', 'hide', 'ore', 'stone'] as const;
+      if (!(RESOURCES as readonly string[]).includes(resourceParam)) return bad('invalid resource');
+      const fromTier = clamp(num(url.searchParams.get('fromTier'), 5), 4, 8);
+      const toTier = clamp(num(url.searchParams.get('toTier'), 6), 4, 8);
+      const fromEnch = clamp(num(url.searchParams.get('fromEnch'), 0), 0, 4);
+      const toEnch = clamp(num(url.searchParams.get('toEnch'), 0), 0, 4);
+      const quantity = clamp(num(url.searchParams.get('quantity'), 100), 1, 1_000_000);
+      const stationFeePct = clamp(num(url.searchParams.get('stationFee'), 0), 0, 1000);
+      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
+      const sellCityParam = url.searchParams.get('sellCity') || 'Bridgewatch';
+      const sellCityBest = sellCityParam === 'best';
+      if (!isMainCity(buyCity) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
+      const risky = url.searchParams.get('risky') === '1';
+      const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
+      const sellMode = url.searchParams.get('sellMode') === 'instant' ? 'instant' : 'order';
+      const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
+      const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
+
+      const plan = planTransmute(resourceParam as (typeof RESOURCES)[number], fromTier, fromEnch, toTier, toEnch);
+      const prices = await fetchPrices(server, [plan.sourceId, plan.targetId], { locations: [...MAIN_CITIES], qualities: [1] });
+      const sellCity = sellCityBest
+        ? bestSellCity(prices, [plan.targetId], sellMode, { includeRisky: risky })?.city ?? null
+        : sellCityParam;
+      if (!sellCity) return bad('no safe sell city with price');
+      const result = calcTransmute({
+        plan, quantity, buyCity, sellCity, buyMode, sellMode,
+        salesTaxPct, setupFeePct, stationFeePct, prices,
+      });
+      return json({ server, plan, buyCity, sellCity, result });
+    }
+
+    if (path === '/foundry') {
+      // Artifact Foundry / Antiquarian's Den / mounts de guerra (mesma regra do
+      // FoundryPanel): rotas da foundry.json para o item alvo.
+      const targetId = url.searchParams.get('item') ?? '';
+      const quantity = clamp(num(url.searchParams.get('quantity'), 1), 1, 1_000_000);
+      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
+      const sellCityParam = url.searchParams.get('sellCity') || 'Caerleon';
+      const sellCityBest = sellCityParam === 'best';
+      if (!isMainCity(buyCity) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
+      const risky = url.searchParams.get('risky') === '1';
+      const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
+      const sellMode = url.searchParams.get('sellMode') === 'instant' ? 'instant' : 'order';
+      const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
+      const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
+      if (!getItem(targetId) || !getFoundryItem(targetId)) return bad('unknown foundry item', 404);
+
+      const prices = await fetchPrices(server, foundryPriceIds(targetId), { locations: [...MAIN_CITIES], qualities: [1] });
+      const sellCity = sellCityBest
+        ? bestSellCity(prices, [targetId], sellMode, { includeRisky: risky })?.city ?? null
+        : sellCityParam;
+      if (!sellCity) return bad('no safe sell city with price');
+      const result = calcFoundry({
+        targetId, quantity, buyCity, sellCity, buyMode, sellMode, salesTaxPct, setupFeePct, prices,
+      });
+      return json({ server, item: targetId, buyCity, sellCity, result });
     }
 
     if (path === '/history') {

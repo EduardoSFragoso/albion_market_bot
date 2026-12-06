@@ -31,6 +31,15 @@ export const RANK_GROUPS = [{ key: 'weapons', cats: ['weapons'] }];
 export function rankGroupPredicate() { return undefined; }
 export function compareEnchants() { return []; }
 export function enchantFamilyIds(id) { return id === 'T4_BAG' ? ['T4_BAG', 'T4_BAG@1'] : []; }
+export function bestSellCity() { return undefined; }
+export function calcJournal() { return { ok: true, profit: 1 }; }
+export function journalPriceIds() { return []; }
+export function getJournalType() { return undefined; }
+export function planTransmute() { return undefined; }
+export function calcTransmute() { return { ok: true, profit: 1 }; }
+export function calcFoundry() { return { ok: true, profit: 1 }; }
+export function foundryPriceIds() { return []; }
+export function getFoundryItem() { return undefined; }
 `;
 const coreUrl = `data:text/javascript;base64,${Buffer.from(coreStub).toString('base64')}`;
 const routeSource = (await readFile(routePath, 'utf8'))

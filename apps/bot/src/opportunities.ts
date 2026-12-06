@@ -1,10 +1,13 @@
 import type { Env, InteractionOption, MessageData, RankResponse } from './types.ts';
-import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, D, iconUrl, numOpt, clampInt } from './common.ts';
+import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, D, iconUrl, numOpt, clampInt, pick } from './common.ts';
 import { siteApi } from './site-api.ts';
 export async function cmdOportunidades(env: Env, options: InteractionOption[] | undefined): Promise<MessageData> {
   const tierMin = clampInt(numOpt(options, 'tier_min'), 1, 8, 4);
   const tierMax = clampInt(numOpt(options, 'tier_max'), tierMin, 8, 6);
   const ench = numOpt(options, 'encantamento');
+  // Padrão alinhado com a aba Oportunidades do site: lucro líquido absoluto
+  // (margem % esconde lucros altos de material caro).
+  const sort = pick(options, 'ordenar') === 'margem' ? 'profitPct' : 'profit';
 
   const params: Record<string, string> = {
     tierMin: String(tierMin),
@@ -15,6 +18,7 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
     salesTax: String(SALES_TAX_PCT),
     setupFee: String(SETUP_FEE_PCT),
     topN: '5',
+    sort,
   };
   if (ench !== undefined) params.enchants = String(clampInt(ench, 0, 3, 0));
 
