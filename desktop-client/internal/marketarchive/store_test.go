@@ -17,9 +17,9 @@ func TestAppendPayloadAndQueryKeepNewestMatches(t *testing.T) {
 	store.now = func() time.Time { return fixedTime }
 
 	payload := []byte(`{"Orders":[` +
-		`{"Id":1,"ItemTypeId":"T4_BAG","LocationId":"1001","AuctionType":"offer","UnitPriceSilver":1200,"Amount":4},` +
-		`{"Id":2,"ItemTypeId":"T4_BAG@1","LocationId":"1002","AuctionType":"offer","UnitPriceSilver":2300,"Amount":2},` +
-		`{"Id":3,"ItemTypeId":"T5_BAG","LocationId":"1001","AuctionType":"request","UnitPriceSilver":3400,"Amount":1}` +
+		`{"Id":1,"ItemTypeId":"T4_BAG","LocationId":"1001","AuctionType":"offer","UnitPriceSilver":12000000,"Amount":4},` +
+		`{"Id":2,"ItemTypeId":"T4_BAG@1","LocationId":"1002","AuctionType":"offer","UnitPriceSilver":23000000,"Amount":2},` +
+		`{"Id":3,"ItemTypeId":"T5_BAG","LocationId":"1001","AuctionType":"request","UnitPriceSilver":34000000,"Amount":1}` +
 		`]}`)
 	if err := store.AppendPayload(payload, "West"); err != nil {
 		t.Fatal(err)
@@ -34,6 +34,11 @@ func TestAppendPayloadAndQueryKeepNewestMatches(t *testing.T) {
 	}
 	if got := result.Orders[0]; got.ItemID != "T5_BAG" || got.Region != "West" || !got.CapturedAt.Equal(fixedTime) {
 		t.Fatalf("Query() newest entry = %+v, want T5_BAG captured in West at %s", got, fixedTime)
+	}
+	// The wire protocol carries prices in tenths of thousands of silver; the
+	// archive stores plain silver so the file matches the game and AODP.
+	if got := result.Orders[0].Price; got != 3400 {
+		t.Errorf("Query() newest entry Price = %d, want 3400 (UnitPriceSilver/10000)", got)
 	}
 
 	all, err := store.Query("", "", "", 10)
