@@ -140,17 +140,34 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
       {data && (
         <>
           {data.reason === 'missing-price' && (
-            <p className="text-sm text-amber-700 dark:text-amber-400">{t(locale, 'transmuteMissing')}</p>
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              {t(locale, 'transmuteMissingWhere')}: {[
+                ...(data.sourceMissing ? [`${displayName(data.sourceId, locale)} — ${buyCity} (${t(locale, 'transmuteSideBuy')})`] : []),
+                ...(data.targetMissing ? [`${displayName(data.targetId, locale)} — ${sellCity} (${t(locale, 'transmuteSideSell')})`] : []),
+              ].join(' · ')}
+            </p>
           )}
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card
               title={t(locale, 'transmuteUnitCost')}
               value={fmt(data.unitCost)}
-              sub={`${displayName(data.sourceId, locale)} ${fmt(data.sourceUnitPrice)} + ${t(locale, 'transmuteFee')} ${fmt(data.totalFeeWithStation)}${stationFeePct > 0 ? ` (${t(locale, 'transmuteFeeBase')} ${fmt(data.totalFee)})` : ''}`}
+              sub={`${displayName(data.sourceId, locale)} ${data.sourceMissing ? `(${t(locale, 'transmuteNoBuyPrice')} ${buyCity})` : fmt(data.sourceUnitPrice)} + ${t(locale, 'transmuteFee')} ${fmt(data.totalFeeWithStation)}${stationFeePct > 0 ? ` (${t(locale, 'transmuteFeeBase')} ${fmt(data.totalFee)})` : ''}`}
             />
             <Card title={t(locale, 'transmuteTotalCost')} value={fmt(data.totalCost)} sub={`${data.quantity} × ${displayName(data.targetId, locale)}`} />
-            <Card title={t(locale, 'transmuteNet')} value={fmt(data.totalRevenue)} sub={`${t(locale, 'unit')}: ${fmt(data.targetUnitPrice)}`} />
-            <Card title={t(locale, 'profit')} value={fmt(data.profit)} tone={data.profit >= 0 ? 'good' : 'bad'} />
+            <Card
+              title={t(locale, 'transmuteNet')}
+              value={fmt(data.totalRevenue)}
+              sub={data.targetMissing ? t(locale, 'transmuteNoSellPrice') : `${t(locale, 'unit')}: ${fmt(data.targetUnitPrice)}`}
+            />
+            {/* Sem preço completo o lucro não existe: mostrar — em vez de custo negado. */}
+            <Card
+              title={t(locale, 'profit')}
+              value={data.ok ? fmt(data.profit) : '—'}
+              tone={data.ok ? (data.profit >= 0 ? 'good' : 'bad') : undefined}
+              sub={data.ok
+                ? `${t(locale, 'transmuteProfitTotal')} — ${t(locale, 'unit')}: ${fmt(data.profit / data.quantity)}`
+                : t(locale, 'transmuteProfitUnavailable')}
+            />
             {!data.directBuyMissing && (
               <Card
                 title={t(locale, 'transmuteBuyDirect')}
