@@ -2,7 +2,7 @@
 // Failed assert = hard failure. Run: npx tsx packages/core/test/sanity.ts
 import {
   searchItems, getItem, getRecipe, displayName, expandRecipeTree,
-  calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreCraftItem,
+  calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreCraftItem, bestSellCity,
   compareEnchants, craftMaterialCost, enchantFamilyIds,
   craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, minCraftMasteryLevel,
   resourceReturnRateWithFocus,
@@ -92,6 +92,25 @@ eq(minCraftMasteryLevel(6), 30, 'mastery mínima: T6 exige nível 30');
 eq(minCraftMasteryLevel(7), 60, 'mastery mínima: T7 exige nível 60');
 eq(minCraftMasteryLevel(8), 100, 'mastery mínima: T8 exige nível 100');
 assert(minCraftMasteryLevel(3) === null && minCraftMasteryLevel(9) === null, 'mastery mínima: fora de T4–T8 não há requisito mapeado');
+// Melhor cidade de venda: instant = maior buy order, order = maior sell order;
+// linha morta/zero nunca ganha; quality 1 tem prioridade sobre outras.
+// Melhor cidade de venda: instant = maior buy order, order = maior sell order;
+// linha morta/zero nunca ganha; quality 1 tem prioridade sobre outras.
+// Caerleon e Black Market são zonas de risco — fora por padrão, entram com includeRisky.
+const sellRows: MarketPrice[] = [
+  mk('T4_BAG', 'Thetford', 100, 200),
+  mk('T4_BAG', 'Caerleon', 150, 260),
+  mk('T4_BAG', 'Black Market', 0, 1000),
+  mk('T4_BAG', 'Bridgewatch', 0, 0),
+  { ...mk('T4_BAG', 'Martlock', 500, 600), quality: 2 },
+];
+assert(bestSellCity(sellRows, ['T4_BAG'], 'instant')?.city === 'Thetford', 'melhor cidade de venda: risco fora, instant = maior buy order seguro (200)');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'instant')?.unitPrice === 200, 'melhor cidade de venda: instant usa buy_price_max');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'order')?.city === 'Thetford', 'melhor cidade de venda: risco fora, order = maior sell order seguro (100)');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'instant', { includeRisky: true })?.city === 'Black Market', 'melhor cidade de venda: com risco, Black Market ganha (buy 1000)');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'order', { includeRisky: true })?.city === 'Caerleon', 'melhor cidade de venda: com risco, Caerleon ganha no order (150)');
+assert(bestSellCity(sellRows, ['T5_BAG'], 'instant') === null, 'melhor cidade de venda: item sem linha viva → null');
+assert(bestSellCity([{ ...mk('T5_BAG', 'Lymhurst', 90, 0), quality: 2 }], ['T5_BAG'], 'order')?.city === 'Lymhurst', 'melhor cidade de venda: sem quality 1 viva, cai na melhor de outra quality');
 eq(craftingFamePerItem('T4_BAG@3') ?? 0, 2880, 'fama encantada por Bolsa do Adepto .3');
 eq(craftingFamePerItem('T5_BAG') ?? 0, 1440, 'tabela: Bolsa T5.0');
 eq(craftingFamePerItem('T6_BAG') ?? 0, 4320, 'tabela: Bolsa T6.0');
