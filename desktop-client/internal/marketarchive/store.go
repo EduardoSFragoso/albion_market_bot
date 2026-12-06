@@ -129,6 +129,10 @@ func (s *Store) Path() string {
 
 // AppendPayload stores each market order from the same JSON payload sent to
 // AODP. A malformed payload is rejected as a whole, avoiding partial batches.
+// The wire protocol carries UnitPriceSilver in tens of thousands of silver
+// (same scale as the mail operations); the archive stores plain silver so the
+// file, CSV export and UI match the in-game and AODP prices. The uploaded
+// payload itself stays untouched — the ingest expects the raw scale.
 func (s *Store) AppendPayload(payload []byte, region string) error {
 	var upload uploadPayload
 	if err := json.Unmarshal(payload, &upload); err != nil {
@@ -158,7 +162,7 @@ func (s *Store) AppendPayload(payload []byte, region string) error {
 			LocationID:       order.LocationID,
 			QualityLevel:     order.QualityLevel,
 			EnchantmentLevel: order.EnchantmentLevel,
-			Price:            order.Price,
+			Price:            order.Price / 10000,
 			Amount:           order.Amount,
 			AuctionType:      order.AuctionType,
 			Expires:          order.Expires,

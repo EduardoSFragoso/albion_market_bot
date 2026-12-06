@@ -54,11 +54,12 @@ func TestQueryFilteredFiltersQualityAndComparesLowestPricesToNormal(t *testing.T
 	}
 	store.now = func() time.Time { return time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC) }
 	appendOrders(t, store,
-		marketOrder{ID: 1, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 1, Price: 100},
-		marketOrder{ID: 2, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 1, Price: 80},
-		marketOrder{ID: 3, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 2, Price: 150},
-		marketOrder{ID: 4, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 2, Price: 120},
-		marketOrder{ID: 5, ItemID: "T4_BAG", LocationID: "Martlock Market", AuctionType: "offer", QualityLevel: 1, Price: 1},
+		// Wire prices are in tens of thousands of silver; the archive stores plain silver.
+		marketOrder{ID: 1, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 1, Price: 1000000},
+		marketOrder{ID: 2, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 1, Price: 800000},
+		marketOrder{ID: 3, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 2, Price: 1500000},
+		marketOrder{ID: 4, ItemID: "T4_BAG", LocationID: "Thetford Market", AuctionType: "offer", QualityLevel: 2, Price: 1200000},
+		marketOrder{ID: 5, ItemID: "T4_BAG", LocationID: "Martlock Market", AuctionType: "offer", QualityLevel: 1, Price: 10000},
 	)
 
 	result, err := store.QueryFiltered(QueryFilter{
@@ -96,8 +97,8 @@ func TestExportCSVHonorsQualityFilter(t *testing.T) {
 	}
 	store.now = func() time.Time { return time.Date(2026, 11, 27, 12, 0, 0, 0, time.UTC) }
 	appendOrders(t, store,
-		marketOrder{ID: 1, ItemID: "T4_BAG", QualityLevel: 1, Price: 100},
-		marketOrder{ID: 2, ItemID: "T4_BAG", QualityLevel: 3, Price: 300},
+		marketOrder{ID: 1, ItemID: "T4_BAG", QualityLevel: 1, Price: 1000000},
+		marketOrder{ID: 2, ItemID: "T4_BAG", QualityLevel: 3, Price: 3000000},
 	)
 	path := filepath.Join(t.TempDir(), "quality.csv")
 	exported, err := store.ExportCSV(path, QueryFilter{QualityLevel: 3})
@@ -121,7 +122,7 @@ func TestExportCSVWritesEveryFilteredRowAndEscapesSpreadsheetFormula(t *testing.
 	for i := 1; i <= 250; i++ {
 		orders = append(orders, marketOrder{
 			ID: i, ItemID: "T4_BAG", LocationID: "Thetford, Market", AuctionType: "offer",
-			Price: i * 100, Amount: 2, QualityLevel: 1,
+			Price: i * 10000, Amount: 2, QualityLevel: 1,
 		})
 	}
 	orders = append(orders,
