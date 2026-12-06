@@ -8,6 +8,7 @@ import {
   resourceReturnRateWithFocus,
   craftActionsForQuantity,
   rankGroupPredicate,
+  calcJournal, journalPriceIds, journalItemId, getJournalType,
 } from '../src/index.ts';
 import type { ItemIndexEntry } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
@@ -322,6 +323,89 @@ assert(r0x.cheaper === 'craft' && r0x.savings < 0, 'veredito: craftar mais barat
 // ingrediente sem preço → craft = null (não compara com custo parcial livre)
 const missingIng = compareEnchants('T4_BAG', [mk('T4_BAG', 'Bridgewatch', 9500, 7900), ...prices.filter((p) => p.item_id === 'T4_BAG')], { buyMode: 'instant', rrr: 0.152 })[0];
 assert(missingIng.craftCost === null && missingIng.missing.length === 2, 'ingrediente sem preço → sem veredito (não vira lucro grátis)');
+
+// ---- diários e trabalhadores (wiki, dados estáticos + preços fictícios) ----
+// T4 lenhador, rendimento 100%: base 48 ÷ distribuição 94,45/5/0,5/0,05.
+const woodPrices = [
+  mk('T4_JOURNAL_WOOD', 'Lymhurst', 1000, 800),
+  mk('T4_WOOD', 'Caerleon', 100, 90),
+  mk('T4_WOOD_LEVEL1@1', 'Caerleon', 500, 400),
+  mk('T4_WOOD_LEVEL2@2', 'Caerleon', 2500, 2000),
+  mk('T4_WOOD_LEVEL3@3', 'Caerleon', 12500, 10000),
+];
+const jWood = calcJournal({
+  typeKey: 'wood', tier: 4, yieldPct: 100,
+  buyCity: 'Lymhurst', sellCity: 'Caerleon', buyMode: 'instant', sellMode: 'order',
+  salesTaxPct: 0, setupFeePct: 0, prices: woodPrices,
+});
+eq(jWood.returns.find((r) => r.id === 'T4_WOOD')!.count, 48 * 0.9445, 'diário T4: base 48 no encantamento .0', 1e-9);
+eq(jWood.returns.find((r) => r.id === 'T4_WOOD_LEVEL1@1')!.count, 2.4, 'diário T4: 5% no .1');
+eq(jWood.returns.reduce((s, r) => s + r.count, 0), 48, 'diário T4: distribuição de encantamento soma o base');
+eq(jWood.grossValue, 45.336 * 100 + 2.4 * 500 + 0.24 * 2500 + 0.024 * 12500, 'diário T4: EV com preços fictícios conhecidos');
+assert(jWood.journalCost === 1000 && jWood.journalCostSource === 'market', 'diário T4: custo do mercado (instant buy)');
+eq(jWood.fillFame, 1800, 'diário T4: fama pra encher (coleta)');
+eq(jWood.netValue, jWood.grossValue, 'diário T4: sem taxas informadas, líquido = bruto');
+eq(jWood.profit, jWood.netValue - 1000, 'diário T4: lucro = líquido − custo do diário');
+assert(
+  JSON.stringify(journalPriceIds(getJournalType('wood')!, 4).sort()) ===
+    JSON.stringify(['T4_JOURNAL_WOOD', 'T4_WOOD', 'T4_WOOD_LEVEL1@1', 'T4_WOOD_LEVEL2@2', 'T4_WOOD_LEVEL3@3']),
+  'diário T4: ids de preço cobrem diário + crus encantados',
+);
+
+// T3 não tem encantamento: uma única linha com o base cheio.
+const jT3 = calcJournal({
+  typeKey: 'wood', tier: 3, yieldPct: 100, buyCity: 'Lymhurst', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('T3_JOURNAL_WOOD', 'Lymhurst', 500, 400), mk('T3_WOOD', 'Caerleon', 50, 40)],
+});
+assert(jT3.returns.length === 1 && jT3.returns[0].id === 'T3_WOOD' && jT3.returns[0].count === 60, 'diário T3: sem encantamento, base 60 inteiro');
+
+// Ferreiro T4: 16 itens ÷ 70% metal bars ÷ distribuição de encantamento.
+const smithPrices = [
+  mk('T4_JOURNAL_WARRIOR', 'Thetford', 900, 700),
+  mk('T4_METALBAR', 'Bridgewatch', 200, 180), mk('T4_METALBAR_LEVEL1@1', 'Bridgewatch', 800, 700),
+  mk('T4_METALBAR_LEVEL2@2', 'Bridgewatch', 3200, 3000), mk('T4_METALBAR_LEVEL3@3', 'Bridgewatch', 12800, 12000),
+  mk('T4_PLANKS', 'Bridgewatch', 150, 140), mk('T4_PLANKS_LEVEL1@1', 'Bridgewatch', 600, 500),
+  mk('T4_PLANKS_LEVEL2@2', 'Bridgewatch', 2400, 2200), mk('T4_PLANKS_LEVEL3@3', 'Bridgewatch', 9600, 9000),
+  mk('T4_CLOTH', 'Bridgewatch', 120, 110), mk('T4_CLOTH_LEVEL1@1', 'Bridgewatch', 480, 450),
+  mk('T4_CLOTH_LEVEL2@2', 'Bridgewatch', 1900, 1800), mk('T4_CLOTH_LEVEL3@3', 'Bridgewatch', 7600, 7000),
+];
+const jSmith = calcJournal({
+  typeKey: 'warrior', tier: 4, yieldPct: 100,
+  buyCity: 'Thetford', sellCity: 'Bridgewatch', buyMode: 'instant', sellMode: 'order',
+  salesTaxPct: 0, setupFeePct: 0, prices: smithPrices,
+});
+eq(jSmith.returns.find((r) => r.id === 'T4_METALBAR')!.count, 16 * 0.7 * 0.9445, 'diário ferreiro T4: 70% em metal bars no .0', 1e-9);
+eq(jSmith.returns.find((r) => r.id === 'T4_PLANKS')!.count, 16 * 0.2 * 0.9445, 'diário ferreiro T4: 20% em planks no .0', 1e-9);
+eq(jSmith.returns.reduce((s, r) => s + r.count, 0), 16, 'diário ferreiro T4: proporções somam o base');
+eq(jSmith.fillFame, 3600, 'diário ferreiro T4: fama pra encher (craft)');
+
+// Mercenário T6 a 150%: acima de 100% o rendimento é chance de prata dobrada —
+// o valor esperado continua base × rendimento. Sem preço de mercado → custo NPC.
+const jMerc = calcJournal({
+  typeKey: 'mercenary', tier: 6, yieldPct: 150,
+  buyCity: 'Caerleon', sellCity: 'Caerleon', buyMode: 'instant', sellMode: 'order',
+  salesTaxPct: 0, setupFeePct: 0, prices: [],
+});
+assert(jMerc.journalCostSource === 'npc' && jMerc.journalCost === 8000, 'mercenário T6: sem preço de mercado, cai no custo NPC');
+eq(jMerc.silverReturn, 2690 * 1.5, 'mercenário T6 a 150%: EV = base × 1,5 (chance de dobrar)');
+eq(jMerc.profit, 2690 * 1.5 - 8000, 'mercenário T6: lucro = prata − custo NPC');
+
+// Recurso sem preço vivo não vira lucro silencioso.
+const jMissing = calcJournal({
+  typeKey: 'wood', tier: 4, yieldPct: 100, buyCity: 'Lymhurst', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('T4_JOURNAL_WOOD', 'Lymhurst', 1000, 800), mk('T4_WOOD', 'Caerleon', 100, 90)],
+});
+assert(!jMissing.ok && jMissing.reason === 'missing-price' && jMissing.missingPrice, 'diário T4: encantamento sem preço → resultado incompleto, não custo 0');
+assert(jMissing.returns.filter((r) => r.missingPrice).every((r) => r.value === 0), 'diário T4: linhas sem preço valem 0 mas ficam marcadas');
+
+// Taxas de venda do site (imposto + taxa de anúncio) incidem no valor bruto.
+const jTaxed = calcJournal({
+  typeKey: 'wood', tier: 4, yieldPct: 100, buyCity: 'Lymhurst', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 8, setupFeePct: 2.5, prices: woodPrices,
+});
+eq(jTaxed.netValue, jWood.grossValue * 0.92 * 0.975, 'diário T4: líquido aplica imposto e taxa de anúncio');
 
 console.log(failed ? '\nSANITY FALHOU 💥' : '\nSanity OK ✅');
 if (failed) process.exit(1);

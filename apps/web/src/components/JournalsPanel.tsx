@@ -1,0 +1,183 @@
+import { useState } from 'react';
+import {
+  JOURNAL_TYPES, journalPriceIds, calcJournal, MERCENARY_SILVER_RETURN,
+  displayName, type JournalCalcResult, type JournalCategory,
+} from '@albion/core';
+import { api } from '../api';
+import type { Locale } from '../i18n';
+import { t } from '../i18n';
+import { fmt } from './PriceTable';
+
+const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien'] as const;
+const SELL_CITIES = [...CITIES, 'Black Market'] as const;
+const CATEGORY_LABEL: Record<JournalCategory, 'journalGroupGathering' | 'journalGroupCrafting' | 'journalGroupMercenary'> = {
+  gathering: 'journalGroupGathering',
+  crafting: 'journalGroupCrafting',
+  mercenary: 'journalGroupMercenary',
+};
+
+export default function JournalsPanel({ locale, premium }: { locale: Locale; premium: boolean }) {
+  const [typeKey, setTypeKey] = useState('wood');
+  const [tier, setTier] = useState(4);
+  const [yieldPct, setYieldPct] = useState(100);
+  const [buyCity, setBuyCity] = useState('Caerleon');
+  const [sellCity, setSellCity] = useState('Caerleon');
+  const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
+  const [sellMode, setSellMode] = useState<'instant' | 'order'>('order');
+  const [data, setData] = useState<JournalCalcResult | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const type = JOURNAL_TYPES.find((candidate) => candidate.key === typeKey) ?? JOURNAL_TYPES[0];
+  const isMercenary = type.category === 'mercenary';
+
+  async function calculate(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setLoading(true);
+    setError('');
+    try {
+      const { prices } = await api.prices(journalPriceIds(type, tier).join(','));
+      setData(calcJournal({
+        typeKey, tier, yieldPct, buyCity, sellCity, buyMode, sellMode,
+        salesTaxPct: premium ? 4 : 8, setupFeePct: premium ? 1.5 : 2.5, prices,
+      }));
+    } catch (cause) {
+      setData(null);
+      setError(String((cause as Error)?.message ?? cause));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  const selectClass = 'h-10 w-full min-w-0 rounded-md border border-zinc-300 bg-white px-2.5 text-sm dark:border-zinc-700 dark:bg-zinc-900';
+  const labelClass = 'mb-1 block text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400';
+
+  return (
+    <div className="space-y-4">
+      <form onSubmit={calculate} className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+        <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+          <label><span className={labelClass}>{t(locale, 'journalType')}</span>
+            <select className={selectClass} value={typeKey} onChange={(event) => setTypeKey(event.target.value)}>
+              {(['gathering', 'crafting', 'mercenary'] as JournalCategory[]).map((category) => (
+                <optgroup key={category} label={t(locale, CATEGORY_LABEL[category])}>
+                  {JOURNAL_TYPES.filter((candidate) => candidate.category === category).map((candidate) => (
+                    <option key={candidate.key} value={candidate.key}>
+                      {locale === 'pt' ? candidate.laborerPt : candidate.laborerEn}
+                    </option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
+          </label>
+          <label><span className={labelClass}>{t(locale, 'tier')}</span>
+            <select className={selectClass} value={tier} onChange={(event) => setTier(Number(event.target.value))}>
+              {[2, 3, 4, 5, 6, 7, 8].map((value) => <option key={value} value={value}>T{value}</option>)}
+            </select>
+          </label>
+          <label><span className={labelClass}>{t(locale, 'journalYield')}</span>
+            <input className={selectClass} type="number" min={50} max={150} step={5} value={yieldPct}
+              onChange={(event) => setYieldPct(Math.max(50, Math.min(150, Number(event.target.value) || 100)))} />
+          </label>
+          <label><span className={labelClass}>{t(locale, 'journalBuyIn')}</span>
+            <select className={selectClass} value={buyCity} onChange={(event) => setBuyCity(event.target.value)}>
+              {CITIES.map((city) => <option key={city}>{city}</option>)}
+            </select>
+          </label>
+          <label><span className={labelClass}>{t(locale, 'buyMode')}</span>
+            <select className={selectClass} value={buyMode} onChange={(event) => setBuyMode(event.target.value as 'instant' | 'order')}>
+              <option value="instant">{t(locale, 'instantBuy')}</option>
+              <option value="order">{t(locale, 'buyOrders')}</option>
+            </select>
+          </label>
+          {!isMercenary && (
+            <>
+              <label><span className={labelClass}>{t(locale, 'journalSellIn')}</span>
+                <select className={selectClass} value={sellCity} onChange={(event) => setSellCity(event.target.value)}>
+                  {SELL_CITIES.map((city) => <option key={city}>{city}</option>)}
+                </select>
+              </label>
+              <label><span className={labelClass}>{t(locale, 'journalSellMode')}</span>
+                <select className={selectClass} value={sellMode} onChange={(event) => setSellMode(event.target.value as 'instant' | 'order')}>
+                  <option value="instant">{t(locale, 'journalSellInstant')}</option>
+                  <option value="order">{t(locale, 'journalSellOrder')}</option>
+                </select>
+              </label>
+            </>
+          )}
+        </div>
+        <div className="mt-3 flex justify-end">
+          <button type="submit" disabled={loading} className="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
+            {loading ? t(locale, 'loading') : t(locale, 'calculate')}
+          </button>
+        </div>
+      </form>
+
+      {error && <p className="text-sm text-red-600">{t(locale, 'error')}: {error}</p>}
+      {data && (
+        <>
+          {data.reason === 'missing-price' && (
+            <p className="text-sm text-amber-700 dark:text-amber-400">{t(locale, 'journalMissing')}</p>
+          )}
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            <Card
+              title={t(locale, 'journalCost')}
+              value={fmt(data.journalCost)}
+              sub={data.journalCostSource === 'npc' ? t(locale, 'journalNpcCost') : t(locale, 'journalMarketCost')}
+            />
+            <Card title={t(locale, 'journalFillFame')} value={fmt(data.fillFame)} />
+            {isMercenary ? (
+              <Card title={t(locale, 'journalSilverReturn')} value={fmt(data.silverReturn ?? 0)} sub={`100%: ${fmt(MERCENARY_SILVER_RETURN[tier])}`} />
+            ) : (
+              <Card title={t(locale, 'journalGross')} value={fmt(data.grossValue)} />
+            )}
+            <Card
+              title={t(locale, 'journalProfit')}
+              value={fmt(data.profit)}
+              tone={data.profit >= 0 ? 'good' : 'bad'}
+              sub={isMercenary ? undefined : `${t(locale, 'journalNet')}: ${fmt(data.netValue)}`}
+            />
+          </div>
+
+          {isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalMercenaryNote')}</p>}
+
+          {!isMercenary && data.returns.length > 0 && (
+            <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+              <table className="w-full min-w-[480px] text-sm">
+                <thead>
+                  <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60">
+                    <th className="px-4 py-2.5">{t(locale, 'material')}</th>
+                    <th className="px-4 py-2.5 text-right">{t(locale, 'qty')}</th>
+                    <th className="px-4 py-2.5 text-right">{t(locale, 'unit')}</th>
+                    <th className="px-4 py-2.5 text-right">{t(locale, 'cost')}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {data.returns.map((row) => (
+                    <tr key={row.id} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">
+                      <td className="px-4 py-2.5">{displayName(row.id, locale)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{row.count.toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 2 })}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{fmt(row.unitPrice)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{fmt(row.value)}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">
+            {t(locale, 'journalReturnsHelp')} {t(locale, 'journalWikiNote')}
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function Card({ title, value, sub, tone }: { title: string; value: string; sub?: string; tone?: 'good' | 'bad' }) {
+  return <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+    <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{title}</p>
+    <p className={`mt-1 text-lg font-bold tabular-nums ${tone === 'good' ? 'text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'text-red-600 dark:text-red-400' : 'text-zinc-900 dark:text-zinc-100'}`}>{value}</p>
+    {sub && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{sub}</p>}
+  </div>;
+}
