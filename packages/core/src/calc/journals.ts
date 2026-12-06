@@ -127,11 +127,22 @@ export interface JournalCalcResult {
   silverReturn?: number;
   /** Live market price of the full journal at the sell city, when one exists. */
   fullJournalPrice: number;
+  /**
+   * Full-journal sale price net of the same sell fees — the alternative to
+   * running the laborer job. 0 when the market has no live price.
+   */
+  sellFullNet: number;
   returns: JournalReturnRow[];
   grossValue: number;
   /** grossValue minus sales tax and order setup fee, matching the craft/flip convention. */
   netValue: number;
+  /**
+   * Recurring profit per filled journal: the laborer returns the journal empty,
+   * so buying it is a one-time investment, not a per-fill cost.
+   */
   profit: number;
+  /** profit minus the empty-journal purchase — what the FIRST cycle earns. */
+  firstCycleProfit: number;
   missingPrice: boolean;
 }
 
@@ -184,14 +195,18 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
   const grossValue = returns.reduce((sum, r) => sum + r.value, 0);
   // Both market fees, matching calcCraft/calcBestFlip (sales tax + order setup fee).
   const netValue = grossValue * (1 - args.salesTaxPct / 100) * (1 - args.setupFeePct / 100);
+  const sellFullNet = fullJournalPrice * (1 - args.salesTaxPct / 100) * (1 - args.setupFeePct / 100);
+  // The journal comes back empty, so its cost is NOT subtracted per fill —
+  // `profit` is the recurring average; firstCycleProfit amortizes the purchase.
+  const profit = netValue + silverReturn;
   return {
     ok: !missingPrice,
     ...(missingPrice ? { reason: 'missing-price' as const } : {}),
     typeKey: type.key, category: type.category, tier, journalId, fillFame: data.fillFame,
     journalCost, journalCostSource, returns, grossValue, netValue,
     ...(type.category === 'mercenary' ? { silverReturn } : {}),
-    fullJournalPrice,
-    profit: netValue + silverReturn - journalCost, missingPrice,
+    fullJournalPrice, sellFullNet,
+    profit, firstCycleProfit: profit - journalCost, missingPrice,
   };
 }
 

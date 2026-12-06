@@ -121,7 +121,28 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
           {data.reason === 'missing-price' && (
             <p className="text-sm text-amber-700 dark:text-amber-400">{t(locale, 'journalMissing')}</p>
           )}
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+
+          {/* Diário cheio tem dois destinos: processar no trabalhador ou vender no mercado. */}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <Card
+              title={t(locale, 'journalRunJob')}
+              value={fmt(data.profit)}
+              tone={data.sellFullNet > 0 && data.sellFullNet > data.profit ? undefined : data.profit >= 0 ? 'good' : 'bad'}
+              sub={`${t(locale, 'journalProfit')} — ${t(locale, 'journalNet')}: ${fmt(data.netValue)}`}
+              sub2={`${t(locale, 'journalFirstCycle')}: ${fmt(data.firstCycleProfit)}`}
+            />
+            <Card
+              title={t(locale, 'journalSellFullStrategy')}
+              value={data.sellFullNet > 0 ? fmt(data.sellFullNet) : '—'}
+              tone={data.sellFullNet > 0 && data.sellFullNet > data.profit ? 'good' : undefined}
+              sub={data.sellFullNet > 0
+                ? `${t(locale, 'journalFullMarket')}: ${fmt(data.fullJournalPrice)} · ${t(locale, 'journalNet')}`
+                : t(locale, 'journalNoMarketPrice')}
+            />
+          </div>
+          <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalStrategyHelp')}</p>
+
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
             <Card
               title={t(locale, 'journalCost')}
               value={fmt(data.journalCost)}
@@ -135,26 +156,10 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
                 sub={`100%: ${fmt((getJournalData(journalItemId(type, tier))?.loot[0]?.silver ?? 0) * (yieldPct / 100))}`}
               />
             ) : (
-              <Card title={t(locale, 'journalGross')} value={fmt(data.grossValue)} />
-            )}
-            <Card
-              title={t(locale, 'journalProfit')}
-              value={fmt(data.profit)}
-              tone={data.profit >= 0 ? 'good' : 'bad'}
-              sub={isMercenary ? undefined : `${t(locale, 'journalNet')}: ${fmt(data.netValue)}`}
-            />
-            {data.fullJournalPrice > 0 && (
-              <Card
-                title={t(locale, 'journalFullMarket')}
-                value={fmt(data.fullJournalPrice)}
-                tone={data.fullJournalPrice - data.journalCost >= data.profit ? 'good' : undefined}
-              />
+              <Card title={t(locale, 'journalGross')} value={fmt(data.grossValue)} sub={t(locale, 'journalGrossAvg')} />
             )}
           </div>
 
-          {data.fullJournalPrice > 0 && (
-            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalFullMarketHelp')}</p>
-          )}
           {isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalMercenaryNote')}</p>}
           {!isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalReusableNote')}</p>}
 
@@ -165,7 +170,7 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
                   <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60">
                     <th className="px-4 py-2.5">{t(locale, 'material')}</th>
                     <th className="px-4 py-2.5 text-right">{t(locale, 'qty')}</th>
-                    <th className="px-4 py-2.5 text-right">{t(locale, 'unit')}</th>
+                    <th className="px-4 py-2.5 text-right">{t(locale, 'journalUnitPrice')}</th>
                     <th className="px-4 py-2.5 text-right">{t(locale, 'cost')}</th>
                   </tr>
                 </thead>
@@ -192,10 +197,11 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
   );
 }
 
-function Card({ title, value, sub, tone }: { title: string; value: string; sub?: string; tone?: 'good' | 'bad' }) {
+function Card({ title, value, sub, sub2, tone }: { title: string; value: string; sub?: string; sub2?: string; tone?: 'good' | 'bad' }) {
   return <div className="rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
     <p className="text-xs font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{title}</p>
     <p className={`mt-1 text-lg font-bold tabular-nums ${tone === 'good' ? 'text-emerald-600 dark:text-emerald-400' : tone === 'bad' ? 'text-red-600 dark:text-red-400' : 'text-zinc-900 dark:text-zinc-100'}`}>{value}</p>
     {sub && <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{sub}</p>}
+    {sub2 && <p className="mt-0.5 text-xs text-zinc-500 dark:text-zinc-400">{sub2}</p>}
   </div>;
 }
