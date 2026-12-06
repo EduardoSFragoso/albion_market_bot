@@ -4,6 +4,7 @@ import {
   displayName, type FoundryFamily, type FoundryCalcResult,
 } from '@albion/core';
 import { api } from '../api';
+import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { fmt } from './PriceTable';
@@ -22,14 +23,14 @@ const FAMILIES: { key: FoundryFamily; label: 'foundryRune' | 'foundrySoul' | 'fo
 ];
 
 export default function FoundryPanel({ locale, premium }: { locale: Locale; premium: boolean }) {
-  const [family, setFamily] = useState<FoundryFamily | 'special'>('soul');
-  const [tier, setTier] = useState(4);
-  const [specialId, setSpecialId] = useState(FOUNDRY_SPECIAL_IDS[0] ?? '');
-  const [quantity, setQuantity] = useState(100);
-  const [buyCity, setBuyCity] = useState('Caerleon');
-  const [sellCity, setSellCity] = useState('Caerleon');
-  const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
-  const [sellMode, setSellMode] = useState<'instant' | 'order'>('order');
+  const [family, setFamily] = usePersistedState<FoundryFamily | 'special'>('foundry.family', 'soul');
+  const [tier, setTier] = usePersistedState('foundry.tier', 4);
+  const [specialId, setSpecialId] = usePersistedState('foundry.specialId', FOUNDRY_SPECIAL_IDS[0] ?? '');
+  const [quantity, setQuantity] = usePersistedState('foundry.quantity', 100);
+  const [buyCity, setBuyCity] = usePersistedState('foundry.buyCity', 'Caerleon');
+  const [sellCity, setSellCity] = usePersistedState('foundry.sellCity', 'Caerleon');
+  const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('foundry.buyMode', 'instant');
+  const [sellMode, setSellMode] = usePersistedState<'instant' | 'order'>('foundry.sellMode', 'order');
   const [data, setData] = useState<FoundryCalcResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

@@ -28,7 +28,8 @@ export interface RankOptions {
   chunkSize?: number; // item ids per price request (default 200)
   concurrency?: number; // parallel chunk fetches (default 4; keep small for AODP)
   ttlMs?: number; // price cache TTL (default 90s)
-  topN?: number; // entries returned, sorted by profitPct desc (default 100)
+  topN?: number; // entries returned (default 100)
+  sortBy?: 'profitPct' | 'profit'; // ranking order (default 'profitPct'; 'profit' = net profit absolute)
 }
 
 export interface RankEntry {
@@ -47,6 +48,15 @@ export interface RankEntry {
   profitPct: number; // profit / materialCost
   missing: string[]; // ingredients with no live price
   scannedAt: number | null; // epoch ms do lance de venda usado (frescor do preço do item)
+}
+
+export type RankSortBy = 'profitPct' | 'profit';
+
+/** Ranking order: '%' (default, margin) or 'profit' (net profit absolute). */
+export function rankComparator(sortBy: RankSortBy = 'profitPct'): (a: RankEntry, b: RankEntry) => number {
+  return sortBy === 'profit'
+    ? (a, b) => b.profit - a.profit || b.profitPct - a.profitPct || a.itemId.localeCompare(b.itemId)
+    : (a, b) => b.profitPct - a.profitPct || b.profit - a.profit || a.itemId.localeCompare(b.itemId);
 }
 
 export interface RankResult {
@@ -228,7 +238,9 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
     if (entry) scored.push(entry);
     else skippedMissing++;
   }
-  scored.sort((a, b) => b.profitPct - a.profitPct || b.profit - a.profit || a.itemId.localeCompare(b.itemId));
+  // 'profit' ranking needs the FULL universe sorted, before the topN slice —
+  // a top-100 by % misses high-absolute-profit items with expensive materials.
+  scored.sort(rankComparator(opts.sortBy));
 
   return {
     universeSize: universe.length,

@@ -225,12 +225,13 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
       const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
       const topN = clamp(num(url.searchParams.get('topN'), 100), 1, 250);
+      const sortBy = url.searchParams.get('sort') === 'profit' ? ('profit' as const) : ('profitPct' as const);
       const result = await rankOpportunities({
         server, minTier: tierMin, maxTier: tierMax,
         enchants: enchants.length ? enchants : undefined,
         matchItem: rankGroupPredicate(groupParams),
         excludeCategories: ['furniture', 'vanity', 'farming'],
-        maxItems, buyMode, sellCity, rrr, salesTaxPct, setupFeePct, topN,
+        maxItems, buyMode, sellCity, rrr, salesTaxPct, setupFeePct, topN, sortBy,
       });
       return json(result);
     }

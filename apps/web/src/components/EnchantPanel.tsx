@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { iconUrl } from '@albion/core/presentation';
 import type { EnchantRow } from '@albion/core';
 import { api } from '../api';
+import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { fmt } from './PriceTable';
@@ -10,8 +11,8 @@ interface Props { itemId: string; locale: Locale }
 // premium não entra: a comparação é só de custo (comprar pronto vs. craftar) — não há venda.
 
 export default function EnchantPanel({ itemId, locale }: Props) {
-  const [rrr, setRrr] = useState(0.152);
-  const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
+  const [rrr, setRrr] = usePersistedState('enchant.rrr', 0.152);
+  const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('enchant.buyMode', 'instant');
   const [rows, setRows] = useState<EnchantRow[] | null>(null);
   const [err, setErr] = useState('');
 

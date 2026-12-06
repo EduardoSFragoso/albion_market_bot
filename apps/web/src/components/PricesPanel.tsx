@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { api } from '../api';
+import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import PriceTable from './PriceTable';
 import HistoryPanel from './HistoryPanel';
 
 export default function PricesPanel({ itemId, locale, premium }: { itemId: string; locale: Locale; premium: boolean }) {
-  const [quality, setQuality] = useState(1);
+  const [quality, setQuality] = usePersistedState('prices.quality', 1);
   const [prices, setPrices] = useState<import('@albion/core').MarketPrice[] | null>(null);
   const [err, setErr] = useState('');
 
