@@ -15,8 +15,9 @@ import IslandGuide from './components/IslandGuide';
 import JournalsPanel from './components/JournalsPanel';
 import TransmutePanel from './components/TransmutePanel';
 import FoundryPanel from './components/FoundryPanel';
+import FactionPanel from './components/FactionPanel';
 
-type Tab = 'rank' | 'prices' | 'craft' | 'enchant' | 'flip' | 'refine' | 'journals' | 'transmute' | 'foundry' | 'islands';
+type Tab = 'rank' | 'prices' | 'craft' | 'enchant' | 'flip' | 'refine' | 'journals' | 'transmute' | 'foundry' | 'faction' | 'islands';
 
 function readPreference(key: string): string | null {
   try {
@@ -71,6 +72,7 @@ export default function App() {
     { id: 'journals', label: t(locale, 'tabJournals') },
     { id: 'transmute', label: t(locale, 'tabTransmute') },
     { id: 'foundry', label: t(locale, 'tabFoundry') },
+    { id: 'faction', label: t(locale, 'tabFaction') },
     { id: 'islands', label: t(locale, 'tabIslands') },
   ];
 
@@ -160,7 +162,7 @@ export default function App() {
               }}
             />
           )}
-          {tab !== 'rank' && tab !== 'islands' && tab !== 'refine' && tab !== 'journals' && tab !== 'transmute' && tab !== 'foundry' && !item && (
+          {tab !== 'rank' && tab !== 'islands' && tab !== 'refine' && tab !== 'journals' && tab !== 'transmute' && tab !== 'foundry' && tab !== 'faction' && !item && (
             <div className="mt-10 text-center">
               <img src={iconUrl('T8_MAIN_SWORD', 128)} alt="" className="mx-auto h-20 w-20 opacity-80" />
               <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'search')}</p>
@@ -174,6 +176,7 @@ export default function App() {
           {tab === 'journals' && <JournalsPanel locale={locale} premium={premium} />}
           {tab === 'transmute' && <TransmutePanel locale={locale} premium={premium} />}
           {tab === 'foundry' && <FoundryPanel locale={locale} premium={premium} />}
+          {tab === 'faction' && <FactionPanel locale={locale} premium={premium} />}
           {tab === 'islands' && <IslandGuide locale={locale} />}
         </div>
       </main>

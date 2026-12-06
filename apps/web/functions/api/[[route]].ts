@@ -10,6 +10,7 @@ import {
   RANK_GROUPS, rankGroupPredicate,
   bestSellCity, calcJournal, journalPriceIds, getJournalType,
   planTransmute, calcTransmute, calcFoundry, foundryPriceIds, getFoundryItem,
+  calcFaction, factionPriceIds,
 } from '@albion/core';
 import {
   isMarketItemId, isSearchQueryValid, MAX_LOCATIONS, MAX_PRICE_ITEMS,
@@ -100,7 +101,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       return json({
         service: 'albion-market-api',
         server,
-        endpoints: ['/api/search', '/api/prices', '/api/craft', '/api/refine', '/api/flip', '/api/history', '/api/rank', '/api/enchant', '/api/gold', '/api/journals', '/api/transmute', '/api/foundry'],
+        endpoints: ['/api/search', '/api/prices', '/api/craft', '/api/refine', '/api/flip', '/api/history', '/api/rank', '/api/enchant', '/api/gold', '/api/journals', '/api/transmute', '/api/foundry', '/api/faction'],
       });
     }
 
@@ -382,6 +383,19 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         (r) => r.bestCost,
       );
       return json({ server, item: targetId, buyCity, sellCity, result });
+    }
+
+    if (path === '/faction') {
+      // Lojas de facção das cidades: valor de prata do Favor. Sem cidade — o
+      // cálculo elege a melhor cidade de venda por item (bestSellCity) e a
+      // referência de conversão é a Energia Sugada (150 Favor = 1 SE).
+      const risky = url.searchParams.get('risky') === '1';
+      const sellMode = url.searchParams.get('sellMode') === 'order' ? 'order' : 'instant';
+      const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
+      const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
+      const prices = await fetchPrices(server, factionPriceIds(), { locations: [...MAIN_CITIES], qualities: [1] });
+      const result = calcFaction({ prices, sellMode, salesTaxPct, setupFeePct, includeRisky: risky });
+      return json({ server, sellMode, result });
     }
 
     if (path === '/history') {

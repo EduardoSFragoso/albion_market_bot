@@ -5,6 +5,7 @@ import { ApiError } from './site-api.ts';
 import { cmdCraft } from './craft.ts';
 import { cmdDiarios } from './journals.ts';
 import { cmdEncantamento } from './enchant.ts';
+import { cmdFaccao } from './faccao.ts';
 import { cmdFundicao } from './foundry.ts';
 import { cmdLucro } from './profit.ts';
 import { cmdOportunidades } from './opportunities.ts';
@@ -61,6 +62,7 @@ export default {
           case 'diarios': return reply(await cmdDiarios(env, options));
           case 'encantamento': return reply(await cmdEncantamento(env, options));
           case 'fundicao': return reply(await cmdFundicao(env, options));
+          case 'faccao': return reply(await cmdFaccao(env, options));
           case 'lucro': return reply(await cmdLucro(env, options));
           case 'transmutar': return reply(await cmdTransmutar(env, options));
           case 'oportunidades':

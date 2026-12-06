@@ -506,9 +506,41 @@ for (const it of tl(dump.mount)) {
   if (usesSiphonedEnergy) foundry[id] = { tier: Number(id.match(/^T(\d+)/)[1]), routes: [resources] };
 }
 
+// Lojas de facção das cidades (handoff 4b, confirmado in game pelo mantenedor):
+// <craftingrequirements> com currency FACTION_<CIDADE> — 78 linhas no dump, 13
+// itens por loja com custos idênticos entre as 6 (capas FW, token, mounts baby,
+// baús de campanha e vanity). Vendor price não existe na AODP; o valor de prata
+// do Favor sai do mercado dos itens revendáveis e da Energia Sugada (150 Favor
+// = 1 SE — mesma conversão da foundry). Vanity repete o mesmo id nas 6 lojas,
+// então o catálogo guarda a LISTA de facções que vendem cada item.
+const factions = {};
+for (const kind of ['simpleitem', 'farmableitem', 'consumablefrominventoryitem']) {
+  for (const it of tl(dump[kind])) {
+    const id = it['@uniquename'] ?? '';
+    if (!id) continue;
+    for (const c of tl(it.craftingrequirements)) {
+      const currency = c.currency;
+      const name = currency?.['@uniquename'] ?? '';
+      if (!/^FACTION_(SWAMP|MOUNTAIN|STEPPE|FOREST|HIGHLAND|CAERLEON)$/.test(name)) continue;
+      const favor = Number(currency['@amount'] ?? 0) || 0;
+      if (!favor) continue;
+      const faction = name.replace('FACTION_', '');
+      const prev = factions[id];
+      if (prev && prev.favor !== favor) {
+        throw new Error(`[build-data] custo de facção divergente para ${id}: ${prev.favor} vs ${favor}`);
+      }
+      factions[id] = prev
+        ? { favor, factions: [...new Set([...prev.factions, faction])] }
+        : { favor, factions: [faction] };
+      break; // o item pode ter outras craftingrequirements (prata) — só a de facção importa
+    }
+  }
+}
+
 writeFileSync(path.join(outDir, 'items.json'), JSON.stringify(items));
 writeFileSync(path.join(outDir, 'recipes.json'), JSON.stringify(cleanRecipes));
 writeFileSync(path.join(outDir, 'journals.json'), JSON.stringify(journals));
 writeFileSync(path.join(outDir, 'transmute.json'), JSON.stringify(transmute));
 writeFileSync(path.join(outDir, 'foundry.json'), JSON.stringify(foundry));
-console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}  transmute: ${Object.keys(transmute).length} recursos  foundry: ${Object.keys(foundry).length} itens`);
+writeFileSync(path.join(outDir, 'factions.json'), JSON.stringify(factions));
+console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}  transmute: ${Object.keys(transmute).length} recursos  foundry: ${Object.keys(foundry).length} itens  factions: ${Object.keys(factions).length} itens`);

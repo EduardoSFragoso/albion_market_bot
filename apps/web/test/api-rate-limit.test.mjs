@@ -40,6 +40,8 @@ export function calcTransmute() { return { ok: true, profit: 1 }; }
 export function calcFoundry() { return { ok: true, profit: 1 }; }
 export function foundryPriceIds() { return []; }
 export function getFoundryItem() { return undefined; }
+export function calcFaction() { return { ok: true, rows: [] }; }
+export function factionPriceIds() { return []; }
 `;
 const coreUrl = `data:text/javascript;base64,${Buffer.from(coreStub).toString('base64')}`;
 const routeSource = (await readFile(routePath, 'utf8'))

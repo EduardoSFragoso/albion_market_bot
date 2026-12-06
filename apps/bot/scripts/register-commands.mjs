@@ -330,6 +330,18 @@ const commands = [
       },
     ],
   },
+  {
+    name: 'faccao',
+    description: 'Lojas de facção: quanto prata vale 1.000 Favor de cada item.',
+    options: [
+      {
+        name: 'incluir_risco',
+        description: 'Vender também em Caerleon e Black Market (risco PvP)',
+        type: 5,
+        required: false,
+      },
+    ],
+  },
 ];
 
 const url = `https://discord.com/api/v10/applications/${APP_ID}/commands`;

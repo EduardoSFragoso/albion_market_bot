@@ -249,3 +249,30 @@ export interface FoundryResponse {
   result: FoundryResult;
   error?: string;
 }
+
+export interface FactionRow {
+  id: string;
+  category: 'capa' | 'token' | 'mount' | 'bau' | 'vanity' | 'se';
+  favor: number;
+  factions: string[];
+  sellCity: string | null;
+  salePrice: number | null;
+  net: number | null;
+  silverPerFavor: number | null;
+  missingPrice: boolean;
+}
+
+export interface FactionResult {
+  ok: boolean;
+  reason?: 'missing-price';
+  missingIds: string[];
+  rows: FactionRow[];
+  seSilverPerFavor: number | null;
+}
+
+export interface FactionResponse {
+  server: string;
+  sellMode: string;
+  result: FactionResult;
+  error?: string;
+}
