@@ -38,6 +38,8 @@ const namesDump = path.join(cacheDir, 'items_names.json');
 
 download(`${DUMP_BASE}/items.json`, fullDump);
 download(`${DUMP_BASE}/formatted/items.json`, namesDump);
+const buildingsDump = path.join(cacheDir, 'buildings.xml');
+download(`${DUMP_BASE}/buildings.xml`, buildingsDump);
 
 const dump = readJson(fullDump).items;
 const namesArr = readJson(namesDump);
@@ -222,6 +224,81 @@ for (const item of items) {
     item.craftable = 0;
     delete recipes[item.id];
   }
+}
+
+// ---------- estação de craft (buildings.xml) ----------
+// Cada <craftbuilding> do dump lista os itens que fabrica; daí saem (a) o campo
+// `station` das receitas e (b) o conjunto de itens com craft determinístico em
+// estação de jogador. Whitelist só de estações reais — o arquivo também traz
+// ruído (MOB_SETS agent houses, TESTFORGE, vendedores) que não é estação de
+// craft e não entra.
+const STATION_LABELS = [
+  ['WEAVINGMILL', 'Weaving Mill'],
+  ['HUNTERSLODGE', "Hunter's Lodge"],
+  ['CARPENTERSWORKSHOP', "Carpenter's Workshop"],
+  ['STONEMASONRY', 'Stonemason'],
+  ['TOOLMAKER', 'Toolmaker'],
+  ['TANNERY', 'Tannery'],
+  ['ALCHEMIST', 'Alchemist Lab'],
+  ['TRANSMUTATOR', 'Transmutator'],
+  ['MAGICITEMS', 'Artifact Foundry'],
+  ['SMELTER', 'Smelter'],
+  ['STABLE', 'Stable'],
+  ['FORGE', 'Forge'],
+  ['BUTCHER', 'Butcher'],
+  ['COOK', 'Kitchen'],
+  ['MILL', 'Mill'],
+];
+const buildingsRaw = readFileSync(buildingsDump, 'utf-8');
+const stationOfItem = new Map(); // item id (base, sem @n) -> Set<label>
+for (const seg of buildingsRaw.matchAll(/<craftbuilding\b[^>]*>[\s\S]*?<\/craftbuilding>/g)) {
+  const un = seg[0].match(/uniquename="([^"]+)"/)?.[1] ?? '';
+  const station = STATION_LABELS.find(([key]) => un.includes(key))?.[1];
+  if (!station) continue;
+  for (const it of seg[0].matchAll(/<craftitem uniquename="([^"]+)"/g)) {
+    if (!stationOfItem.has(it[1])) stationOfItem.set(it[1], new Set());
+    stationOfItem.get(it[1]).add(station);
+  }
+}
+for (const [id, recipe] of Object.entries(recipes)) {
+  const stations = stationOfItem.get(id.replace(/@\d+$/, ''));
+  if (stations) recipe.station = [...stations].sort();
+}
+
+// ---------- receitas fantasma ----------
+// Itens com receita no dump mas sem craft determinístico em estação. As regras
+// abaixo foram confirmadas in jogo pelo mantenedor em 2026-12; ficam de fora
+// (mantêm receita) as mecânicas reais sem estação no dump: corações de facção
+// (faction trader), tomes/sigilos/tokens de expedição/mapas de Hellgate,
+// Corrupted e masmorra (transmutações na foundry), equipamento _HELL
+// (recurso refinado + artefato de facção ou Crystallized Dread) e recurso cru
+// encantado (transmutação pagando prata).
+const recipeItems = new Map(items.map((i) => [i.id, i]));
+const phantomCounts = {};
+const removePhantom = (id, reason) => {
+  delete recipes[id];
+  const item = recipeItems.get(id);
+  if (item) item.craftable = 0;
+  phantomCounts[reason] = (phantomCounts[reason] ?? 0) + 1;
+};
+for (const [id] of Object.entries(recipes)) {
+  if (stationOfItem.has(id.replace(/@\d+$/, ''))) continue; // craft real em estação
+  const item = recipeItems.get(id);
+  if (!item) continue;
+  // Melding de artefato é aleatório (3 arquétipos ou pool completa) — não existe
+  // caminho determinístico para um artefato específico.
+  if (item.cat === 'artefacts') removePhantom(id, 'artefato (melding aleatorio)');
+  // Vanity/founder/lore: obtidos fora de craft de mercado.
+  else if (item.cat === 'vanity' || id.startsWith('UNIQUE_')) removePhantom(id, 'vanity/founder/lore');
+  // Skins de montaria: drop ou loja.
+  else if (/_MOUNT_/.test(id) && /_SKIN_/.test(id)) removePhantom(id, 'skin de montaria');
+  // Capes decorativas de facção: só evento/loja.
+  else if (/^T\d+_CAPE_(CLOTH|LEATHER|PLATE)_(KEEPER|MORGANA|UNDEAD)(@|$)/.test(id)) removePhantom(id, 'cape decorativa');
+  // Packs de caravana: itens internos do evento (sem nome localizado no dump).
+  else if (/CARAVAN_TRADEPACK/.test(id)) removePhantom(id, 'trade pack de caravana');
+}
+for (const [reason, count] of Object.entries(phantomCounts)) {
+  console.log(`[build-data] receitas fantasma removidas (${reason}): ${count}`);
 }
 
 // A few market-confirmed IDs are absent from current item records. Keep them

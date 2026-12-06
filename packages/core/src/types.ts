@@ -29,6 +29,8 @@ export interface Recipe {
   alternatives?: RecipeAlternative[];
   amount: number;
   silver: number;
+  /** Crafting stations that produce this item (from buildings.xml); absent when not station-bound. */
+  station?: string[];
 }
 
 // ---- Market API (AODP) ----

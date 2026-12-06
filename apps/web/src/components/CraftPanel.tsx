@@ -164,6 +164,11 @@ export default function CraftPanel({ item, locale, premium }: Props) {
             <div>
               <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t(locale, 'craftMaterialsFameTitle')}</h3>
               <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftFameHelp')}</p>
+              {data.recipe.station?.length ? (
+                <p className="mt-1 text-xs text-zinc-500 dark:text-zinc-400">
+                  {t(locale, 'craftStation')}: {data.recipe.station.join(', ')}
+                </p>
+              ) : null}
             </div>
             <label className="flex shrink-0 items-center gap-2 rounded-md border border-zinc-200 px-3 py-2 text-sm font-medium text-zinc-700 dark:border-zinc-700 dark:text-zinc-200">
               <input type="checkbox" checked={useFocus} onChange={(e) => setUseFocus(e.target.checked)} className="accent-amber-500" />
