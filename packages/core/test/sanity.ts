@@ -58,6 +58,28 @@ assert(
   dropOnlyCrests.filter((id) => getItem(id)?.craftable !== 0 || !!getRecipe(id)).join(','),
 );
 assert(!!getItem('T4_CAPEITEM_MORGANA_BP') && !!getItem('T7_CAPEITEM_AVALON_BP'), 'crests seguem pesquisáveis no índice');
+// ---- receitas fantasma: só entra craft com caminho determinístico no jogo ----
+// Regras confirmadas in jogo pelo mantenedor em 2026-12 (ver build-data.mjs).
+// Melding de artefato é aleatório (3 arquétipos ou pool completa): receita
+// "50× fragmento → artefato específico" não existe de fato.
+const meldingPhantoms = ['T4_ARTEFACT_2H_BOW_KEEPER', 'T4_ARTEFACT_2H_ARCANESTAFF_HELL', 'T8_ARTEFACT_2H_AXE_AVALON'];
+assert(
+  meldingPhantoms.every((id) => getItem(id)?.craftable === 0 && !getRecipe(id)),
+  'artefatos de melding aleatório não têm receita',
+  meldingPhantoms.filter((id) => !!getRecipe(id)).join(','),
+);
+assert(!getRecipe('T6_CAPE_CLOTH_KEEPER') && !getRecipe('T5_MOUNT_ARMORED_HORSE_SKIN_01') && !getRecipe('QUESTITEM_CARAVAN_TRADEPACK_SWAMP_LIGHT'), 'vanity/skin/trade pack sem receita fantasma');
+// Mecânicas reais fora de estação no dump mantêm receita:
+assert(!!getRecipe('T1_FACTION_SWAMP_TOKEN_1'), 'coração de facção mantém receita (faction trader)');
+assert(!!getRecipe('QUESTITEM_TOKEN_ROYAL_T8'), 'sigilo real mantém receita de transmutação');
+assert(!!getRecipe('T4_SKILLBOOK_NONTRADABLE'), 'tome mantém receita de combinação');
+assert(!!getRecipe('T4_ARMOR_PLATE_HELL'), 'equipamento HELL mantém receita (recurso + artefato ou Crystallized Dread)');
+assert(!!getRecipe('T4_ROCK_LEVEL1@1'), 'recurso cru encantado mantém receita de transmutação');
+// ---- estação de craft (buildings.xml) ----
+const bagStation = getRecipe('T4_BAG')?.station ?? [];
+assert(bagStation.includes('Toolmaker') && bagStation.includes('Forge'), 'receita traz estações de craft do dump', bagStation.join(','));
+assert((getRecipe('T4_MAIN_SWORD')?.station ?? []).join(',') === 'Forge', 'espada forjada na Forge');
+assert(getRecipe('T4_CAPEITEM_MORGANA_BP') === undefined, 'crest drop-only não tem receita nem estação');
 // ---- search / items ----
 eq(craftingFamePerItem('T4_BAG') ?? 0, 360, 'fama base por Bolsa do Adepto');
 eq(craftingFamePerItem('T4_BAG@3') ?? 0, 2880, 'fama encantada por Bolsa do Adepto .3');

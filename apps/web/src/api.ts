@@ -18,7 +18,7 @@ async function get<T>(path: string): Promise<T> {
 export interface CraftResponse {
   server: string;
   item: ItemIndexEntry;
-  recipe: { resources: RecipeTreeIngredient[]; amount: number; silver: number } | null;
+  recipe: { resources: RecipeTreeIngredient[]; amount: number; silver: number; station?: string[] } | null;
   buyCity: string;
   sellCity: string;
   result?: {
