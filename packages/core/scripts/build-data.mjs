@@ -210,6 +210,20 @@ for (const type of USER_TYPES) {
   }
 }
 
+// Crests de facção de mobs do mundo aberto (Demon/Heretic/Keeper/Morgana/Undead)
+// têm receita de 50 runas no dump, mas NÃO são craftáveis por jogadores — são
+// drop exclusivo dos mobs da facção (Avaloniano comprado por energia sugada,
+// Smuggler/FW de vendedor; todos já saem sem receita). Confirmado no jogo pelo
+// mantenedor em 2026-12. Deixar como craft criava lucro fantasma no scan de
+// Oportunidades (50 runas baratas → venda de centenas de milhares).
+const DROP_ONLY_CRESTS = /^T\d+_CAPEITEM_(DEMON|HERETIC|KEEPER|MORGANA|UNDEAD)_BP$/;
+for (const item of items) {
+  if (DROP_ONLY_CRESTS.test(item.id)) {
+    item.craftable = 0;
+    delete recipes[item.id];
+  }
+}
+
 // A few market-confirmed IDs are absent from current item records. Keep them
 // searchable using the verified tier and a neutral category fallback.
 for (const id of marketConfirmedIds) {
