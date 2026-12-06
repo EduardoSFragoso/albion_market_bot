@@ -16,12 +16,9 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
   const resource = pick(options, 'recurso') ?? 'ore';
   const fromTier = clampInt(numOpt(options, 'tier_de'), 4, 8, 5);
   const toTier = clampInt(numOpt(options, 'tier_para'), 4, 8, 6);
-  const fromEnch = clampInt(numOpt(options, 'enc_de'), 0, 4, 0);
-  const toEnch = clampInt(numOpt(options, 'enc_para'), 0, 4, 0);
-  const quantity = clampInt(numOpt(options, 'quantidade'), 1, 1_000_000, 100);
-  const stationFeePct = Number(pick(options, 'taxa_estacao')) || 0;
-  const buyCity = pick(options, 'cidade_compra') ?? 'Caerleon';
-  const sellCityParam = pick(options, 'cidade_venda') ?? 'Bridgewatch';
+  // Opções de nicho (encantamento, quantidade, taxa da estação, cidade de
+  // compra) ficam no site; aqui os defaults da API resolvem.
+  const sellCityParam = pick(options, 'cidade_venda') ?? 'best';
   const sellCityIsBest = sellCityParam === 'best';
   const risky = pick(options, 'incluir_risco') === 'true';
 
@@ -31,11 +28,6 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
       resource,
       fromTier: String(fromTier),
       toTier: String(toTier),
-      fromEnch: String(fromEnch),
-      toEnch: String(toEnch),
-      quantity: String(quantity),
-      stationFee: String(stationFeePct),
-      buyCity,
       sellCity: sellCityParam,
       ...(sellCityIsBest && risky ? { risky: '1' } : {}),
     });
@@ -83,12 +75,12 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
   return {
     embeds: [
       {
-        title: `${sourceName} → ${targetName} (${quantity}×)`,
+        title: `${sourceName} → ${targetName} (${r.quantity}×)`,
         color: r.profit >= 0 ? COLOR_OK : COLOR_BAD,
         thumbnail: { url: iconUrl(r.targetId, 64) },
         fields,
         footer: {
-          text: `Compra em ${data.buyCity} · Venda em ${data.sellCity} · Taxa da estação ${D(stationFeePct, 1)}% · Impostos base (${SALES_TAX_PCT}% + ${SETUP_FEE_PCT}%)`,
+          text: `Compra em ${data.buyCity} · Venda em ${data.sellCity} · Taxa da estação ${D(r.stationFeePct, 1)}% · Impostos base (${SALES_TAX_PCT}% + ${SETUP_FEE_PCT}%)`,
         },
       },
     ],

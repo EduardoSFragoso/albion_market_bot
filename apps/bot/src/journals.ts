@@ -23,8 +23,8 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
   const typeKey = pick(options, 'tipo') ?? 'wood';
   const tier = clampInt(numOpt(options, 'tier'), 2, 8, 4);
   const yieldPct = clampInt(numOpt(options, 'rendimento'), 1, 400, 100);
-  const buyCity = pick(options, 'cidade_compra') ?? 'Caerleon';
-  const sellCityParam = pick(options, 'cidade_venda') ?? 'Caerleon';
+  // buyCity não é opção aqui: sem a cidade, a API elege a mais barata do vazio.
+  const sellCityParam = pick(options, 'cidade_venda') ?? 'best';
   const sellCityIsBest = sellCityParam === 'best';
   const risky = pick(options, 'incluir_risco') === 'true';
 
@@ -34,7 +34,6 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
       type: typeKey,
       tier: String(tier),
       yield: String(yieldPct),
-      buyCity,
       sellCity: sellCityParam,
       ...(sellCityIsBest && risky ? { risky: '1' } : {}),
     });
@@ -62,7 +61,7 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
   const fields: EmbedField[] = [
     { name: '🔨 Rodar o job (recorrente)', value: `${r.profit >= 0 ? '✅' : '❌'} ${D(r.profit)} por diário\n1ª rodada (pagando o diário): ${D(r.firstCycleProfit)}`, inline: true },
     { name: `🛒 Vender cheio (${data.sellCity})`, value: r.sellFullNet > 0 ? `${sellFullBetter ? '✅' : '❌'} ${D(r.sellFullNet)} líquido\ncheio: ${D(r.fullJournalPrice)}` : '— sem preço do journal cheio', inline: true },
-    { name: 'Custo do diário vazio', value: r.journalCostSource === 'market' ? `💰 ${D(r.journalCost)} (mercado em ${buyCity})` : `🏛 ${D(r.journalCost)} (NPC — sem preço no mercado)`, inline: true },
+    { name: 'Custo do diário vazio', value: r.journalCostSource === 'market' ? `💰 ${D(r.journalCost)} (mercado em ${data.buyCity})` : `🏛 ${D(r.journalCost)} (NPC — sem preço no mercado)`, inline: true },
     { name: 'Fama para encher', value: `⭐ ${D(r.fillFame)}`, inline: true },
     { name: 'Retorno bruto médio', value: `📦 ${D(r.grossValue)} (lootlist — quantidades fracionadas)`, inline: true },
     { name: 'Retorno líquido', value: `📊 ${D(r.netValue)}`, inline: true },
@@ -83,7 +82,7 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
         thumbnail: { url: iconUrl(r.journalId, 64) },
         fields,
         footer: {
-          text: `Compra em ${buyCity} · Venda em ${data.sellCity} · Rendimento ${yieldPct}% · Impostos base (${SALES_TAX_PCT}% + ${SETUP_FEE_PCT}%) · O trabalhador devolve o diário vazio`,
+          text: `Compra em ${data.buyCity} · Venda em ${data.sellCity} · Rendimento ${yieldPct}% · Impostos base (${SALES_TAX_PCT}% + ${SETUP_FEE_PCT}%) · O trabalhador devolve o diário vazio`,
         },
       },
     ],
