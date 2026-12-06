@@ -3,7 +3,7 @@
 Ferramentas de mercado para **Albion Online** — servidor **Americas (oeste)**:
 
 - 🌐 **Site** (Cloudflare Pages): busca de itens (PT-BR/EN, light/dark), consulta de preços por cidade/qualidade (com gráfico de histórico interativo), **calculadora de custo de craft** (retorno de recursos, impostos, modo de compra, opção de vender na melhor cidade — Caerleon e Black Market fora por padrão, opt-in), **lucro/arbitragem** (incluindo flip pro Black Market), a aba **Oportunidades** — scan em massa dos itens craftáveis ranqueados por margem de lucro, com filtros de tier, encantamento e categoria (armas, armaduras, recursos, etc.) — a aba **Encantamento** — comprar pronto vs. craftar em cada nível (.0–.3), com card expansível do que comprar em cada cidade — a aba **Refino** — custo e lucro de refinar por cidade, com RRR e taxa de estação — a aba **Diários** — lucro de trabalhadores com lootlist, custo e preço dos journals direto do cliente do jogo — a aba **Transmutação** — transformar recursos na Artifact Foundry (runas/almas/relíquias/pedras encantadas) vs. comprar pronto, com a taxa do dono da estação — a aba **Fundição** — o caminho mais barato para runas, almas, relíquias e Estilhaços Avalonianos (combinar 5×, prata + insumo ou Energia Sugada), além dos trades do Antiquarian's Den (Ornamentos/Favor) e mounts de guerra, com preços vivos — o **preço do ouro** fixo no cabeçalho (variação 24h/7d e histórico no clique) e o **Guia de ilhas** (custos e materiais de upgrade, bônus por cidade, arquétipos com prós e contras).
-- 🤖 **Bot do Discord** (Cloudflare Workers, free tier): `/preco`, `/craft`, `/lucro`, `/encantamento` e `/oportunidades` respondem usando **a mesma API do site**.
+- 🤖 **Bot do Discord** (Cloudflare Workers, free tier): `/preco`, `/craft`, `/lucro`, `/encantamento`, `/oportunidades`, `/diarios`, `/transmutar` e `/fundicao` respondem usando **a mesma API do site**. `/craft` aceita venda na melhor cidade (Caerleon/Black Market fora por padrão, opt-in) e `/oportunidades` ordena por lucro líquido (opção de margem %).
 - 🖥️ **App pessoal para Windows** (`desktop-client/`): interface PT-BR/EN, arquivo local das ordens de mercado observadas durante o jogo e envio do mesmo lote ao AODP.
 - 📦 **`@albion/core`**: lógica compartilhada — cliente da API do [Albion Online Data Project](https://www.albion-online-data.com), banco de itens/receitas gerado dos dumps do jogo (`ao-data/ao-bin-dumps`), e as calculadoras.
 
@@ -103,14 +103,14 @@ usa o Service Binding `API_LIMITER`. A Pages passa a chamá-lo no deploy seguint
 cd apps/bot
 npx wrangler secret put DISCORD_BOT_TOKEN
 # .dev.vars local (não vai pro git): DISCORD_BOT_TOKEN=..., DISCORD_PUBLIC_KEY=..., DISCORD_APPLICATION_ID=..., SITE_URL=https://<seu-site>.pages.dev
-npm run register          # registra /preco, /craft, /lucro, /encantamento e /oportunidades
+npm run register          # registra os 8 comandos do bot no Discord
 npm run deploy            # npx wrangler deploy
 ```
 
 3. No Developer Portal → General Information, cole o **Public Key** (conferir com o do wrangler.toml) e:
    - **Interactions Endpoint URL**: `https://albion-market-bot.<seu-subdominio>.workers.dev`
 
-Depois disso o bot responde `/preco T4_BAG`, `/craft item:T5_CLOTH`, `/lucro item:T6_MAIN_SWORD`, `/encantamento item:T4_BAG`, `/oportunidades tier_min:4 tier_max:5` etc.
+Depois disso o bot responde `/preco T4_BAG`, `/craft item:T5_CLOTH`, `/lucro item:T6_MAIN_SWORD`, `/encantamento item:T4_BAG`, `/oportunidades tier_min:4 tier_max:5`, `/diarios tipo:ore tier:4`, `/transmutar recurso:ore tier_de:5 tier_para:6`, `/fundicao item:T4_RUNE_BENEFACTOR` etc.
 
 ## Limitações conhecidas
 
@@ -130,6 +130,7 @@ Depois disso o bot responde `/preco T4_BAG`, `/craft item:T5_CLOTH`, `/lucro ite
 - [x] "Melhor cidade" nas abas com venda de saída (Craft, Refino, Transmutação, Fundição, Diários): compara todas as cidades e usa a melhor; Caerleon e Black Market ficam fora por padrão (risco), com opt-in.
 - [x] Calculadora de transmutação de recursos (foundry) com as taxas do cliente do jogo — aba Transmutação no site.
 - [x] Calculadora da Artifact Foundry (runas/almas/relíquias/shards): combinar 5×, prata + insumo (markup NPC ×1,156) ou Energia Sugada — aba Fundição no site. Inclui os trades do Antiquarian's Den (crests e spiders por Favor, Demon Crest também por 50× runas) e mounts de guerra (mount base + materiais + Siphoned Energy).
+- [x] Diários, transmutação e fundição no bot Discord — `/diarios`, `/transmutar` e `/fundicao` (mesma API do site).
 - [ ] Trackers locais de dungeon, dano, loot e coleta — dependem de fixtures reais mascaradas; plano em [docs/trackers-desktop-client.md](docs/trackers-desktop-client.md).
 
 ## Créditos e licenças
