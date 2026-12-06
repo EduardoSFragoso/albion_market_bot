@@ -624,8 +624,7 @@ test('preferência salva vale para todos os comandos (/preco em inglês)', async
   assert.match(message.data.embeds[0].fields[0].value, /1,000/); // formato en-US
 });
 
-test('sem preferência e sem KV, o comando cai no idioma do Discord', async (t) => {
-  const previousFetch = globalThis.fetch;
+test('sem preferência e sem KV, o comando cai no idioma do Discord', async (t) => {  const previousFetch = globalThis.fetch;
   globalThis.fetch = async (input) => {
     const url = new URL(String(input));
     if (url.pathname.endsWith('/api/search')) {
@@ -652,4 +651,41 @@ test('sem preferência e sem KV, o comando cai no idioma do Discord', async (t) 
 
   assert.equal(message.type, 4);
   assert.equal(message.data.embeds[0].title, 'Bag — prices');
+});
+
+test('oportunidades responde com nomes de item em inglês quando o idioma salvo é en', async (t) => {
+  const previousFetch = globalThis.fetch;
+  let webhookBody = null;
+  globalThis.fetch = async (input, init) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/rank')) {
+      return Response.json({
+        universeSize: 11244,
+        entries: [
+          { itemId: 'T6_BEARPAW_MASTER', en: 'Bear Paws of the Master', pt: 'Patas de Urso do Mestre', tier: 6, ench: 0, materialCost: 10000, salePrice: 20000, netPrice: 17874, profit: 7874, profitPct: 0.68 },
+        ],
+      });
+    }
+    if (url.pathname.includes('/webhooks/')) {
+      webhookBody = JSON.parse(init.body);
+      return Response.json({});
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+  const kv = kvMock({ 'lang:u1': 'en' });
+  const envWithKv = { ...env, USER_SETTINGS: kv.binding };
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    member: { user: { id: 'u1' } },
+    data: { id: 'c-oport-en', name: 'oportunidades', options: [] },
+  }), envWithKv, ctx);
+  const ack = await response.json();
+  assert.equal(ack.type, 5); // deferred
+  await new Promise((resolve) => setTimeout(resolve, 20)); // followup via waitUntil
+
+  assert.equal(webhookBody.embeds[0].title, '🔎 Crafting opportunities (Black Market)');
+  assert.match(webhookBody.embeds[0].description, /Bear Paws of the Master/);
+  assert.doesNotMatch(webhookBody.embeds[0].description, /Patas de Urso/);
 });

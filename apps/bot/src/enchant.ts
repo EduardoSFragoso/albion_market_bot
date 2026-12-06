@@ -43,7 +43,7 @@ export async function cmdEncantamento(env: Env, options: InteractionOption[] | u
     else verdict = t(locale, 'ench.verdictNoData');
     // O que comprar em cada cidade (mesma regra do card da UI; RRR já aplicado).
     const planLine = r.buyPlan?.length
-      ? `\n📍 ${r.buyPlan.map((c) => `${c.city}: ${c.items.map((i) => `${D(i.count, 2)}× ${i.pt || i.en}`).join(', ')}`).join(' · ')}`.slice(0, 900)
+      ? `\n📍 ${r.buyPlan.map((c) => `${c.city}: ${c.items.map((i) => `${D(i.count, 2)}× ${locale === 'en' ? (i.en || i.pt) : (i.pt || i.en)}`).join(', ')}`).join(' · ')}`.slice(0, 900)
       : '';
     return { name: t(locale, 'ench.level', { ench: r.ench }), value: `${buyLine}\n${craftLine}\n${verdict}${planLine}`, inline: false };
   });

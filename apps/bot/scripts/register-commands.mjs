@@ -2,6 +2,11 @@
 // Registra os 10 slash commands do bot globalmente na API do Discord.
 // Node puro (fetch), sem dependências — nada de @albion/core aqui.
 //
+// Localização da UI: o default é PT-BR e há name/description_localizations
+// em en-US/en-GB — o Discord mostra o idioma do CLIENTE de quem olha
+// (a preferência do /config não afeta a lista de comandos; a interação
+// sempre chega com os nomes default, então o worker não muda).
+//
 // Credenciais: env DISCORD_BOT_TOKEN e DISCORD_APPLICATION_ID,
 // ou o arquivo apps/bot/.dev.vars no formato KEY=VALUE.
 //
@@ -47,6 +52,20 @@ if (!APP_ID) {
   process.exit(1);
 }
 
+// Helper: mesmo texto de EN para as duas variantes de inglês que o Discord
+// reconhece (sem en-GB, quem usa cliente britânico veria o default em PT).
+const EN = (name, description) => ({
+  name_localizations: { 'en-US': name, 'en-GB': name },
+  description_localizations: { 'en-US': description, 'en-GB': description },
+});
+
+// Helper para choices: value é o mesmo para todo mundo (o que a API recebe).
+const choice = (name, value, enName) => ({
+  name,
+  value,
+  name_localizations: enName ? { 'en-US': enName, 'en-GB': enName } : undefined,
+});
+
 const MAIN_CITIES = [
   'Thetford',
   'Fort Sterling',
@@ -58,17 +77,50 @@ const MAIN_CITIES = [
   'Black Market',
 ];
 
+const BEST_CITY = { name: 'Melhor cidade (seguras)', value: 'best', enName: 'Best city (safe)' };
+
+const ITEM_OPTION = {
+  name: 'item',
+  description: 'Nome do item (PT ou EN) ou id exato (ex.: T4_BAG)',
+  type: 3, // STRING
+  required: true,
+  ...EN('item', 'Item name (PT or EN) or exact id (e.g. T4_BAG)'),
+};
+
+const RRR_OPTION = {
+  name: 'rrr',
+  description: 'Resource Return Rate (0–0.6; padrão 0.152 = base)',
+  type: 10, // NUMBER
+  required: false,
+  min_value: 0,
+  max_value: 0.6,
+  ...EN('rrr', 'Resource Return Rate (0–0.6; default 0.152 = base)'),
+};
+
+const RISK_OPTION = {
+  name: 'incluir_risco',
+  description: 'Na melhor cidade: incluir Caerleon e Black Market (risco PvP)',
+  type: 5, // BOOLEAN
+  required: false,
+  ...EN('include_risk', 'For best city: include Caerleon and Black Market (PvP risk)'),
+};
+
+const SELL_CITY_OPTION = (padrao) => ({
+  name: 'cidade_venda',
+  description: `Cidade onde vende (padrão: ${padrao})`,
+  type: 3,
+  required: false,
+  choices: [...MAIN_CITIES.map((c) => choice(c, c)), choice(BEST_CITY.name, BEST_CITY.value, BEST_CITY.enName)],
+  ...EN('sell_city', `City where you sell (default: ${padrao})`),
+});
+
 const commands = [
   {
     name: 'preco',
     description: 'Mostra preços de um item por cidade (vender por / comprar por) e a melhor rota.',
+    ...EN('price', 'Item prices per city (buy now / sell now) and the best route.'),
     options: [
-      {
-        name: 'item',
-        description: 'Nome do item (PT ou EN) ou id exato (ex.: T4_BAG)',
-        type: 3, // STRING
-        required: true,
-      },
+      ITEM_OPTION,
       {
         name: 'qualidade',
         description: 'Qualidade do item (padrão: 1 — Normal)',
@@ -76,87 +128,45 @@ const commands = [
         required: false,
         min_value: 1,
         max_value: 5,
+        ...EN('quality', 'Item quality (default: 1 — Normal)'),
       },
     ],
   },
   {
     name: 'craft',
     description: 'Calcula custo de fabricação, receita e lucro líquido de um item.',
+    ...EN('craft', 'Computes crafting cost, revenue and net profit of an item.'),
     options: [
-      {
-        name: 'item',
-        description: 'Nome do item (PT ou EN) ou id exato (ex.: T4_BAG)',
-        type: 3,
-        required: true,
-      },
+      ITEM_OPTION,
       {
         name: 'cidade_compra',
         description: 'Cidade onde compra os materiais (padrão: Caerleon)',
         type: 3,
         required: false,
-        choices: MAIN_CITIES.map((c) => ({ name: c, value: c })),
+        choices: MAIN_CITIES.map((c) => choice(c, c)),
+        ...EN('buy_city', 'City where you buy materials (default: Caerleon)'),
       },
-      {
-        name: 'cidade_venda',
-        description: 'Cidade onde vende o produto (padrão: Black Market)',
-        type: 3,
-        required: false,
-        choices: [
-          ...MAIN_CITIES.map((c) => ({ name: c, value: c })),
-          { name: 'Melhor cidade (seguras)', value: 'best' },
-        ],
-      },
-      {
-        name: 'incluir_risco',
-        description: 'Na melhor cidade: incluir Caerleon e Black Market (risco PvP)',
-        type: 5, // BOOLEAN
-        required: false,
-      },
-      {
-        name: 'rrr',
-        description: 'Resource Return Rate (0–0.6; padrão 0.152 = base)',
-        type: 10, // NUMBER
-        required: false,
-        min_value: 0,
-        max_value: 0.6,
-      },
+      SELL_CITY_OPTION('Black Market'),
+      RISK_OPTION,
+      RRR_OPTION,
     ],
   },
   {
     name: 'lucro',
     description: 'Top 5 rotas de lucro comprando instantâneo e vendendo em ordem, com impostos.',
-    options: [
-      {
-        name: 'item',
-        description: 'Nome do item (PT ou EN) ou id exato (ex.: T4_BAG)',
-        type: 3,
-        required: true,
-      },
-    ],
+    ...EN('profit', 'Top 5 profit routes buying instantly and selling per order, with taxes.'),
+    options: [ITEM_OPTION],
   },
   {
     name: 'encantamento',
     description: 'Compara comprar o item pronto vs. craftar em cada nível de encantamento (.0 a .3).',
-    options: [
-      {
-        name: 'item',
-        description: 'Nome do item (PT ou EN) ou id exato (ex.: T4_BAG)',
-        type: 3,
-        required: true,
-      },
-      {
-        name: 'rrr',
-        description: 'Resource Return Rate (0–0.6; padrão 0.152 = base)',
-        type: 10, // NUMBER
-        required: false,
-        min_value: 0,
-        max_value: 0.6,
-      },
-    ],
+    ...EN('enchantment', 'Compares buying the item vs. crafting at each enchantment level (.0 to .3).'),
+    options: [ITEM_OPTION, RRR_OPTION],
   },
   {
     name: 'oportunidades',
     description: 'Top 10 itens mais lucrativos para craftar e vender no Black Market (scan em massa).',
+    ...EN('opportunities', 'Top 10 most profitable items to craft and sell at the Black Market (bulk scan).'),
     options: [
       {
         name: 'tier_min',
@@ -165,6 +175,7 @@ const commands = [
         required: false,
         min_value: 1,
         max_value: 8,
+        ...EN('tier_min', 'Starting tier of the scan (default: 4)'),
       },
       {
         name: 'tier_max',
@@ -173,6 +184,7 @@ const commands = [
         required: false,
         min_value: 1,
         max_value: 8,
+        ...EN('tier_max', 'Ending tier of the scan (default: 6)'),
       },
       {
         name: 'encantamento',
@@ -181,6 +193,7 @@ const commands = [
         required: false,
         min_value: 0,
         max_value: 3,
+        ...EN('enchantment', 'Filters by enchantment level (default: no filter)'),
       },
       {
         name: 'ordenar',
@@ -188,15 +201,17 @@ const commands = [
         type: 3,
         required: false,
         choices: [
-          { name: 'Lucro líquido', value: 'lucro' },
-          { name: 'Margem %', value: 'margem' },
+          choice('Lucro líquido', 'lucro', 'Net profit'),
+          choice('Margem %', 'margem', 'Margin %'),
         ],
+        ...EN('sort', 'Result ordering (default: net profit)'),
       },
     ],
   },
   {
     name: 'diarios',
     description: 'Lucro de diário de trabalhador: rodar o job vs. vender o journal cheio.',
+    ...EN('journals', 'Laborer journal profit: running the job vs. selling the full journal.'),
     options: [
       {
         name: 'tipo',
@@ -204,18 +219,19 @@ const commands = [
         type: 3,
         required: false,
         choices: [
-          { name: 'Madeira (Lenhador)', value: 'wood' },
-          { name: 'Minério (Prospector)', value: 'ore' },
-          { name: 'Fibra (Lavrador)', value: 'fiber' },
-          { name: 'Couro (Guarda-caça)', value: 'hide' },
-          { name: 'Pedra (Canteiro)', value: 'stone' },
-          { name: 'Pesca (Pescador)', value: 'fishing' },
-          { name: 'Guerreiro (Ferreiro)', value: 'warrior' },
-          { name: 'Caçador (Flecheiro)', value: 'hunter' },
-          { name: 'Mago (Imbuidor)', value: 'mage' },
-          { name: 'Funileiro (Tinker)', value: 'toolmaker' },
-          { name: 'Mercenário', value: 'mercenary' },
+          choice('Madeira (Lenhador)', 'wood', 'Wood (Lumberjack)'),
+          choice('Minério (Prospector)', 'ore', 'Ore (Prospector)'),
+          choice('Fibra (Lavrador)', 'fiber', 'Fiber (Farmer)'),
+          choice('Couro (Guarda-caça)', 'hide', 'Hide (Hunter)'),
+          choice('Pedra (Canteiro)', 'stone', 'Stone (Quarrier)'),
+          choice('Pesca (Pescador)', 'fishing', 'Fishing (Fisherman)'),
+          choice('Guerreiro (Ferreiro)', 'warrior', 'Warrior (Blacksmith)'),
+          choice('Caçador (Flecheiro)', 'hunter', 'Hunter (Fletcher)'),
+          choice('Mago (Imbuidor)', 'mage', 'Mage (Infuser)'),
+          choice('Funileiro (Tinker)', 'toolmaker', 'Tinkering (Tinker)'),
+          choice('Mercenário', 'mercenary', 'Mercenary'),
         ],
+        ...EN('type', 'Journal type (default: ore)'),
       },
       {
         name: 'tier',
@@ -224,6 +240,7 @@ const commands = [
         required: false,
         min_value: 2,
         max_value: 8,
+        ...EN('tier', 'Journal tier (2–8; default: 4)'),
       },
       {
         name: 'rendimento',
@@ -232,28 +249,16 @@ const commands = [
         required: false,
         min_value: 1,
         max_value: 400,
+        ...EN('yield', 'Laborer yield in % (1–400; default: 100)'),
       },
-      {
-        name: 'cidade_venda',
-        description: 'Cidade onde vende retornos e o journal cheio (padrão: melhor cidade)',
-        type: 3,
-        required: false,
-        choices: [
-          ...MAIN_CITIES.map((c) => ({ name: c, value: c })),
-          { name: 'Melhor cidade (seguras)', value: 'best' },
-        ],
-      },
-      {
-        name: 'incluir_risco',
-        description: 'Na melhor cidade: incluir Caerleon e Black Market (risco PvP)',
-        type: 5,
-        required: false,
-      },
+      SELL_CITY_OPTION('melhor cidade'),
+      RISK_OPTION,
     ],
   },
   {
     name: 'transmutar',
     description: 'Transmutação de recursos na foundry: caminho mais barato vs. comprar o destino pronto.',
+    ...EN('transmute', 'Resource transmutation at the foundry: cheapest path vs. buying the target.'),
     options: [
       {
         name: 'recurso',
@@ -261,12 +266,13 @@ const commands = [
         type: 3,
         required: false,
         choices: [
-          { name: 'Madeira', value: 'wood' },
-          { name: 'Fibra', value: 'fiber' },
-          { name: 'Couro', value: 'hide' },
-          { name: 'Minério', value: 'ore' },
-          { name: 'Pedra', value: 'stone' },
+          choice('Madeira', 'wood', 'Wood'),
+          choice('Fibra', 'fiber', 'Fiber'),
+          choice('Couro', 'hide', 'Hide'),
+          choice('Minério', 'ore', 'Ore'),
+          choice('Pedra', 'stone', 'Stone'),
         ],
+        ...EN('resource', 'Resource (default: ore)'),
       },
       {
         name: 'tier_de',
@@ -275,6 +281,7 @@ const commands = [
         required: false,
         min_value: 4,
         max_value: 8,
+        ...EN('tier_from', 'Source tier (4–8; default: 5)'),
       },
       {
         name: 'tier_para',
@@ -283,68 +290,46 @@ const commands = [
         required: false,
         min_value: 4,
         max_value: 8,
+        ...EN('tier_to', 'Target tier (4–8; default: 6)'),
       },
-      {
-        name: 'cidade_venda',
-        description: 'Cidade onde vende o destino (padrão: melhor cidade)',
-        type: 3,
-        required: false,
-        choices: [
-          ...MAIN_CITIES.map((c) => ({ name: c, value: c })),
-          { name: 'Melhor cidade (seguras)', value: 'best' },
-        ],
-      },
-      {
-        name: 'incluir_risco',
-        description: 'Na melhor cidade: incluir Caerleon e Black Market (risco PvP)',
-        type: 5,
-        required: false,
-      },
+      SELL_CITY_OPTION('melhor cidade'),
+      RISK_OPTION,
     ],
   },
   {
     name: 'fundicao',
     description: 'Caminho mais barato na Artifact Foundry (runas, almas, relíquias, crests, mounts).',
+    ...EN('foundry', 'Cheapest path at the Artifact Foundry (runes, souls, relics, crests, mounts).'),
     options: [
       {
         name: 'item',
         description: 'Nome do item (PT ou EN) ou id exato (ex.: T4_RUNE_BENEFACTOR)',
         type: 3,
         required: true,
+        ...EN('item', 'Item name (PT or EN) or exact id (e.g. T4_RUNE_BENEFACTOR)'),
       },
-      {
-        name: 'cidade_venda',
-        description: 'Cidade onde vende o destino (padrão: Caerleon)',
-        type: 3,
-        required: false,
-        choices: [
-          ...MAIN_CITIES.map((c) => ({ name: c, value: c })),
-          { name: 'Melhor cidade (seguras)', value: 'best' },
-        ],
-      },
-      {
-        name: 'incluir_risco',
-        description: 'Na melhor cidade: incluir Caerleon e Black Market (risco PvP)',
-        type: 5,
-        required: false,
-      },
+      SELL_CITY_OPTION('Caerleon'),
+      RISK_OPTION,
     ],
   },
   {
     name: 'faccao',
     description: 'Lojas de facção: quanto prata vale 1.000 Favor de cada item.',
+    ...EN('faction', 'Faction shops: how much silver 1,000 Favor is worth per item.'),
     options: [
       {
         name: 'incluir_risco',
         description: 'Vender também em Caerleon e Black Market (risco PvP)',
         type: 5,
         required: false,
+        ...EN('include_risk', 'Also sell in Caerleon and Black Market (PvP risk)'),
       },
     ],
   },
   {
     name: 'config',
     description: 'Painel de configurações: escolha o idioma das respostas do bot.',
+    ...EN('config', 'Settings panel: choose the language of the bot responses.'),
     options: [],
   },
 ];
