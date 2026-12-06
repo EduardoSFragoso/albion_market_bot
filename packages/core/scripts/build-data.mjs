@@ -413,7 +413,30 @@ for (const j of tl(dump.journalitem)) {
   };
 }
 
+// ---------- transmutação (receitas com botão TRANSMUTE — taxas base do cliente) ----------
+// Cada <simpleitem> cuja receita tem o botão de transmutar descreve UMA conversão:
+// 1 recurso cru de entrada → recurso cru de saída (tier+1 mantendo encantamento,
+// ou encantamento+1 mantendo o tier) por uma taxa base em prata. É a fonte
+// autoritativa — a wiki da época listava 784.440 para T8 .3→.4, o cliente diz 748.440,
+// e as 31 receitas de pedra encantada não existem na wiki.
+// A cotação na estação soma a taxa do dono do prédio (configurável, não está no dump):
+// medido in game 06/12/2026: T5→T6 minério 1.453 (base 1.250), T4→T4.1 1.746 (base 1.500).
+const transmute = {};
+for (const it of tl(dump.simpleitem)) {
+  const cr = it.craftingrequirements;
+  if (!cr) continue;
+  for (const c of tl(cr)) {
+    if (c['@craftbuttonlocaoverride'] !== '@CRAFTBUILDING_ITEM_DETAILS_BUTTON_TRANSMUTE') continue;
+    const input = tl(c.craftresource)[0];
+    if (!input || !/^T\d+_(FIBER|WOOD|HIDE|ORE|ROCK)_LEVEL\d+$|^T\d+_(FIBER|WOOD|HIDE|ORE|ROCK)$/i.test(input['@uniquename'] ?? '')) continue;
+    const fromId = mkMarketId(input['@uniquename']);
+    const toId = mkMarketId(it['@uniquename']);
+    (transmute[fromId] ??= {})[toId] = Number(c['@silver'] ?? 0);
+  }
+}
+
 writeFileSync(path.join(outDir, 'items.json'), JSON.stringify(items));
 writeFileSync(path.join(outDir, 'recipes.json'), JSON.stringify(cleanRecipes));
 writeFileSync(path.join(outDir, 'journals.json'), JSON.stringify(journals));
-console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}`);
+writeFileSync(path.join(outDir, 'transmute.json'), JSON.stringify(transmute));
+console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}  transmute: ${Object.keys(transmute).length} recursos`);

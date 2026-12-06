@@ -8,3 +8,4 @@ export * from './calc/enchant';
 export * from './calc/fame';
 export * from './calc/refining';
 export * from './calc/journals';
+export * from './calc/transmute';
