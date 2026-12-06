@@ -3,10 +3,13 @@ import { InteractionResponseType, reply } from './common.ts';
 import { readInteractionBody, verifyDiscordSignature } from './discord-security.ts';
 import { ApiError } from './site-api.ts';
 import { cmdCraft } from './craft.ts';
+import { cmdDiarios } from './journals.ts';
 import { cmdEncantamento } from './enchant.ts';
+import { cmdFundicao } from './foundry.ts';
 import { cmdLucro } from './profit.ts';
 import { cmdOportunidades } from './opportunities.ts';
 import { cmdPreco } from './prices.ts';
+import { cmdTransmutar } from './transmute.ts';
 import { followupEdit } from './interaction-followup.ts';
 
 // Dispatcher fino: valida o envelope do Discord e delega cada comando ao seu módulo.
@@ -55,8 +58,11 @@ export default {
         switch (interaction.data.name) {
           case 'preco': return reply(await cmdPreco(env, options));
           case 'craft': return reply(await cmdCraft(env, options));
-          case 'lucro': return reply(await cmdLucro(env, options));
+          case 'diarios': return reply(await cmdDiarios(env, options));
           case 'encantamento': return reply(await cmdEncantamento(env, options));
+          case 'fundicao': return reply(await cmdFundicao(env, options));
+          case 'lucro': return reply(await cmdLucro(env, options));
+          case 'transmutar': return reply(await cmdTransmutar(env, options));
           case 'oportunidades':
             ctx.waitUntil(
               cmdOportunidades(env, options)

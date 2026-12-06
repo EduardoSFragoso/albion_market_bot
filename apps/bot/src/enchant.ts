@@ -38,7 +38,11 @@ export async function cmdEncantamento(env: Env, options: InteractionOption[] | u
     else if (r.cheaper === 'buy') verdict = `→ ✅ **comprar pronto** ${D((r.savingsPct ?? 0) * 100, 1)}% mais barato`;
     else if (r.buyPrice !== null && r.craftCost !== null) verdict = '→ ⚖️ empate';
     else verdict = '→ ⚠️ sem dados suficientes';
-    return { name: `Nível .${r.ench}`, value: `${buyLine}\n${craftLine}\n${verdict}`, inline: false };
+    // O que comprar em cada cidade (mesma regra do card da UI; RRR já aplicado).
+    const planLine = r.buyPlan?.length
+      ? `\n📍 ${r.buyPlan.map((c) => `${c.city}: ${c.items.map((i) => `${D(i.count, 2)}× ${i.pt || i.en}`).join(', ')}`).join(' · ')}`.slice(0, 900)
+      : '';
+    return { name: `Nível .${r.ench}`, value: `${buyLine}\n${craftLine}\n${verdict}${planLine}`, inline: false };
   });
 
   if (rows.some((r) => r.missing.length > 0 && r.craftCost === null)) {
@@ -65,7 +69,7 @@ export async function cmdEncantamento(env: Env, options: InteractionOption[] | u
         thumbnail: { url: iconUrl(data.baseId, 64) },
         fields,
         footer: {
-          text: `Comprar = menor oferta viva em qualquer cidade (incl. Black Market) · Craftar = materiais mais baratos, RRR ${D(rrr * 100, 1)}% · sem estágio de retorno`,
+          text: `Comprar = menor oferta viva em qualquer cidade (incl. Black Market) · Craftar = materiais mais baratos, RRR ${D(rrr * 100, 1)}% · 📍 = o que comprar em cada cidade (RRR já descontado)`,
         },
       },
     ],

@@ -5,7 +5,11 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
   const text = pick(options, 'item');
   if (!text) return { content: '❌ Informe o item (ex.: `Fonte da Cidade` ou `T4_BAG`).' };
   const buyCity = pick(options, 'cidade_compra') ?? 'Caerleon';
-  const sellCity = pick(options, 'cidade_venda') ?? 'Black Market';
+  const sellCityParam = pick(options, 'cidade_venda') ?? 'Black Market';
+  // 'best' = API resolve a melhor cidade de venda (Caerleon/Black Market fora
+  // salvo incluir_risco — mesmo comportamento das abas do site).
+  const sellCityIsBest = sellCityParam === 'best';
+  const risky = pick(options, 'incluir_risco') === 'true';
   const rrrRaw = Number(pick(options, 'rrr'));
   const rrr = Number.isFinite(rrrRaw) ? clamp(rrrRaw, 0, 0.6) : 0.152;
 
@@ -18,18 +22,32 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
   const id = found.id;
   const name = entryName(found.entry, id);
 
-  const data = await siteApi<{
-    item?: ItemIndexEntry | null;
-    recipe?: unknown;
-    result?: CraftResult;
-    cheapest?: { city: string; unitPrice: number } | null;
-    error?: string;
-  }>(env, 'craft', {
-    item: id,
-    buyCity,
-    sellCity,
-    rrr: String(rrr),
-  });
+  let data;
+  try {
+    data = await siteApi<{
+      item?: ItemIndexEntry | null;
+      recipe?: unknown;
+      result?: CraftResult;
+      sellCity?: string;
+      cheapest?: { city: string; unitPrice: number } | null;
+      error?: string;
+    }>(env, 'craft', {
+      item: id,
+      buyCity,
+      sellCity: sellCityParam,
+      ...(sellCityIsBest && risky ? { risky: '1' } : {}),
+      rrr: String(rrr),
+    });
+  } catch (err) {
+    if (err instanceof ApiError && err.message === 'no safe sell city with price') {
+      return {
+        content: `⚠️ Nenhuma cidade segura tem preço de venda para **${name}**.` +
+          (risky ? '' : ' Refaça com `incluir_risco` para considerar Caerleon e Black Market.'),
+      };
+    }
+    throw err;
+  }
+  const sellCity = data.sellCity ?? sellCityParam;
 
   if (data.error === 'no-recipe' || (!data.result && !data.recipe)) {
     return {

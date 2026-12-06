@@ -86,6 +86,11 @@ export interface EnchantRow {
   buyCity: string | null;
   craftCost: number | null;
   craftCities: string;
+  buyPlan: Array<{
+    city: string;
+    total: number;
+    items: Array<{ id: string; en: string; pt: string; count: number; unitPrice: number; subtotal: number }>;
+  }>;
   missing: string[];
   cheaper: 'buy' | 'craft' | null;
   savings: number | null;
@@ -139,4 +144,108 @@ export interface Env {
   SITE_URL: string;
   DISCORD_PUBLIC_KEY: string;
   DISCORD_APPLICATION_ID: string;
+}
+
+// ---------- Respostas novas da API (diários, transmutação, fundição) ----------
+
+export interface JournalReturnRow {
+  id: string;
+  count: number;
+  unitPrice: number;
+  value: number;
+  missingPrice: boolean;
+}
+
+export interface JournalResult {
+  ok: boolean;
+  reason?: 'missing-price';
+  journalId: string;
+  fillFame: number;
+  journalCost: number;
+  journalCostSource: 'market' | 'npc';
+  journalCostUnavailable?: 'no-data' | 'no-side-price';
+  silverReturn?: number;
+  fullJournalPrice: number;
+  sellFullNet: number;
+  returns: JournalReturnRow[];
+  grossValue: number;
+  netValue: number;
+  profit: number;
+  firstCycleProfit: number;
+  missingPrice: boolean;
+}
+
+export interface JournalResponse {
+  server: string;
+  type: string;
+  tier: number;
+  buyCity: string;
+  sellCity: string;
+  result: JournalResult;
+  error?: string;
+}
+
+export interface TransmuteResult {
+  ok: boolean;
+  reason?: 'missing-price';
+  sourceId: string;
+  targetId: string;
+  quantity: number;
+  totalFeeWithStation: number;
+  stationFeePct: number;
+  sourceUnitPrice: number;
+  sourceMissing: boolean;
+  unitCost: number;
+  totalCost: number;
+  targetUnitPrice: number;
+  targetMissing: boolean;
+  totalRevenue: number;
+  profit: number;
+  directBuyUnitPrice: number;
+  directBuyTotal: number;
+  directBuyMissing: boolean;
+}
+
+export interface TransmuteResponse {
+  server: string;
+  buyCity: string;
+  sellCity: string;
+  result: TransmuteResult;
+  error?: string;
+}
+
+export interface FoundryRoute {
+  kind: 'combine' | 'silver' | 'se' | 'resources' | 'favor';
+  craftCost: number;
+  yield: number;
+  crafts: number;
+  totalCost: number;
+  perUnit: number;
+  missingPrice: boolean;
+  missingId?: string;
+}
+
+export interface FoundryResult {
+  ok: boolean;
+  reason?: 'missing-price';
+  targetId: string;
+  quantity: number;
+  routes: FoundryRoute[];
+  bestRoute: number;
+  bestCost: number;
+  directBuyUnitPrice: number;
+  directBuyTotal: number;
+  directBuyMissing: boolean;
+  sellNetUnit: number;
+  sellNetTotal: number;
+  sellMissing?: boolean;
+}
+
+export interface FoundryResponse {
+  server: string;
+  item: string;
+  buyCity: string;
+  sellCity: string;
+  result: FoundryResult;
+  error?: string;
 }
