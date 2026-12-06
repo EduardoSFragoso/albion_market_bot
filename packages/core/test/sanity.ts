@@ -10,6 +10,7 @@ import {
   rankGroupPredicate,
   calcJournal, journalPriceIds, journalItemId, getJournalType,
   planTransmute, calcTransmute, transmuteResourceId,
+  calcFoundry,
 } from '../src/index.ts';
 import type { ItemIndexEntry } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
@@ -490,6 +491,60 @@ const tMissing = calcTransmute({
 });
 assert(!tMissing.ok && tMissing.reason === 'missing-price' && tMissing.targetMissing, 'transmute: destino sem preço → resultado incompleto, não custo 0');
 eq(tMissing.totalFee, 1250, 'transmute: fee de referência segue exposta mesmo sem preço');
+
+// ---------- Artifact Foundry / Energy Manipulator ----------
+// Pontos conhecidos do jogo (handoff 4b): almas T4 custam 722 de prata na
+// foundry = floor(625 × 1,156) — o floor é provado por 625×1,156=722,5→722;
+// relíquia T8 = 46.240 = floor(40.000 × 1,156); runa T4 rende 75 por energia;
+// alma T4 rende 7 por energia.
+const fSilver = calcFoundry({
+  family: 'soul', tier: 4, quantity: 1, buyCity: 'Caerleon', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('T4_RUNE', 'Caerleon', 10, 8), mk('UNIQUE_GVGTOKEN_GENERIC', 'Caerleon', 100, 90)],
+});
+const fSilverRoute = fSilver.routes.find((r) => r.kind === 'silver')!;
+eq(fSilverRoute.craftCost, Math.floor(625 * 1.156) + 10, 'foundry: rota de prata cobra floor(base × 1,156) + insumo');
+eq(fSilverRoute.craftCost, 732, 'foundry: 625→722 (floor) + runa 10 = 732');
+
+const fSe = calcFoundry({
+  family: 'soul', tier: 4, quantity: 14, buyCity: 'Caerleon', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('T4_RUNE', 'Caerleon', 10, 8), mk('UNIQUE_GVGTOKEN_GENERIC', 'Caerleon', 100, 90)],
+});
+const fSeRoute = fSe.routes.find((r) => r.kind === 'se')!;
+eq(fSeRoute.yield, 7, 'foundry: alma T4 rende 7 por energia');
+eq(fSeRoute.crafts, 2, 'foundry: 14 almas precisam de 2 crafts (energias inteiras)');
+eq(fSeRoute.totalCost, 200, 'foundry: 2 energias × 100 = 200');
+assert(fSilver.bestRoute >= 0 && fSilver.routes[fSilver.bestRoute].kind === 'se', 'foundry: rota de energia ganha quando runa custa 10');
+
+const fRune = calcFoundry({
+  family: 'rune', tier: 4, quantity: 150, buyCity: 'Caerleon', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('UNIQUE_GVGTOKEN_GENERIC', 'Caerleon', 100, 90)],
+});
+const fRuneRoute = fRune.routes.find((r) => r.kind === 'se')!;
+eq(fRuneRoute.yield, 75, 'foundry: runa T4 rende 75 por energia (print do Manipulador)');
+eq(fRuneRoute.crafts, 2, 'foundry: 150 runas = 2 energias');
+eq(fRuneRoute.totalCost, 200, 'foundry: 150 runas custam 2 × 100');
+
+const fRelic8 = calcFoundry({
+  family: 'relic', tier: 8, quantity: 1, buyCity: 'Bridgewatch', sellCity: 'Bridgewatch',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('T8_SOUL', 'Bridgewatch', 500, 400), mk('UNIQUE_GVGTOKEN_GENERIC', 'Bridgewatch', 10000, 9000)],
+});
+const fRelic8Silver = fRelic8.routes.find((r) => r.kind === 'silver')!;
+eq(fRelic8Silver.craftCost, 46240 + 500, 'foundry: relíquia T8 = 46.240 (ponto validado in game) + alma T8');
+
+// Sem preço nenhum: nenhuma rota completa — resultado incompleto, nunca custo 0 silencioso.
+const fMissing = calcFoundry({
+  family: 'soul', tier: 4, quantity: 1, buyCity: 'Caerleon', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [],
+});
+const fMissingSilver = fMissing.routes.find((r) => r.kind === 'silver')!;
+assert(fMissingSilver.missingPrice && fMissingSilver.missingId === 'T4_RUNE', 'foundry: runa sem preço → rota marcada incompleta');
+assert(!fMissing.ok && fMissing.reason === 'missing-price', 'foundry: sem rota completa → resultado incompleto, não custo 0');
+eq(fMissing.bestRoute, -1, 'foundry: melhor rota inexistente fica exposta como -1');
 
 console.log(failed ? '\nSANITY FALHOU 💥' : '\nSanity OK ✅');
 if (failed) process.exit(1);

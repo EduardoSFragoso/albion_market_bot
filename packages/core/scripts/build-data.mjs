@@ -435,8 +435,41 @@ for (const it of tl(dump.simpleitem)) {
   }
 }
 
+// ---------- Artifact Foundry / Energy Manipulator (runas, almas, relíquias, shards) ----------
+// Receitas de <simpleitem> das famílias mágicas (sem o botão TRANSMUTE). Cada item
+// tem até 3 rotas, cada uma um <craftingrequirements> distinto:
+//   - combine: 5× do item anterior da cadeia (runa→alma→relíquia→shard), prata 0;
+//   - silver:  prata base do dump + 1 insumo (o jogo cobra floor(base × 1,156) —
+//              markup global de NPC validado in game, ver handoff 4b);
+//   - se:      N × Energia Sugada (UNIQUE_GVGTOKEN_GENERIC, 150 Favor cada no
+//              SEASONS_STORE) produzindo @amountcrafted unidades (runas T4/T5/T6
+//              rendem 75/15/3 por energia).
+const FOUNDRY_FAMILY = /^T([4-8])_(RUNE|SOUL|RELIC|SHARD_AVALONIAN)$/;
+const foundry = {};
+for (const it of tl(dump.simpleitem)) {
+  const id = it['@uniquename'] ?? '';
+  if (!FOUNDRY_FAMILY.test(id)) continue;
+  const routes = [];
+  for (const c of tl(it.craftingrequirements)) {
+    const resource = tl(c.craftresource)[0];
+    if (!resource?.['@uniquename']) continue;
+    const silver = Number(c['@silver'] ?? 0) || 0;
+    const crafted = Number(c['@amountcrafted'] ?? 1) || 1;
+    const count = Number(resource['@count'] ?? 1) || 1;
+    if (resource['@uniquename'] === 'UNIQUE_GVGTOKEN_GENERIC') {
+      routes.push({ se: count, yield: crafted });
+    } else if (silver === 0) {
+      routes.push({ combine: mkMarketId(resource['@uniquename']), count });
+    } else {
+      routes.push({ silver, ingredient: mkMarketId(resource['@uniquename']), ingredientCount: count });
+    }
+  }
+  if (routes.length) foundry[id] = { tier: Number(id.match(/^T(\d+)/)[1]), routes };
+}
+
 writeFileSync(path.join(outDir, 'items.json'), JSON.stringify(items));
 writeFileSync(path.join(outDir, 'recipes.json'), JSON.stringify(cleanRecipes));
 writeFileSync(path.join(outDir, 'journals.json'), JSON.stringify(journals));
 writeFileSync(path.join(outDir, 'transmute.json'), JSON.stringify(transmute));
-console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}  transmute: ${Object.keys(transmute).length} recursos`);
+writeFileSync(path.join(outDir, 'foundry.json'), JSON.stringify(foundry));
+console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}  transmute: ${Object.keys(transmute).length} recursos  foundry: ${Object.keys(foundry).length} itens`);
