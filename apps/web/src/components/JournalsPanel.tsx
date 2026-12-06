@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
-  JOURNAL_TYPES, journalPriceIds, calcJournal, getJournalData, journalItemId,
+  JOURNAL_TYPES, journalPriceIds, calcJournal, getJournalData, journalItemId, journalFullId,
+  bestSellCity,
   displayName, type JournalCalcResult, type JournalCategory,
 } from '@albion/core';
 import { api } from '../api';
+import { BEST_SELL_CITY } from '../bestSell';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -31,6 +33,7 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
   const [data, setData] = useState<JournalCalcResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [bestCity, setBestCity] = useState<string | null>(null);
 
   const type = JOURNAL_TYPES.find((candidate) => candidate.key === typeKey) ?? JOURNAL_TYPES[0];
   const isMercenary = type.category === 'mercenary';
@@ -42,8 +45,17 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
     setError('');
     try {
       const { prices } = await api.prices(journalPriceIds(type, tier).join(','));
+      setBestCity(null);
+      let sell = sellCity;
+      if (sellCity === BEST_SELL_CITY) {
+        const fullId = journalFullId(type, tier);
+        const best = bestSellCity(prices, [fullId], sellMode);
+        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(fullId, locale)));
+        sell = best.city;
+        setBestCity(best.city);
+      }
       setData(calcJournal({
-        typeKey, tier, yieldPct, buyCity, sellCity, buyMode, sellMode,
+        typeKey, tier, yieldPct, buyCity, sellCity: sell, buyMode, sellMode,
         salesTaxPct: premium ? 4 : 8, setupFeePct: premium ? 1.5 : 2.5, prices,
       }));
     } catch (cause) {
@@ -99,7 +111,11 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
               <label><span className={labelClass}>{t(locale, 'journalSellIn')}</span>
                 <select className={selectClass} value={sellCity} onChange={(event) => setSellCity(event.target.value)}>
                   {SELL_CITIES.map((city) => <option key={city}>{city}</option>)}
+                  <option value={BEST_SELL_CITY}>{t(locale, 'sellBestCity')}</option>
                 </select>
+                {sellCity === BEST_SELL_CITY && bestCity && (
+                  <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestCity}</p>
+                )}
               </label>
               <label><span className={labelClass}>{t(locale, 'journalSellMode')}</span>
                 <select className={selectClass} value={sellMode} onChange={(event) => setSellMode(event.target.value as 'instant' | 'order')}>
@@ -124,7 +140,7 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
             <p className="text-sm text-amber-700 dark:text-amber-400">
               {t(locale, 'marketMissingWhere')}: {data.returns
                 .filter((row) => row.missingPrice)
-                .map((row) => `${displayName(row.id, locale)} — ${sellCity} (${t(locale, 'marketSideSell')})`)
+                .map((row) => `${displayName(row.id, locale)} — ${sellCity === BEST_SELL_CITY ? (bestCity ?? sellCity) : sellCity} (${t(locale, 'marketSideSell')})`)
                 .join(' · ')}
             </p>
           )}

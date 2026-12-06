@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { displayName, resourceReturnRateWithFocus } from '@albion/core';
+import { displayName, resourceReturnRateWithFocus, bestSellCity } from '@albion/core';
 import { api, type CraftResponse } from '../api';
 import { usePersistedState } from '../usePersistedState';
+import { BEST_SELL_CITY } from '../bestSell';
 
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -30,6 +31,7 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
   const [data, setData] = useState<CraftResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [bestCity, setBestCity] = useState<string | null>(null);
 
   const family = FAMILIES.find((candidate) => candidate.key === familyKey) ?? FAMILIES[0];
   const item = `T${tier}_${family.output}${family.key === 'stone' || enchant === 0 ? '' : `_LEVEL${enchant}@${enchant}`}`;
@@ -47,9 +49,20 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
     event.preventDefault();
     setLoading(true);
     setError('');
+    setBestCity(null);
     try {
+      // "Melhor cidade": resolve a venda sobre preços de todas as cidades
+      // antes do cálculo (a venda da refinaria é instantânea para buy orders).
+      let sell = sellCity;
+      if (sellCity === BEST_SELL_CITY) {
+        const { prices } = await api.prices(item);
+        const best = bestSellCity(prices, [item], 'instant');
+        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(item, locale)));
+        sell = best.city;
+        setBestCity(best.city);
+      }
       const next = await api.refine({
-        item, buyCity, sellCity, refineCity, rrr, buyMode,
+        item, buyCity, sellCity: sell, refineCity, rrr, buyMode,
         salesTax: tax, setupFee: fee, stationFee,
       });
       setData(next);
@@ -99,7 +112,11 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
           <label><span className={labelClass}>{t(locale, 'sellItemAt')}</span>
             <select className={selectClass} value={sellCity} onChange={(event) => setSellCity(event.target.value)}>
               {[...CITIES, 'Black Market'].map((city) => <option key={city}>{city}</option>)}
+              <option value={BEST_SELL_CITY}>{t(locale, 'sellBestCity')}</option>
             </select>
+            {sellCity === BEST_SELL_CITY && bestCity && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestCity}</p>
+            )}
           </label>
           <label><span className={labelClass}>{t(locale, 'buyMode')}</span>
             <select className={selectClass} value={buyMode} onChange={(event) => setBuyMode(event.target.value as 'instant' | 'order')}>

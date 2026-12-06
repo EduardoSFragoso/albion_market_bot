@@ -1,9 +1,11 @@
 import { useState } from 'react';
 import {
   calcFoundry, foundryItemId, foundryPriceIds, getFoundryItem, npcPrice, FOUNDRY_SPECIAL_IDS, SIPHONED_ENERGY_ID,
+  bestSellCity,
   displayName, type FoundryFamily, type FoundryCalcResult,
 } from '@albion/core';
 import { api } from '../api';
+import { BEST_SELL_CITY } from '../bestSell';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -34,6 +36,7 @@ export default function FoundryPanel({ locale, premium }: { locale: Locale; prem
   const [data, setData] = useState<FoundryCalcResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  const [bestCity, setBestCity] = useState<string | null>(null);
 
   const targetId = family === 'special' ? specialId : foundryItemId(family, tier);
 
@@ -44,8 +47,16 @@ export default function FoundryPanel({ locale, premium }: { locale: Locale; prem
     setData(null);
     try {
       const { prices } = await api.prices(foundryPriceIds(targetId).join(','));
+      setBestCity(null);
+      let sell = sellCity;
+      if (sellCity === BEST_SELL_CITY) {
+        const best = bestSellCity(prices, [targetId], sellMode);
+        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(targetId, locale)));
+        sell = best.city;
+        setBestCity(best.city);
+      }
       setData(calcFoundry({
-        targetId, quantity, buyCity, sellCity, buyMode, sellMode,
+        targetId, quantity, buyCity, sellCity: sell, buyMode, sellMode,
         salesTaxPct: premium ? 4 : 8, setupFeePct: premium ? 1.5 : 2.5, prices,
       }));
     } catch (cause) {
@@ -99,7 +110,11 @@ export default function FoundryPanel({ locale, premium }: { locale: Locale; prem
           <label><span className={labelClass}>{t(locale, 'transmuteSellIn')}</span>
             <select className={selectClass} value={sellCity} onChange={(event) => setSellCity(event.target.value)}>
               {SELL_CITIES.map((city) => <option key={city}>{city}</option>)}
+              <option value={BEST_SELL_CITY}>{t(locale, 'sellBestCity')}</option>
             </select>
+            {sellCity === BEST_SELL_CITY && bestCity && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestCity}</p>
+            )}
           </label>
           <label><span className={labelClass}>{t(locale, 'transmuteSellMode')}</span>
             <select className={selectClass} value={sellMode} onChange={(event) => setSellMode(event.target.value as 'instant' | 'order')}>
@@ -163,7 +178,7 @@ export default function FoundryPanel({ locale, premium }: { locale: Locale; prem
           )}
           {data.sellMissing && (
             <p className="text-sm text-amber-700 dark:text-amber-400">
-              {t(locale, 'marketMissingWhere')}: {displayName(data.targetId, locale)} — {sellCity} ({t(locale, 'marketSideSell')})
+              {t(locale, 'marketMissingWhere')}: {displayName(data.targetId, locale)} — {sellCity === BEST_SELL_CITY ? (bestCity ?? sellCity) : sellCity} ({t(locale, 'marketSideSell')})
             </p>
           )}
         </>

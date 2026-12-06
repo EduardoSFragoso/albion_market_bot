@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
-import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus, minCraftMasteryLevel } from '@albion/core';
+import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus, minCraftMasteryLevel, bestSellCity } from '@albion/core';
 import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
 import { api, type CraftResponse } from '../api';
+import { BEST_SELL_CITY } from '../bestSell';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -38,15 +39,31 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [data, setData] = useState<CraftResponse | null>(null);
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [error, setError] = useState('');
+  const [bestCity, setBestCity] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
     setState('loading');
-    api.craft({ item: item.id, buyCity, sellCity, rrr: effectiveRrr, buyMode, salesTax: tax, setupFee: fee })
-      .then((d) => { if (alive) { setData(d); setState('ok'); } })
-      .catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
+    // "Melhor cidade": resolve a venda sobre preços de todas as cidades antes
+    // do cálculo (o cálculo em si vende instantaneamente para buy orders).
+    const run = async () => {
+      let sell = sellCity;
+      if (sellCity === BEST_SELL_CITY) {
+        const { prices } = await api.prices(item.id);
+        const best = bestSellCity(prices, [item.id], 'instant');
+        if (!alive) return;
+        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayItemName(item, locale)));
+        sell = best.city;
+        setBestCity(best.city);
+      } else {
+        setBestCity(null);
+      }
+      const d = await api.craft({ item: item.id, buyCity, sellCity: sell, rrr: effectiveRrr, buyMode, salesTax: tax, setupFee: fee });
+      if (alive) { setData(d); setState('ok'); }
+    };
+    run().catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
     return () => { alive = false; };
-  }, [item.id, buyCity, sellCity, effectiveRrr, buyMode, tax, fee]);
+  }, [item.id, item, locale, buyCity, sellCity, effectiveRrr, buyMode, tax, fee]);
 
   // Seleção de item ajusta o mastery atual para o mínimo do destiny board do
   // tier (1→T4, 10→T5, 30→T6, 60→T7, 100→T8). Só em TROCA de item: a
@@ -94,7 +111,11 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           <label className={label}>{t(locale, 'sellItemAt')}</label>
           <select value={sellCity} onChange={(e) => setSellCity(e.target.value)} className={`${sel} w-full min-w-0`}>
             {CITIES.map((c) => <option key={c}>{c}</option>)}
+            <option value={BEST_SELL_CITY}>{t(locale, 'sellBestCity')}</option>
           </select>
+          {sellCity === BEST_SELL_CITY && bestCity && (
+            <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestCity}</p>
+          )}
         </div>
         <div>
           <label className={label}>{t(locale, 'returnRate')}</label>
@@ -151,7 +172,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           {[...r.missingCities.map((id) => {
             const resource = data?.recipe?.resources.find((entry) => entry.id === id);
             return resource ? displayItemName(resource, locale) : id;
-          }), ...(r.missingSalePrice ? [sellCity] : [])].join(', ')}
+          }), ...(r.missingSalePrice ? [sellCity === BEST_SELL_CITY ? (bestCity ?? sellCity) : sellCity] : [])].join(', ')}
         </p>
       )}
 

@@ -49,6 +49,35 @@ function unitPrice(p: MarketPrice | undefined, mode: PriceMode, side: 'buy' | 's
   return mode === 'instant' ? p.buy_price_max : p.sell_price_min;
 }
 
+export interface BestSellCity {
+  city: string;
+  unitPrice: number;
+}
+
+/**
+ * Best city to sell an output item, chosen over price rows the caller already
+ * fetched (pass all MAIN_CITIES). Same sell-side semantics as the calculators:
+ * instant = sell into the highest buy order, order = sell at the lowest ask.
+ * Prefers quality 1; falls back to other qualities only when none has a live
+ * price. Zero/dead rows never win.
+ */
+export function bestSellCity(prices: MarketPrice[], itemIds: string[], mode: PriceMode = 'instant'): BestSellCity | null {
+  const ids = new Set(itemIds);
+  let best: BestSellCity | null = null;
+  let fallback: BestSellCity | null = null;
+  for (const p of prices) {
+    if (!ids.has(p.item_id) || !livePrice(p)) continue;
+    const unit = unitPrice(p, mode, 'sell');
+    if (unit <= 0) continue;
+    if (p.quality === 1) {
+      if (!best || unit > best.unitPrice) best = { city: p.city, unitPrice: unit };
+    } else if (!fallback || unit > fallback.unitPrice) {
+      fallback = { city: p.city, unitPrice: unit };
+    }
+  }
+  return best ?? fallback;
+}
+
 export interface CraftResult {
   ok: boolean;
   reason?: string;
