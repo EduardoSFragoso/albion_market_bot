@@ -143,14 +143,16 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
           </div>
           <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalStrategyHelp')}</p>
 
-          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             <Card
-              title={t(locale, 'journalCost')}
-              value={fmt(data.journalCost)}
-              sub={data.journalCostSource === 'market'
-                ? `${t(locale, 'journalMarketCost')}: ${fmt(data.journalCost)} · ${t(locale, 'journalNpcCost')}: ${fmt(npcCost)}`
-                : `${t(locale, 'journalMarketCost')}: ${t(locale, 'journalNoMarketData')} · ${t(locale, 'journalNpcCost')}: ${fmt(npcCost)}`}
-              sub2={t(locale, 'journalNpcIslandNote')}
+              title={`${t(locale, 'journalMarketCost')} (${buyCity})`}
+              value={data.journalCostSource === 'market' ? fmt(data.journalCost) : '—'}
+              sub={data.journalCostSource === 'market' ? t(locale, 'journalEmptyJournal') : t(locale, 'journalNoMarketData')}
+            />
+            <Card
+              title={t(locale, 'journalNpcCost')}
+              value={fmt(npcCost)}
+              sub={t(locale, 'journalNpcIslandShort')}
             />
             <Card title={t(locale, 'journalFillFame')} value={fmt(data.fillFame)} />
             {isMercenary ? (
@@ -163,6 +165,8 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
               <Card title={t(locale, 'journalGross')} value={fmt(data.grossValue)} sub={t(locale, 'journalGrossAvg')} />
             )}
           </div>
+
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'journalNpcIslandNote')}</p>
 
           {isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalMercenaryNote')}</p>}
           {!isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalReusableNote')}</p>}
