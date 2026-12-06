@@ -32,6 +32,25 @@ const parseLocations = (v: string | null) =>
   parseCommaList(v, MAX_LOCATIONS, (location) => (MAIN_CITIES as readonly string[]).includes(location));
 const isMainCity = (city: string) => (MAIN_CITIES as readonly string[]).includes(city);
 
+// buyCity ausente: elege a cidade mais barata entre as candidatas rodando o
+// próprio cálculo por cidade (preços já buscados, custo zero em subrequests).
+// Prefere resultados completos (ok) com menor total; sem nenhum ok, devolve a
+// primeira candidata para o resultado carregar o aviso de preço ausente.
+function resolveBuyCity<T extends { ok: boolean }>(
+  candidates: readonly string[],
+  calc: (city: string) => T,
+  total: (r: T) => number,
+): { city: string; result: T } {
+  let chosen: { city: string; result: T } | null = null;
+  for (const city of candidates) {
+    const result = calc(city);
+    if (!chosen || (result.ok && (!chosen.result.ok || total(result) < total(chosen.result)))) {
+      chosen = { city, result };
+    }
+  }
+  return chosen!;
+}
+
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api/, '') || '/';
@@ -261,10 +280,11 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (!getJournalType(typeKey)) return bad('invalid journal type');
       const tier = clamp(num(url.searchParams.get('tier'), 4), 2, 8);
       const yieldPct = clamp(num(url.searchParams.get('yield'), 100), 1, 400);
-      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
-      const sellCityParam = url.searchParams.get('sellCity') || 'Caerleon';
+      // buyCity ausente = a API elege a cidade mais barata do diário vazio.
+      const buyCityParam = url.searchParams.get('buyCity');
+      const sellCityParam = url.searchParams.get('sellCity') || 'best';
       const sellCityBest = sellCityParam === 'best';
-      if (!isMainCity(buyCity) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
+      if ((buyCityParam && !isMainCity(buyCityParam)) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
       const risky = url.searchParams.get('risky') === '1';
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
       const sellMode = url.searchParams.get('sellMode') === 'instant' ? 'instant' : 'order';
@@ -278,10 +298,15 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [fullId], sellMode, { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const result = calcJournal({
-        typeKey, tier, yieldPct, buyCity, sellCity, buyMode, sellMode,
-        salesTaxPct, setupFeePct, prices,
-      });
+      const buyCandidates = buyCityParam ? [buyCityParam] : [...MAIN_CITIES];
+      const { city: buyCity, result } = resolveBuyCity(
+        buyCandidates,
+        (city) => calcJournal({
+          typeKey, tier, yieldPct, buyCity: city, sellCity, buyMode, sellMode,
+          salesTaxPct, setupFeePct, prices,
+        }),
+        (r) => r.journalCost,
+      );
       return json({ server, type: typeKey, tier, buyCity, sellCity, result });
     }
 
@@ -297,10 +322,11 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const toEnch = clamp(num(url.searchParams.get('toEnch'), 0), 0, 4);
       const quantity = clamp(num(url.searchParams.get('quantity'), 100), 1, 1_000_000);
       const stationFeePct = clamp(num(url.searchParams.get('stationFee'), 0), 0, 1000);
-      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
-      const sellCityParam = url.searchParams.get('sellCity') || 'Bridgewatch';
+      // buyCity ausente = a API elege a cidade mais barata do recurso de origem.
+      const buyCityParam = url.searchParams.get('buyCity');
+      const sellCityParam = url.searchParams.get('sellCity') || 'best';
       const sellCityBest = sellCityParam === 'best';
-      if (!isMainCity(buyCity) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
+      if ((buyCityParam && !isMainCity(buyCityParam)) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
       const risky = url.searchParams.get('risky') === '1';
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
       const sellMode = url.searchParams.get('sellMode') === 'instant' ? 'instant' : 'order';
@@ -313,10 +339,15 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [plan.targetId], sellMode, { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const result = calcTransmute({
-        plan, quantity, buyCity, sellCity, buyMode, sellMode,
-        salesTaxPct, setupFeePct, stationFeePct, prices,
-      });
+      const buyCandidates = buyCityParam ? [buyCityParam] : [...MAIN_CITIES];
+      const { city: buyCity, result } = resolveBuyCity(
+        buyCandidates,
+        (city) => calcTransmute({
+          plan, quantity, buyCity: city, sellCity, buyMode, sellMode,
+          salesTaxPct, setupFeePct, stationFeePct, prices,
+        }),
+        (r) => r.totalCost,
+      );
       return json({ server, plan, buyCity, sellCity, result });
     }
 
@@ -325,10 +356,11 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       // FoundryPanel): rotas da foundry.json para o item alvo.
       const targetId = url.searchParams.get('item') ?? '';
       const quantity = clamp(num(url.searchParams.get('quantity'), 1), 1, 1_000_000);
-      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
+      // buyCity ausente = a API elege a cidade mais barata entre as rotas.
+      const buyCityParam = url.searchParams.get('buyCity');
       const sellCityParam = url.searchParams.get('sellCity') || 'Caerleon';
       const sellCityBest = sellCityParam === 'best';
-      if (!isMainCity(buyCity) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
+      if ((buyCityParam && !isMainCity(buyCityParam)) || (!sellCityBest && !isMainCity(sellCityParam))) return bad('invalid city');
       const risky = url.searchParams.get('risky') === '1';
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
       const sellMode = url.searchParams.get('sellMode') === 'instant' ? 'instant' : 'order';
@@ -341,9 +373,14 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [targetId], sellMode, { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const result = calcFoundry({
-        targetId, quantity, buyCity, sellCity, buyMode, sellMode, salesTaxPct, setupFeePct, prices,
-      });
+      const buyCandidates = buyCityParam ? [buyCityParam] : [...MAIN_CITIES];
+      const { city: buyCity, result } = resolveBuyCity(
+        buyCandidates,
+        (city) => calcFoundry({
+          targetId, quantity, buyCity: city, sellCity, buyMode, sellMode, salesTaxPct, setupFeePct, prices,
+        }),
+        (r) => r.bestCost,
+      );
       return json({ server, item: targetId, buyCity, sellCity, result });
     }
 

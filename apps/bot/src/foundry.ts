@@ -15,8 +15,8 @@ const KIND_LABELS: Record<string, string> = {
 export async function cmdFundicao(env: Env, options: InteractionOption[] | undefined): Promise<MessageData> {
   const text = pick(options, 'item');
   if (!text) return { content: '❌ Informe o item (ex.: `Runa de Déblio` ou `T4_RUNE_BENEFACTOR`).' };
-  const quantity = clampInt(numOpt(options, 'quantidade'), 1, 1_000_000, 1);
-  const buyCity = pick(options, 'cidade_compra') ?? 'Caerleon';
+  // Cidade de compra e quantidade ficam de fora: a API elege a cidade mais
+  // barata e a quantidade padrão é 1. Quem quiser controle fino usa o site.
   const sellCityParam = pick(options, 'cidade_venda') ?? 'Caerleon';
   const sellCityIsBest = sellCityParam === 'best';
   const risky = pick(options, 'incluir_risco') === 'true';
@@ -34,8 +34,6 @@ export async function cmdFundicao(env: Env, options: InteractionOption[] | undef
   try {
     data = await siteApi<FoundryResponse>(env, 'foundry', {
       item: id,
-      quantity: String(quantity),
-      buyCity,
       sellCity: sellCityParam,
       ...(sellCityIsBest && risky ? { risky: '1' } : {}),
     });
@@ -90,7 +88,7 @@ export async function cmdFundicao(env: Env, options: InteractionOption[] | undef
   return {
     embeds: [
       {
-        title: `${withEnchSuffix(name, id)} — fundição (${quantity}×)`,
+        title: `${withEnchSuffix(name, id)} — fundição (${r.quantity}×)`,
         color: r.bestCost <= r.directBuyTotal || r.directBuyMissing ? COLOR_OK : COLOR_BAD,
         thumbnail: { url: iconUrl(id, 64) },
         fields,
