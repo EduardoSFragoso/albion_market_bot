@@ -1,4 +1,5 @@
 import type { InteractionOption, ItemIndexEntry, MessageData } from './types.ts';
+import type { Locale } from './i18n.ts';
 
 export const MAIN_CITIES = [
   'Thetford',
@@ -24,13 +25,17 @@ export const InteractionResponseType = {
   PONG: 1,
   CHANNEL_MESSAGE_WITH_SOURCE: 4,
   DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE: 5, // reconhece já, edita depois via webhook
+  UPDATE_MESSAGE: 7, // componente clicado: edita a mensagem que contém o componente
 } as const;
 
 export const COLOR_OK = 0x22c55e;
 export const COLOR_BAD = 0xef4444;
 export const COLOR_INFO = 0x5865f2;
-export const D = (n: number, max = 0) =>
-  new Intl.NumberFormat('pt-BR', { maximumFractionDigits: max }).format(n);
+export const D = (n: number, max = 0, locale: Locale = 'pt') =>
+  new Intl.NumberFormat(locale === 'en' ? 'en-US' : 'pt-BR', { maximumFractionDigits: max }).format(n);
+
+/** Formatador com idioma fixo, para handlers que imprimem muitos números. */
+export const DF = (locale: Locale) => (n: number, max = 0) => D(n, max, locale);
 
 export const iconUrl = (id: string, size: 16 | 64 | 128 = 64): string =>
   `https://render.albiononline.com/v1/item/${encodeURIComponent(id)}.png?size=${size}&quality=1`;
@@ -42,9 +47,9 @@ export function withEnchSuffix(text: string, id: string): string {
   return text;
 }
 
-export function entryName(entry: ItemIndexEntry | undefined, id: string): string {
+export function entryName(entry: ItemIndexEntry | undefined, id: string, locale: Locale = 'pt'): string {
   if (!entry) return withEnchSuffix(id, id);
-  const base = entry.pt || entry.en || entry.id;
+  const base = locale === 'en' ? (entry.en || entry.pt || entry.id) : (entry.pt || entry.en || entry.id);
   const ench = entry.ench > 0 ? ` .${entry.ench}` : '';
   return base + ench;
 }

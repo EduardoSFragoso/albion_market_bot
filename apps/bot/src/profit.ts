@@ -1,23 +1,27 @@
 import type { Env, InteractionOption, MessageData, FlipResult, MarketPrice } from './types.ts';
-import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, D, iconUrl, entryName, pick } from './common.ts';
+import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, entryName, pick } from './common.ts';
+import type { Locale } from './i18n.ts';
+import { t } from './i18n.ts';
 import { siteApi, resolveItem } from './site-api.ts';
-export async function cmdLucro(env: Env, options: InteractionOption[] | undefined): Promise<MessageData> {
+export async function cmdLucro(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+  const D = DF(locale);
   const text = pick(options, 'item');
-  if (!text) return { content: '❌ Informe o item (ex.: `Fonte da Cidade` ou `T4_BAG`).' };
+  if (!text) return { content: t(locale, 'common.missingItem', { example: 'Fonte da Cidade' }) };
 
-  const found = await resolveItem(env, text);
+  const found = await resolveItem(env, text, locale);
   if (!found) {
     return {
-      content: `❌ Nenhum item encontrado para **${text}**.\n💡 Tente outro termo (PT ou EN) ou o id exato, como \`T4_BAG\`.`,
+      content: t(locale, 'common.notFound', { q: text, example: 'T4_BAG' }),
     };
   }
   const id = found.id;
-  const name = entryName(found.entry, id);
+  const name = entryName(found.entry, id, locale);
 
   const { prices } = await siteApi<{ prices: MarketPrice[]; best: FlipResult | null }>(
     env,
     'flip',
     { item: id },
+    locale,
   );
 
   // Top 5 rotas: compra instantânea (menor oferta) → venda em ordem (menor oferta),
@@ -51,31 +55,43 @@ export async function cmdLucro(env: Env, options: InteractionOption[] | undefine
   const top = routes.slice(0, 5);
 
   if (!top.length) {
-    return { content: `⚠️ Sem dados de mercado suficientes para calcular rotas de **${name}**.` };
+    return { content: t(locale, 'lucro.noData', { name }) };
   }
 
   const lines = top.map(
     (r, i) =>
       `${String(i + 1).padStart(2, ' ')}. ${r.buyCity.padEnd(14, ' ')} → ${r.sellCity.padEnd(14, ' ')} ` +
-      `compra ${D(r.buy)} → venda ${D(r.sell)} | lucro ${r.profit >= 0 ? '+' : ''}${D(r.profit)} (${D(r.pct * 100, 1)}%)`,
+      t(locale, 'lucro.routeLine', {
+        buy: D(r.buy),
+        sell: D(r.sell),
+        sign: r.profit >= 0 ? '+' : '',
+        profit: D(r.profit),
+        pct: D(r.pct * 100, 1),
+      }),
   );
   const b = top[0];
 
   return {
     embeds: [
       {
-        title: `${name} — top rotas de lucro`,
-        description: 'Compra instantânea → venda em ordem, com impostos já descontados.',
+        title: t(locale, 'lucro.title', { name }),
+        description: t(locale, 'lucro.description'),
         color: top[0].profit > 0 ? COLOR_OK : COLOR_BAD,
         thumbnail: { url: iconUrl(id, 64) },
         fields: [
           { name: 'Top 5', value: `\`\`\`\n${lines.join('\n')}\n\`\`\`` },
           {
-            name: '🚚 Melhor rota',
-            value: `Compre em **${b.buyCity}**, venda em **${b.sellCity}** (${b.profit >= 0 ? '+' : ''}${D(b.profit)} lucro/unid., ${D(b.pct * 100, 1)}%)`,
+            name: t(locale, 'lucro.bestRoute'),
+            value: t(locale, 'lucro.routeValue', {
+              buy: b.buyCity,
+              sell: b.sellCity,
+              sign: b.profit >= 0 ? '+' : '',
+              profit: D(b.profit),
+              pct: D(b.pct * 100, 1),
+            }),
           },
         ],
-        footer: { text: 'Impostos base: 8% (venda) + 2.5% (setup) · Preços qualidade 1' },
+        footer: { text: t(locale, 'lucro.footer') },
       },
     ],
   };

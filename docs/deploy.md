@@ -16,7 +16,8 @@ git pull
 
 **Rodar sempre que um PR mudar `apps/bot/scripts/register-commands.mjs`**
 (comando novo, opção nova, descrição). O PUT substitui a lista inteira — os
-comandos antigos saem e os novos entram de uma vez:
+comandos antigos saem e os novos entram de uma vez (hoje são 10, incluindo
+`/config`):
 
 ```
 npm run bot:register
@@ -59,6 +60,21 @@ npm run deploy
   isso é normal e não indica nada.
 - O que o Worker usa do Discord é a assinatura Ed25519 (public key, já em
   `wrangler.toml`) e o token para o followup do `/oportunidades` (secret).
+
+### 4a. KV do painel de configurações (uma vez só)
+
+O `/config` salva o idioma por usuário em Workers KV. O binding
+`USER_SETTINGS` é opcional — sem ele o bot funciona e usa o idioma do Discord
+de cada um, mas a escolha não persiste. Para ativar (uma única vez):
+
+```
+cd apps/bot
+npx wrangler kv namespace create USER_SETTINGS
+```
+
+O comando imprime o `id` do namespace criado: descomente o bloco
+`[[kv_namespaces]]` no fim de `apps/bot/wrangler.toml` e preencha o id. Depois
+faça `npm run deploy` de novo (o binding entra junto do worker).
 
 ## 5. Rate limiter (Worker interno)
 

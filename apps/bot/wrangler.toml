@@ -10,3 +10,11 @@ compatibility_date = "2024-09-23"
 SITE_URL = "https://albion-market-web.pages.dev"
 DISCORD_PUBLIC_KEY = "d505ced9921811f9e859258ac56306e1cc1a6fc09e304237e73f744932b85a23"
 DISCORD_APPLICATION_ID = "1574969236999114802"
+
+# Preferências por usuário (idioma do /config). Sem o binding o bot funciona,
+# mas a escolha de idioma não persiste (cai no idioma do Discord de cada um).
+# Para ativar: `wrangler kv namespace create USER_SETTINGS` e preencha o id
+# que o comando imprimir (veja docs/deploy.md).
+# [[kv_namespaces]]
+# binding = "USER_SETTINGS"
+# id = "<id-do-namespace>"

@@ -110,13 +110,20 @@ export interface InteractionOption {
 }
 
 export interface Interaction {
-  type: number; // 1 = PING, 2 = APPLICATION_COMMAND
+  type: number; // 1 = PING, 2 = APPLICATION_COMMAND, 3 = MESSAGE_COMPONENT
   application_id?: string;
   token?: string; // interaction token — basta para followup, sem bot token
+  locale?: string; // idioma do cliente de quem chamou (ex.: "pt-BR", "en-US")
+  user?: { id: string }; // presente quando a interação vem de DM
+  member?: { user?: { id: string } }; // presente em servidores
   data?: {
-    id: string;
-    name: string;
+    id?: string;
+    name?: string;
     options?: InteractionOption[];
+    // ---- só em interações de componente (type 3) ----
+    custom_id?: string;
+    component_type?: number;
+    values?: string[];
   };
 }
 export interface EmbedField {
@@ -134,16 +141,38 @@ export interface Embed {
   footer?: { text: string };
 }
 
+export interface SelectOption {
+  label: string;
+  value: string;
+  emoji?: { name: string };
+  default?: boolean;
+}
+
+export interface SelectMenuComponent {
+  type: 3; // STRING_SELECT
+  custom_id: string;
+  options: SelectOption[];
+  placeholder?: string;
+}
+
+export interface ActionRow {
+  type: 1;
+  components: Array<SelectMenuComponent>;
+}
+
 export interface MessageData {
   content?: string;
   embeds?: Embed[];
-  flags?: number;
+  components?: ActionRow[];
+  flags?: number; // 64 = ephemeral (só quem chamou vê)
 }
 
 export interface Env {
   SITE_URL: string;
   DISCORD_PUBLIC_KEY: string;
   DISCORD_APPLICATION_ID: string;
+  /** Preferências por usuário (idioma). Criar com `wrangler kv namespace create`. */
+  USER_SETTINGS?: KVNamespace;
 }
 
 // ---------- Respostas novas da API (diários, transmutação, fundição) ----------
