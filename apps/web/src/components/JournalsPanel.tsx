@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import {
-  JOURNAL_TYPES, journalPriceIds, calcJournal, MERCENARY_SILVER_RETURN,
+  JOURNAL_TYPES, journalPriceIds, calcJournal, getJournalData, journalItemId,
   displayName, type JournalCalcResult, type JournalCategory,
 } from '@albion/core';
 import { api } from '../api';
@@ -10,10 +10,13 @@ import { fmt } from './PriceTable';
 
 const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien'] as const;
 const SELL_CITIES = [...CITIES, 'Black Market'] as const;
-const CATEGORY_LABEL: Record<JournalCategory, 'journalGroupGathering' | 'journalGroupCrafting' | 'journalGroupMercenary'> = {
+const CATEGORY_ORDER: JournalCategory[] = ['gathering', 'fishing', 'crafting', 'mercenary', 'trophy'];
+const CATEGORY_LABEL: Record<JournalCategory, 'journalGroupGathering' | 'journalGroupFishing' | 'journalGroupCrafting' | 'journalGroupMercenary' | 'journalGroupTrophy'> = {
   gathering: 'journalGroupGathering',
+  fishing: 'journalGroupFishing',
   crafting: 'journalGroupCrafting',
   mercenary: 'journalGroupMercenary',
+  trophy: 'journalGroupTrophy',
 };
 
 export default function JournalsPanel({ locale, premium }: { locale: Locale; premium: boolean }) {
@@ -58,7 +61,7 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
         <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
           <label><span className={labelClass}>{t(locale, 'journalType')}</span>
             <select className={selectClass} value={typeKey} onChange={(event) => setTypeKey(event.target.value)}>
-              {(['gathering', 'crafting', 'mercenary'] as JournalCategory[]).map((category) => (
+              {CATEGORY_ORDER.map((category) => (
                 <optgroup key={category} label={t(locale, CATEGORY_LABEL[category])}>
                   {JOURNAL_TYPES.filter((candidate) => candidate.category === category).map((candidate) => (
                     <option key={candidate.key} value={candidate.key}>
@@ -126,7 +129,11 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
             />
             <Card title={t(locale, 'journalFillFame')} value={fmt(data.fillFame)} />
             {isMercenary ? (
-              <Card title={t(locale, 'journalSilverReturn')} value={fmt(data.silverReturn ?? 0)} sub={`100%: ${fmt(MERCENARY_SILVER_RETURN[tier])}`} />
+              <Card
+                title={t(locale, 'journalSilverReturn')}
+                value={fmt(data.silverReturn ?? 0)}
+                sub={`100%: ${fmt((getJournalData(journalItemId(type, tier))?.loot[0]?.silver ?? 0) * (yieldPct / 100))}`}
+              />
             ) : (
               <Card title={t(locale, 'journalGross')} value={fmt(data.grossValue)} />
             )}

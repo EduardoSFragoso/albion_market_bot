@@ -386,6 +386,34 @@ for (const [id, r] of Object.entries(recipes)) {
   cleanRecipes[id] = r;
 }
 
+// ---------- diários de trabalhador (journalitem — tabelas de loot do cliente) ----------
+// Fonte autoritativa para a calculadora de diários: baselootamount é o número de
+// "rolagens" a 100% de rendimento e cada rolagem sorteia uma entrada da lootlist
+// pelo peso. O encantamento do id de mercado vem de itemenchantmentlevel (cru)
+// ou do sufixo _LEVELn (refinado) — mesmo padrão dos recursos de receita.
+const journalLootId = (loot) => {
+  const id = mkMarketId(loot['@itemname'] ?? '');
+  const ench = Number(loot['@itemenchantmentlevel'] ?? 0);
+  return ench > 0 && !/@\d+$/.test(id) ? `${id}@${ench}` : id;
+};
+const journals = {};
+for (const j of tl(dump.journalitem)) {
+  const id = j['@uniquename'];
+  if (!id) continue;
+  journals[id] = {
+    tier: Number(j['@tier'] ?? 0),
+    fillFame: Number(j['@maxfame'] ?? 0),
+    npcCost: Number(j.craftingrequirements?.['@silver'] ?? 0),
+    baseLootAmount: Number(j['@baselootamount'] ?? 0),
+    loot: tl(j.lootlist?.loot).map((l) => (
+      l['@silveramount'] != null
+        ? { silver: Number(l['@silveramount']), weight: Number(l['@weight'] ?? 1) }
+        : { id: journalLootId(l), amount: Number(l['@itemamount'] ?? 1), weight: Number(l['@weight'] ?? 1) }
+    )),
+  };
+}
+
 writeFileSync(path.join(outDir, 'items.json'), JSON.stringify(items));
 writeFileSync(path.join(outDir, 'recipes.json'), JSON.stringify(cleanRecipes));
-console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}`);
+writeFileSync(path.join(outDir, 'journals.json'), JSON.stringify(journals));
+console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}`);

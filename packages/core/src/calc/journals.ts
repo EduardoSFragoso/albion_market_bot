@@ -1,129 +1,81 @@
 // Journal & laborer calculator.
-// Static tables transcribed from the Albion Online Wiki (player-maintained —
-// values can drift from the game; the UI must carry that caveat):
-//   https://wiki.albiononline.com/wiki/Journal
-//   https://wiki.albiononline.com/wiki/Laborer
-// Market prices (journal and returned resources) come from AODP like everywhere else.
-// Not covered (no loot table in any source found — wiki or AlbionKit): trophy journals.
+// The loot tables, fill fame and NPC costs come from the game client itself:
+// build-data.mjs extracts every <journalitem> from the ao-bin-dumps items dump
+// into src/data/journals.json (133 journals, trophy journals included). At 100%
+// yield a filled journal rolls `baseLootAmount` times; each roll draws one loot
+// entry by weight and grants its amount (or silver for mercenary journals).
+// Market prices come from AODP like everywhere else. Wiki cross-references:
+//   https://wiki.albiononline.com/wiki/Journal  ·  /wiki/Laborer
 import type { MarketPrice } from '../types';
 import { unitPrice, livePrice, type PriceMode } from './craft';
+import journalsJson from '../data/journals.json';
 
-export type JournalCategory = 'gathering' | 'crafting' | 'mercenary';
+export type JournalCategory = 'gathering' | 'fishing' | 'crafting' | 'mercenary' | 'trophy';
+
+export interface JournalLootEntry {
+  /** Market item id; absent for silver entries (mercenary journals). */
+  id?: string;
+  /** Fixed silver amount; present only when `id` is absent. */
+  silver?: number;
+  amount: number;
+  weight: number;
+}
+
+export interface JournalData {
+  tier: number;
+  /** Base fame (without premium bonus) needed to fill the journal. */
+  fillFame: number;
+  /** Silver cost of an empty journal bought from the laborer NPC. */
+  npcCost: number;
+  /** Number of loot rolls at 100% laborer yield. */
+  baseLootAmount: number;
+  loot: JournalLootEntry[];
+}
+
+export const JOURNALS = journalsJson as unknown as Record<string, JournalData>;
+export const getJournalData = (id: string): JournalData | undefined => JOURNALS[id];
 
 export interface JournalTypeDef {
   key: string;
   category: JournalCategory;
   /** Journal item id suffix: T{tier}_JOURNAL_{suffix}. */
   suffix: string;
-  /** Gathering: raw resource suffix (T{tier}_{suffix}, _LEVELn@n when enchanted). */
-  resource?: string;
-  /** Crafting: share of each refined material in the return (sums to 1). */
-  returns?: Partial<Record<JournalMaterial, number>>;
-  /** Fishing: one fixed return item per tier (no enchantment distribution). */
-  fish?: boolean;
-  /** Fill-fame table key; defaults to the category. */
-  fillFameKey?: string;
   laborerEn: string;
   laborerPt: string;
 }
 
-export type JournalMaterial = 'planks' | 'cloth' | 'leather' | 'metalBars';
-
-const MATERIAL_SUFFIX: Record<JournalMaterial, string> = {
-  planks: 'PLANKS',
-  cloth: 'CLOTH',
-  leather: 'LEATHER',
-  metalBars: 'METALBAR',
-};
-
-// Proportions per crafting laborer, from the wiki's "Resource proportion by type".
-const CRAFTING_PROPORTIONS: Record<string, Partial<Record<JournalMaterial, number>>> = {
-  warrior: { metalBars: 0.7, planks: 0.2, cloth: 0.1 },
-  hunter: { leather: 0.4545, metalBars: 0.2727, planks: 0.2727 },
-  mage: { cloth: 0.5, planks: 0.4, metalBars: 0.1 },
-  toolmaker: { planks: 0.4444, cloth: 0.2222, metalBars: 0.2222, leather: 0.1111 },
-};
-
 export const JOURNAL_TYPES: JournalTypeDef[] = [
-  { key: 'wood', category: 'gathering', suffix: 'WOOD', resource: 'WOOD', laborerEn: 'Lumberjack', laborerPt: 'Lenhador' },
-  { key: 'ore', category: 'gathering', suffix: 'ORE', resource: 'ORE', laborerEn: 'Prospector', laborerPt: 'Prospector' },
-  { key: 'fiber', category: 'gathering', suffix: 'FIBER', resource: 'FIBER', laborerEn: 'Cropper', laborerPt: 'Lavrador' },
-  { key: 'hide', category: 'gathering', suffix: 'HIDE', resource: 'HIDE', laborerEn: 'Gamekeeper', laborerPt: 'Guarda-caça' },
-  { key: 'stone', category: 'gathering', suffix: 'STONE', resource: 'STONE', laborerEn: 'Stonecutter', laborerPt: 'Canteiro' },
-  // Fishing journals use the gathering base-loot table with a single fish item per
-  // tier, per AlbionKit's laborer calculator (https://www.albionkit.com/profits/labour,
-  // cross-checked against the wiki gathering table). Freshwater-only is their modeling
-  // choice — unconfirmed whether saltwater fish also come back in game.
-  { key: 'fishing', category: 'gathering', suffix: 'FISHING', fish: true, fillFameKey: 'fishing', laborerEn: 'Fisherman', laborerPt: 'Pescador' },
-  { key: 'warrior', category: 'crafting', suffix: 'WARRIOR', returns: CRAFTING_PROPORTIONS.warrior, laborerEn: 'Blacksmith', laborerPt: 'Ferreiro' },
-  { key: 'hunter', category: 'crafting', suffix: 'HUNTER', returns: CRAFTING_PROPORTIONS.hunter, laborerEn: 'Fletcher', laborerPt: 'Flecheiro' },
-  { key: 'mage', category: 'crafting', suffix: 'MAGE', returns: CRAFTING_PROPORTIONS.mage, laborerEn: 'Imbuer', laborerPt: 'Imbuidor' },
-  { key: 'toolmaker', category: 'crafting', suffix: 'TOOLMAKER', returns: CRAFTING_PROPORTIONS.toolmaker, laborerEn: 'Tinker', laborerPt: 'Funileiro' },
+  { key: 'wood', category: 'gathering', suffix: 'WOOD', laborerEn: 'Lumberjack', laborerPt: 'Lenhador' },
+  { key: 'ore', category: 'gathering', suffix: 'ORE', laborerEn: 'Prospector', laborerPt: 'Prospector' },
+  { key: 'fiber', category: 'gathering', suffix: 'FIBER', laborerEn: 'Cropper', laborerPt: 'Lavrador' },
+  { key: 'hide', category: 'gathering', suffix: 'HIDE', laborerEn: 'Gamekeeper', laborerPt: 'Guarda-caça' },
+  { key: 'stone', category: 'gathering', suffix: 'STONE', laborerEn: 'Stonecutter', laborerPt: 'Canteiro' },
+  { key: 'fishing', category: 'fishing', suffix: 'FISHING', laborerEn: 'Fisherman', laborerPt: 'Pescador' },
+  { key: 'warrior', category: 'crafting', suffix: 'WARRIOR', laborerEn: 'Blacksmith', laborerPt: 'Ferreiro' },
+  { key: 'hunter', category: 'crafting', suffix: 'HUNTER', laborerEn: 'Fletcher', laborerPt: 'Flecheiro' },
+  { key: 'mage', category: 'crafting', suffix: 'MAGE', laborerEn: 'Imbuer', laborerPt: 'Imbuidor' },
+  { key: 'toolmaker', category: 'crafting', suffix: 'TOOLMAKER', laborerEn: 'Tinker', laborerPt: 'Funileiro' },
   { key: 'mercenary', category: 'mercenary', suffix: 'MERCENARY', laborerEn: 'Mercenary', laborerPt: 'Mercenário' },
+  { key: 'trophy_wood', category: 'trophy', suffix: 'TROPHY_WOOD', laborerEn: 'Lumberjack Trophy', laborerPt: 'Troféu do Lenhador' },
+  { key: 'trophy_ore', category: 'trophy', suffix: 'TROPHY_ORE', laborerEn: 'Prospector Trophy', laborerPt: 'Troféu do Prospector' },
+  { key: 'trophy_fiber', category: 'trophy', suffix: 'TROPHY_FIBER', laborerEn: 'Cropper Trophy', laborerPt: 'Troféu do Lavrador' },
+  { key: 'trophy_hide', category: 'trophy', suffix: 'TROPHY_HIDE', laborerEn: 'Gamekeeper Trophy', laborerPt: 'Troféu do Guarda-caça' },
+  { key: 'trophy_stone', category: 'trophy', suffix: 'TROPHY_STONE', laborerEn: 'Stonecutter Trophy', laborerPt: 'Troféu do Canteiro' },
+  { key: 'trophy_fishing', category: 'trophy', suffix: 'TROPHY_FISHING', laborerEn: 'Fisherman Trophy', laborerPt: 'Troféu do Pescador' },
+  { key: 'trophy_mercenary', category: 'trophy', suffix: 'TROPHY_MERCENARY', laborerEn: 'Mercenary Trophy', laborerPt: 'Troféu do Mercenário' },
+  { key: 'trophy_general', category: 'trophy', suffix: 'TROPHY_GENERAL', laborerEn: 'Generalist Trophy', laborerPt: 'Troféu do Generalista' },
 ];
 
 export const getJournalType = (key: string): JournalTypeDef | undefined =>
   JOURNAL_TYPES.find((t) => t.key === key);
 
-/** Silver cost of an empty journal bought from the laborer NPC, per tier. */
-export const JOURNAL_NPC_COST: Record<number, number> = { 2: 500, 3: 1000, 4: 2000, 5: 4000, 6: 8000, 7: 16000, 8: 32000 };
-
-/** Base fame (without premium bonus) needed to fill each journal, per tier. */
-export const JOURNAL_FILL_FAME: Record<string, Record<number, number>> = {
-  gathering: { 2: 450, 3: 900, 4: 1800, 5: 3600, 6: 7200, 7: 14400, 8: 28800 },
-  fishing: { 2: 720, 3: 1360, 4: 2223, 5: 3680, 6: 4880, 7: 6640, 8: 8320 },
-  crafting: { 2: 900, 3: 1800, 4: 3600, 5: 7200, 6: 14400, 7: 28380, 8: 58590 },
-  mercenary: { 2: 1412, 3: 2171, 4: 3264, 5: 4368, 6: 5856, 7: 7968, 8: 10800 },
-};
-
-/** Base loot returned by a filled journal at 100% laborer yield, per tier. */
-const BASE_LOOT: Record<'gathering' | 'crafting', Record<number, number>> = {
-  gathering: { 2: 38, 3: 60, 4: 48, 5: 32, 6: 32, 7: 38.4, 8: 38.4 },
-  crafting: { 2: 38, 3: 24, 4: 16, 5: 8, 6: 5.3333, 7: 4.4, 8: 4.2 },
-};
-
-/** Share of returned resources per enchantment level (T4+; T2/T3 have no enchantment). */
-const ENCHANT_DISTRIBUTION = [
-  { ench: 0, share: 0.9445 },
-  { ench: 1, share: 0.05 },
-  { ench: 2, share: 0.005 },
-  { ench: 3, share: 0.0005 },
-] as const;
-
-/** Mercenary journals return fixed silver at 100% yield, per tier. */
-export const MERCENARY_SILVER_RETURN: Record<number, number> = { 2: 371, 3: 660, 4: 1123, 5: 1746, 6: 2690, 7: 4202, 8: 6584 };
-
 export const journalItemId = (type: JournalTypeDef, tier: number): string => `T${tier}_JOURNAL_${type.suffix}`;
 
-/** Common freshwater fish of the tier — the fishing journal's return item. */
-export const fishItemId = (tier: number): string => `T${tier}_FISH_FRESHWATER_ALL_COMMON`;
-
-/** Item IDs whose prices the journal calculation needs (journal + every returned resource). */
+/** Item IDs whose prices the journal calculation needs (journal + every returned item). */
 export function journalPriceIds(type: JournalTypeDef, tier: number): string[] {
-  const ids = [journalItemId(type, tier)];
-  if (type.fish) {
-    ids.push(fishItemId(tier));
-  } else if (type.category === 'gathering') {
-    for (const { ench } of enchantmentsFor(tier)) {
-      ids.push(enchantedId(`T${tier}_${type.resource}`, ench));
-    }
-  } else if (type.category === 'crafting') {
-    for (const material of Object.keys(type.returns ?? {}) as JournalMaterial[]) {
-      for (const { ench } of enchantmentsFor(tier)) {
-        ids.push(enchantedId(`T${tier}_${MATERIAL_SUFFIX[material]}`, ench));
-      }
-    }
-  }
-  return ids;
-}
-
-function enchantmentsFor(tier: number): ReadonlyArray<{ ench: number; share: number }> {
-  // T2/T3 resources have no enchanted variants: the whole return is enchantment 0.
-  return tier < 4 ? [{ ench: 0, share: 1 }] : ENCHANT_DISTRIBUTION;
-}
-
-function enchantedId(base: string, ench: number): string {
-  return ench === 0 ? base : `${base}_LEVEL${ench}@${ench}`;
+  const data = JOURNALS[journalItemId(type, tier)];
+  if (!data) return [journalItemId(type, tier)];
+  return [journalItemId(type, tier), ...new Set(data.loot.filter((l) => l.id).map((l) => l.id!))];
 }
 
 export interface JournalCalcArgs {
@@ -171,10 +123,10 @@ export interface JournalCalcResult {
 
 /**
  * Expected return of one filled journal.
- * Gathering/crafting: base loot × yield, split by enchantment distribution and
- * (for crafting) material proportions, valued at live market prices.
- * Mercenary: fixed silver × yield — above 100% the extra yield is the chance to
- * receive double silver, so the expectation is still base × yield/100.
+ * Resources: baseLootAmount × yield rolls, each drawing a loot entry by weight,
+ * valued at live market prices. Mercenary: fixed silver × yield — above 100%
+ * the extra yield is a chance to receive double silver, so the expectation is
+ * still base × yield/100.
  */
 export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
   const type = getJournalType(args.typeKey);
@@ -185,46 +137,27 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
   if (!Number.isFinite(yieldPct) || yieldPct < 1 || yieldPct > 400) throw new RangeError('invalid journal yield');
 
   const journalId = journalItemId(type, tier);
+  const data = JOURNALS[journalId];
+  if (!data) throw new RangeError(`no journal data for ${journalId} (run npm run build:data)`);
+
   const journalPrice = args.prices.find((p) => p.item_id === journalId && p.city === args.buyCity && livePrice(p));
   const marketCost = journalPrice ? unitPrice(journalPrice, args.buyMode, 'buy') : 0;
   const journalCostSource: 'market' | 'npc' = marketCost > 0 ? 'market' : 'npc';
-  const journalCost = journalCostSource === 'market' ? marketCost : JOURNAL_NPC_COST[tier];
+  const journalCost = journalCostSource === 'market' ? marketCost : data.npcCost;
 
-  const fillFame = JOURNAL_FILL_FAME[type.fillFameKey ?? type.category][tier];
+  const totalWeight = data.loot.reduce((sum, l) => sum + l.weight, 0);
+  const rolls = data.baseLootAmount * (yieldPct / 100);
 
-  if (type.category === 'mercenary') {
-    // Yield above 100% is a chance of double silver, not a multiplier of the base
-    // amount — the expected value is still base × yield/100.
-    const silverReturn = MERCENARY_SILVER_RETURN[tier] * (yieldPct / 100);
-    return {
-      ok: true, typeKey: type.key, category: type.category, tier, journalId, fillFame,
-      journalCost, journalCostSource, silverReturn, returns: [],
-      grossValue: silverReturn, netValue: silverReturn, profit: silverReturn - journalCost,
-      missingPrice: false,
-    };
-  }
-
-  const factor = yieldPct / 100;
   const returns: JournalReturnRow[] = [];
-
-  if (type.category === 'gathering') {
-    const base = BASE_LOOT.gathering[tier] * factor;
-    if (type.fish) {
-      // Fish have no enchantment: the whole return is the tier's common freshwater fish.
-      returns.push(priceRow(fishItemId(tier), base, args));
+  let silverReturn = 0;
+  for (const entry of data.loot) {
+    const draws = rolls * (entry.weight / totalWeight);
+    if (entry.id) {
+      returns.push(priceRow(entry.id, draws * entry.amount, args));
     } else {
-      for (const { ench, share } of enchantmentsFor(tier)) {
-        const id = enchantedId(`T${tier}_${type.resource}`, ench);
-        returns.push(priceRow(id, base * share, args));
-      }
-    }
-  } else {
-    const base = BASE_LOOT.crafting[tier] * factor;
-    for (const [material, share] of Object.entries(type.returns ?? {}) as [JournalMaterial, number][]) {
-      for (const { ench, share: enchShare } of enchantmentsFor(tier)) {
-        const id = enchantedId(`T${tier}_${MATERIAL_SUFFIX[material]}`, ench);
-        returns.push(priceRow(id, base * share * enchShare, args));
-      }
+      // Yield above 100% is a chance of double silver, not a multiplier of the
+      // base amount — the expected value is still base × yield/100.
+      silverReturn += draws * (entry.silver ?? 0);
     }
   }
 
@@ -235,9 +168,10 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
   return {
     ok: !missingPrice,
     ...(missingPrice ? { reason: 'missing-price' as const } : {}),
-    typeKey: type.key, category: type.category, tier, journalId, fillFame,
+    typeKey: type.key, category: type.category, tier, journalId, fillFame: data.fillFame,
     journalCost, journalCostSource, returns, grossValue, netValue,
-    profit: netValue - journalCost, missingPrice,
+    ...(type.category === 'mercenary' ? { silverReturn } : {}),
+    profit: netValue + silverReturn - journalCost, missingPrice,
   };
 }
 
