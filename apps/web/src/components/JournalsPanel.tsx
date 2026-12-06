@@ -120,7 +120,12 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
       {data && (
         <>
           {data.reason === 'missing-price' && (
-            <p className="text-sm text-amber-700 dark:text-amber-400">{t(locale, 'journalMissing')}</p>
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              {t(locale, 'marketMissingWhere')}: {data.returns
+                .filter((row) => row.missingPrice)
+                .map((row) => `${displayName(row.id, locale)} — ${sellCity} (${t(locale, 'marketSideSell')})`)
+                .join(' · ')}
+            </p>
           )}
 
           {/* Diário cheio tem dois destinos: processar no trabalhador ou vender no mercado. */}
@@ -187,8 +192,8 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
                     <tr key={row.id} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">
                       <td className="px-4 py-2.5">{displayName(row.id, locale)}</td>
                       <td className="px-4 py-2.5 text-right tabular-nums">{row.count.toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 2 })}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{fmt(row.unitPrice)}</td>
-                      <td className="px-4 py-2.5 text-right tabular-nums">{fmt(row.value)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{row.missingPrice ? '—' : fmt(row.unitPrice)}</td>
+                      <td className="px-4 py-2.5 text-right tabular-nums">{row.missingPrice ? '—' : fmt(row.value)}</td>
                     </tr>
                   ))}
                 </tbody>
