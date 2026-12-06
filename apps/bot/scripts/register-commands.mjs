@@ -349,7 +349,7 @@ const commands = [
   },
   {
     name: 'fundicao',
-    description: 'Caminho mais barato na Artifact Foundry / Antiquarian\u2019s Den (runas, almas, relíquias, crests, mounts).',
+    description: 'Caminho mais barato na Artifact Foundry (runas, almas, relíquias, crests, mounts).',
     options: [
       {
         name: 'item',
