@@ -40,6 +40,18 @@ const MASTERY_SCALE: Record<string, number> = {
   offhands: 0.5,
 };
 
+// Minimum destiny-board crafting mastery to craft by tier — node level 1
+// unlocks T4, 10 → T5, 30 → T6, 60 → T7 and 100 → T8. Enchantment does not
+// raise the requirement (that is the station's enchantment level, not fame).
+// Sources: wiki.albiononline.com/wiki/Mastery and the AlbionFreeMarket
+// "Destiny Board Explained" tier-unlock breakpoints (cross-checked 2026-12).
+const TIER_MIN_MASTERY: Record<number, number> = { 4: 1, 5: 10, 6: 30, 7: 60, 8: 100 };
+
+/** Minimum crafting mastery required to craft an item of this tier; null outside T4–T8. */
+export function minCraftMasteryLevel(tier: number): number | null {
+  return TIER_MIN_MASTERY[Math.floor(tier)] ?? null;
+}
+
 /** Estimated crafting fame for one output item; null means recipe data is unsupported. */
 export function craftingFamePerItem(itemId: string): number | null {
   return craftingFame(itemId, new Set());

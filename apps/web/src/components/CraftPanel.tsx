@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
-import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus } from '@albion/core';
+import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus, minCraftMasteryLevel } from '@albion/core';
 import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
 import { api, type CraftResponse } from '../api';
 import { usePersistedState } from '../usePersistedState';
@@ -47,6 +47,19 @@ export default function CraftPanel({ item, locale, premium }: Props) {
       .catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
     return () => { alive = false; };
   }, [item.id, buyCity, sellCity, effectiveRrr, buyMode, tax, fee]);
+
+  // Seleção de item ajusta o mastery atual para o mínimo do destiny board do
+  // tier (1→T4, 10→T5, 30→T6, 60→T7, 100→T8). Só em TROCA de item: a
+  // montagem não sobrescreve o valor persistido do usuário.
+  const lastItemId = useRef<string | null>(item.id);
+  useEffect(() => {
+    if (item.id === lastItemId.current) return;
+    lastItemId.current = item.id;
+    const min = minCraftMasteryLevel(item.tier);
+    if (min === null) return;
+    setMasteryLevel(min);
+    setTargetMastery((target) => Math.max(target, min));
+  }, [item.id, item.tier, setMasteryLevel, setTargetMastery]);
 
   const sel = 'h-10 rounded-md border border-zinc-300 bg-white px-2.5 py-1.5 text-sm text-zinc-800 outline-none focus:border-amber-500 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-200';
   const label = 'mb-1 flex h-9 items-end text-xs leading-4 font-medium uppercase tracking-wide text-zinc-500 dark:text-zinc-400';
@@ -179,7 +192,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
 
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <NumberField label={t(locale, 'craftFameQuantity')} value={plannedQuantity} min={1} max={100000} onChange={setPlannedQuantity} />
-            <NumberField label={t(locale, 'craftMasteryCurrent')} value={masteryLevel} min={0} max={100} onChange={(v) => { setMasteryLevel(v); setTargetMastery((target) => Math.max(target, v)); }} />
+            <NumberField label={t(locale, 'craftMasteryCurrent')} help={t(locale, 'craftMasteryCurrentHelp')} value={masteryLevel} min={0} max={100} onChange={(v) => { setMasteryLevel(v); setTargetMastery((target) => Math.max(target, v)); }} />
             <NumberField label={t(locale, 'craftMasteryProgress')} help={t(locale, 'craftMasteryProgressHelp')} value={masteryProgress} min={0} max={100000000} onChange={setMasteryProgress} />
             <NumberField label={t(locale, 'craftMasteryTarget')} value={targetMastery} min={masteryLevel} max={100} onChange={setTargetMastery} />
           </div>
