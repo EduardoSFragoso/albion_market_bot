@@ -109,6 +109,7 @@ vêm de `/api/search`.
 | `npm run dev:web` | Vite dev (UI apenas; functions rodar com wrangler pages dev) |
 | `npm run dev:bot` | `wrangler dev` do bot local |
 | `npm run bot:register` | registra comandos no Discord (lê token de env/`.dev.vars`) |
+| `docs/deploy.md` | runbook de deploy: o que subir (register/Pages/Worker/limiter) após cada merge e a verificação pós-deploy |
 | `npm run typecheck` | tsc em todos os workspaces |
 | `npx vite build` em apps/web | build do site (o que o Pages publica) |
 | `npx tsx packages/core/test/sanity.ts` | sanity do core |

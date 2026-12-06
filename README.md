@@ -103,12 +103,14 @@ usa o Service Binding `API_LIMITER`. A Pages passa a chamá-lo no deploy seguint
 cd apps/bot
 npx wrangler secret put DISCORD_BOT_TOKEN
 # .dev.vars local (não vai pro git): DISCORD_BOT_TOKEN=..., DISCORD_PUBLIC_KEY=..., DISCORD_APPLICATION_ID=..., SITE_URL=https://<seu-site>.pages.dev
-npm run register          # registra os 8 comandos do bot no Discord
+npm run register          # registra os 9 comandos do bot no Discord
 npm run deploy            # npx wrangler deploy
 ```
 
 3. No Developer Portal → General Information, cole o **Public Key** (conferir com o do wrangler.toml) e:
    - **Interactions Endpoint URL**: `https://albion-market-bot.<seu-subdominio>.workers.dev`
+
+Para subir uma atualização depois de um merge (register, Pages, Worker, rate limiter e verificação), siga o **[runbook de deploy](docs/deploy.md)**.
 
 Depois disso o bot responde `/preco T4_BAG`, `/craft item:T5_CLOTH`, `/lucro item:T6_MAIN_SWORD`, `/encantamento item:T4_BAG`, `/oportunidades tier_min:4 tier_max:5`, `/diarios tipo:ore tier:4`, `/transmutar recurso:ore tier_de:5 tier_para:6`, `/fundicao item:T4_RUNE_BENEFACTOR`, `/faccao` etc.
 
