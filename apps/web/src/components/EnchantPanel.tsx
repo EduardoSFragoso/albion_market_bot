@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { iconUrl } from '@albion/core/presentation';
 import type { EnchantRow } from '@albion/core';
 import { api } from '../api';
@@ -15,6 +15,7 @@ export default function EnchantPanel({ itemId, locale }: Props) {
   const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('enchant.buyMode', 'instant');
   const [rows, setRows] = useState<EnchantRow[] | null>(null);
   const [err, setErr] = useState('');
+  const [openId, setOpenId] = useState<string | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -26,6 +27,7 @@ export default function EnchantPanel({ itemId, locale }: Props) {
   }, [itemId, rrr, buyMode]);
 
   const selCls = 'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200';
+  const nf = new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 2 });
 
   if (err) return <p className="py-6 text-center text-sm text-red-600">{t(locale, 'error')}: {err}</p>;
   if (!rows) return <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'loading')}</p>;
@@ -69,7 +71,8 @@ export default function EnchantPanel({ itemId, locale }: Props) {
           </thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.outputId} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">
+              <Fragment key={r.outputId}>
+              <tr className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">
                 <td className="px-3 py-2">
                   <div className="flex items-center gap-2.5">
                     <img src={iconUrl(r.outputId, 64)} alt="" className="h-8 w-8 shrink-0" />
@@ -101,9 +104,48 @@ export default function EnchantPanel({ itemId, locale }: Props) {
                   )}
                 </td>
                 <td className="px-3 py-2 text-right text-xs tabular-nums text-zinc-500 dark:text-zinc-400">
-                  {r.craftCost !== null ? r.craftCities : ''}
+                  {r.craftCost !== null && r.buyPlan.length > 0 ? (
+                    <button
+                      type="button"
+                      onClick={() => setOpenId(openId === r.outputId ? null : r.outputId)}
+                      className="underline decoration-dotted underline-offset-2 hover:text-amber-600 dark:hover:text-amber-400"
+                      title={t(locale, 'enchantPlanTitle')}
+                    >
+                      {r.craftCities} {openId === r.outputId ? '▴' : '▾'}
+                    </button>
+                  ) : r.craftCost !== null ? r.craftCities : ''}
                 </td>
               </tr>
+              {openId === r.outputId && r.buyPlan.length > 0 && (
+                <tr className="border-b border-zinc-100 dark:border-zinc-800/60">
+                  <td colSpan={5} className="bg-zinc-50/70 px-4 py-3 dark:bg-zinc-800/40">
+                    <div className="mb-2 text-xs font-semibold text-zinc-700 dark:text-zinc-200">{t(locale, 'enchantPlanTitle')}</div>
+                    <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+                      {r.buyPlan.map((city) => (
+                        <div key={city.city} className="rounded-md border border-zinc-200 bg-white px-3 py-2 text-xs dark:border-zinc-700 dark:bg-zinc-900">
+                          <div className="font-semibold text-zinc-800 dark:text-zinc-200">{city.city}</div>
+                          <ul className="mt-1 space-y-1 text-zinc-600 dark:text-zinc-300">
+                            {city.items.map((entry) => (
+                              <li key={entry.id} className="flex items-center gap-1.5">
+                                <img src={iconUrl(entry.id, 64)} alt="" className="h-[22px] w-[22px] shrink-0" loading="lazy" />
+                                <span className="min-w-0 flex-1 truncate">
+                                  {nf.format(entry.count)} × {locale === 'pt' ? entry.pt || entry.en : entry.en || entry.pt}
+                                </span>
+                                <span className="tabular-nums text-zinc-400">@ {fmt(entry.unitPrice)}</span>
+                              </li>
+                            ))}
+                          </ul>
+                          <div className="mt-1 border-t border-zinc-100 pt-1 text-right tabular-nums text-zinc-500 dark:border-zinc-800 dark:text-zinc-400">
+                            {t(locale, 'enchantPlanTotal')}: {fmt(city.total)}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="mt-2 text-[11px] text-zinc-400 dark:text-zinc-500">{t(locale, 'enchantPlanHelp')}</p>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
             ))}
           </tbody>
         </table>

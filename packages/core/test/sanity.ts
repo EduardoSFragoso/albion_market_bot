@@ -239,6 +239,15 @@ assert(row1.buyPrice === 9500 && row1.buyCity === 'Bridgewatch', 'comprar pronto
 eq(row1.craftCost, matCost, 'craft .1 = craftMaterialCost');
 assert(row1.cheaper === 'buy', 'veredito: comprar pronto é mais barato');
 eq(row1.savings, matCost - 9500, 'savings .1 = custo de craft - oferta');
+// plano de compra: o que comprar em cada cidade (soma fecha com o custo, prata à parte)
+assert(row1.buyPlan.length > 0 && row1.buyPlan.every((c) => c.total > 0 && c.items.length > 0), 'plano de compra: cidades com itens e total');
+assert(new Set(row1.buyPlan.map((c) => c.city)).size === row1.buyPlan.length, 'plano de compra: cidades sem repetição');
+const bag1Recipe = getRecipe('T4_BAG@1')!;
+eq(
+  row1.buyPlan.reduce((s, c) => s + c.total, 0) + bag1Recipe.silver,
+  (row1.craftCost ?? 0) * bag1Recipe.amount,
+  'plano de compra: subtotais + prata fixa = custo de craft × amount',
+);
 const row0 = cmp.find((r) => r.ench === 0)!;
 assert(JSON.stringify(row0.ingredients.map(({ id, count }) => ({ id, count }))) === JSON.stringify(getRecipe('T4_BAG')?.resources), '.0 informa os materiais da receita base');
 assert(JSON.stringify(cmp.find((r) => r.ench === 1)?.ingredients.map(({ id, count }) => ({ id, count }))) === JSON.stringify(getRecipe('T4_BAG@1')?.resources), '.1 informa os materiais da receita encantada');

@@ -73,7 +73,7 @@ packages/core/            @albion/core
   src/calc/craft.ts       calcCraft, cheapestCityFor, unitPrice/livePrice, RRR_PRESETS, SALES_TAX, SETUP_FEE
   src/calc/flip.ts        calcBestFlip, calcFlipBetween, craftMaterialCost (custo de materiais por cidade mais barata, RRR)
   src/calc/rank.ts        rankOpportunities/rankUniverse/scoreCraftItem, RANK_GROUPS/rankGroupPredicate — scan em massa de oportunidades
-  src/calc/enchant.ts     compareEnchants/enchantFamilyIds — comprar pronto vs. craftar por nível (.0–.3)
+  src/calc/enchant.ts     compareEnchants/enchantFamilyIds — comprar pronto vs. craftar por nível (.0–.3); EnchantRow.buyPlan agrupa por cidade o que comprar (craftMaterialCost.plan: cidade mais barata por insumo, quantidade efetiva com RRR, sem a prata fixa)
   src/calc/refining.ts    calcRefining — refino (RRR na receita, taxa da estação, custo/lucro)
   src/calc/journals.ts    calcJournal, journalPriceIds, JOURNAL_TYPES, JOURNALS — calculadora de diários/trabalhadores (lootlist gerada do dump + preços AODP)
   src/calc/transmute.ts   planTransmute, calcTransmute, transmuteResourceId — transmutação de recursos (caminho mais barato, taxa da estação em %)

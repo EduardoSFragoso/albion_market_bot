@@ -96,7 +96,15 @@ export function craftMaterialCost(
   recipe: Recipe,
   rows: MarketPrice[], // prices quality-1 de TODOS os ingredientes
   opts: { buyMode: PriceMode; rrr: number },
-): { cost: number; missing: string[]; cities: string; recipe: Recipe } {
+): {
+  cost: number;
+  missing: string[];
+  cities: string;
+  recipe: Recipe;
+  /** O que comprar e onde: por insumo da rota selecionada, cidade mais barata viva
+   *  ('—' e unitPrice 0 = sem preço), quantidade efetiva (RRR aplicado) e subtotal. */
+  plan: Array<{ id: string; city: string; unitPrice: number; count: number; subtotal: number }>;
+} {
   const options = recipeOptions(recipe).map((candidate) => {
     const cheapest = cheapestCityFor(candidate, rows, opts.buyMode);
     const missing = cheapest.filter((c) => c.unitPrice <= 0).map((c) => c.id);
@@ -115,6 +123,10 @@ export function craftMaterialCost(
     missing: selected.missing,
     cities: selected.cities || '—',
     recipe: selected.recipe,
+    plan: selected.cheapest.map((c, i) => {
+      const count = effectiveResourceCount(selected.recipe.resources[i], opts.rrr);
+      return { id: c.id, city: c.city, unitPrice: c.unitPrice, count, subtotal: c.unitPrice * count };
+    }),
   };
 }
 
