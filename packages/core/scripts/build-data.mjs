@@ -435,7 +435,7 @@ for (const it of tl(dump.simpleitem)) {
   }
 }
 
-// ---------- Artifact Foundry / Energy Manipulator (runas, almas, relíquias, shards) ----------
+// ---------- Artifact Foundry / Energy Manipulator / Antiquarian's Den ----------
 // Receitas de <simpleitem> das famílias mágicas (sem o botão TRANSMUTE). Cada item
 // tem até 3 rotas, cada uma um <craftingrequirements> distinto:
 //   - combine: 5× do item anterior da cadeia (runa→alma→relíquia→shard), prata 0;
@@ -444,27 +444,66 @@ for (const it of tl(dump.simpleitem)) {
 //   - se:      N × Energia Sugada (UNIQUE_GVGTOKEN_GENERIC, 150 Favor cada no
 //              SEASONS_STORE) produzindo @amountcrafted unidades (runas T4/T5/T6
 //              rendem 75/15/3 por energia).
+// Catálogo do Antiquarian's Den (prints do mantenedor) e do SEASONS_STORE: crests
+// de facção (rota de 50× runa no den + rota por Favor com gate de standing) e
+// filhotes de aranha do den (só Favor). Mounts de guerra: receita de <mount> com
+// Energia Sugada + recursos de mercado (boi/swampdragon/mamute + barras/couro).
 const FOUNDRY_FAMILY = /^T([4-8])_(RUNE|SOUL|RELIC|SHARD_AVALONIAN)$/;
+const FOUNDRY_CREST = /^T([4-8])_CAPEITEM_(DEMON|AVALON|FW_BRECILIEN|SMUGGLER)_BP$/;
+const FOUNDRY_SPIDER = /^T\d+_FARM_SPIDER_HELL_BABY$/;
+const favorRouteOf = (requirement) => {
+  const currency = requirement.currency;
+  if (!currency || currency['@uniquename'] !== 'FAVOR') return null;
+  const standing = requirement.standing
+    ? { type: requirement.standing['@type'] ?? '', min: Number(requirement.standing['@minstanding'] ?? 0) || 0 }
+    : undefined;
+  return { favor: Number(currency['@amount'] ?? 0) || 0, ...(standing ? { standing } : {}) };
+};
+const resourcesRouteOf = (requirement) => {
+  const resources = tl(requirement.craftresource)
+    .filter((resource) => resource['@uniquename'])
+    .map((resource) => ({ id: marketResourceId(resource), count: Number(resource['@count'] ?? 1) || 1 }));
+  return resources.length ? { resources } : null;
+};
 const foundry = {};
-for (const it of tl(dump.simpleitem)) {
+for (const it of [...tl(dump.simpleitem), ...tl(dump.farmableitem)]) {
   const id = it['@uniquename'] ?? '';
-  if (!FOUNDRY_FAMILY.test(id)) continue;
+  const isFamily = FOUNDRY_FAMILY.test(id);
+  const isCrest = FOUNDRY_CREST.test(id);
+  const isSpider = FOUNDRY_SPIDER.test(id);
+  if (!isFamily && !isCrest && !isSpider) continue;
   const routes = [];
   for (const c of tl(it.craftingrequirements)) {
-    const resource = tl(c.craftresource)[0];
-    if (!resource?.['@uniquename']) continue;
-    const silver = Number(c['@silver'] ?? 0) || 0;
-    const crafted = Number(c['@amountcrafted'] ?? 1) || 1;
-    const count = Number(resource['@count'] ?? 1) || 1;
-    if (resource['@uniquename'] === 'UNIQUE_GVGTOKEN_GENERIC') {
-      routes.push({ se: count, yield: crafted });
-    } else if (silver === 0) {
-      routes.push({ combine: mkMarketId(resource['@uniquename']), count });
+    if (isFamily) {
+      const resource = tl(c.craftresource)[0];
+      if (!resource?.['@uniquename']) continue;
+      const silver = Number(c['@silver'] ?? 0) || 0;
+      const crafted = Number(c['@amountcrafted'] ?? 1) || 1;
+      const count = Number(resource['@count'] ?? 1) || 1;
+      if (resource['@uniquename'] === 'UNIQUE_GVGTOKEN_GENERIC') {
+        routes.push({ se: count, yield: crafted });
+      } else if (silver === 0) {
+        routes.push({ combine: mkMarketId(resource['@uniquename']), count });
+      } else {
+        routes.push({ silver, ingredient: mkMarketId(resource['@uniquename']), ingredientCount: count });
+      }
     } else {
-      routes.push({ silver, ingredient: mkMarketId(resource['@uniquename']), ingredientCount: count });
+      const favor = favorRouteOf(c);
+      if (favor) routes.push(favor);
+      else {
+        const resources = resourcesRouteOf(c);
+        if (resources) routes.push(resources);
+      }
     }
   }
   if (routes.length) foundry[id] = { tier: Number(id.match(/^T(\d+)/)[1]), routes };
+}
+for (const it of tl(dump.mount)) {
+  const id = it['@uniquename'] ?? '';
+  if (!/^T\d+_MOUNT_/.test(id) || !it.craftingrequirements) continue;
+  const resources = resourcesRouteOf(it.craftingrequirements);
+  const usesSiphonedEnergy = resources?.resources.some((r) => r.id === 'UNIQUE_GVGTOKEN_GENERIC');
+  if (usesSiphonedEnergy) foundry[id] = { tier: Number(id.match(/^T(\d+)/)[1]), routes: [resources] };
 }
 
 writeFileSync(path.join(outDir, 'items.json'), JSON.stringify(items));
