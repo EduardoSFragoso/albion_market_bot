@@ -71,11 +71,23 @@ export const getJournalType = (key: string): JournalTypeDef | undefined =>
 
 export const journalItemId = (type: JournalTypeDef, tier: number): string => `T${tier}_JOURNAL_${type.suffix}`;
 
+/**
+ * The market protocol (AODP and the game client network capture) carries journals
+ * under `_EMPTY`/`_FULL` variants — the dump's base id has no market data at all.
+ * Confirmed against the 2026-11-27 full Thetford capture and live AODP.
+ */
+export const journalEmptyId = (type: JournalTypeDef, tier: number): string => `${journalItemId(type, tier)}_EMPTY`;
+export const journalFullId = (type: JournalTypeDef, tier: number): string => `${journalItemId(type, tier)}_FULL`;
+
 /** Item IDs whose prices the journal calculation needs (journal + every returned item). */
 export function journalPriceIds(type: JournalTypeDef, tier: number): string[] {
   const data = JOURNALS[journalItemId(type, tier)];
-  if (!data) return [journalItemId(type, tier)];
-  return [journalItemId(type, tier), ...new Set(data.loot.filter((l) => l.id).map((l) => l.id!))];
+  if (!data) return [journalEmptyId(type, tier), journalFullId(type, tier)];
+  return [
+    journalEmptyId(type, tier),
+    journalFullId(type, tier),
+    ...new Set(data.loot.filter((l) => l.id).map((l) => l.id!)),
+  ];
 }
 
 export interface JournalCalcArgs {
@@ -113,6 +125,8 @@ export interface JournalCalcResult {
   journalCostSource: 'market' | 'npc';
   /** Mercenary only: expected silver at the given yield (see the double-chance rule). */
   silverReturn?: number;
+  /** Live market price of the full journal at the sell city, when one exists. */
+  fullJournalPrice: number;
   returns: JournalReturnRow[];
   grossValue: number;
   /** grossValue minus sales tax and order setup fee, matching the craft/flip convention. */
@@ -140,10 +154,15 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
   const data = JOURNALS[journalId];
   if (!data) throw new RangeError(`no journal data for ${journalId} (run npm run build:data)`);
 
-  const journalPrice = args.prices.find((p) => p.item_id === journalId && p.city === args.buyCity && livePrice(p));
+  const journalPrice = args.prices.find((p) => p.item_id === journalEmptyId(type, tier) && p.city === args.buyCity && livePrice(p));
   const marketCost = journalPrice ? unitPrice(journalPrice, args.buyMode, 'buy') : 0;
   const journalCostSource: 'market' | 'npc' = marketCost > 0 ? 'market' : 'npc';
   const journalCost = journalCostSource === 'market' ? marketCost : data.npcCost;
+
+  // Selling the full journal on the market is the alternative to running the
+  // laborer job; surfaced so the UI can compare both strategies.
+  const fullPrice = args.prices.find((p) => p.item_id === journalFullId(type, tier) && p.city === args.sellCity && livePrice(p));
+  const fullJournalPrice = fullPrice ? unitPrice(fullPrice, args.sellMode, 'sell') : 0;
 
   const totalWeight = data.loot.reduce((sum, l) => sum + l.weight, 0);
   const rolls = data.baseLootAmount * (yieldPct / 100);
@@ -171,6 +190,7 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
     typeKey: type.key, category: type.category, tier, journalId, fillFame: data.fillFame,
     journalCost, journalCostSource, returns, grossValue, netValue,
     ...(type.category === 'mercenary' ? { silverReturn } : {}),
+    fullJournalPrice,
     profit: netValue + silverReturn - journalCost, missingPrice,
   };
 }
