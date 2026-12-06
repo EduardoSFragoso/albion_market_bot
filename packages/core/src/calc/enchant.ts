@@ -20,6 +20,13 @@ export interface EnchantRow {
   buyCity: string | null;
   craftCost: number | null; // craftar: custo por unidade (materiais mais baratos, RRR); null = sem receita ou nenhum preço
   craftCities: string;
+  /** O que comprar em cada cidade (rota selecionada, RRR aplicado; por ação de craft,
+   *  sem a prata fixa da receita). Só cidades com preço vivo. */
+  buyPlan: Array<{
+    city: string;
+    total: number;
+    items: Array<{ id: string; en: string; pt: string; count: number; unitPrice: number; subtotal: number }>;
+  }>;
   missing: string[]; // ingredientes sem preço recente
   cheaper: 'buy' | 'craft' | null;
   savings: number | null; // craftCost - buyPrice (positivo: craftar sai mais caro)
@@ -67,6 +74,7 @@ export function compareEnchants(
     let ingredients: EnchantRow['ingredients'] = [];
     let craftCost: number | null = null;
     let craftCities = '—';
+    let buyPlan: EnchantRow['buyPlan'] = [];
     let missing: string[] = [];
     if (recipe) {
       const ing = craftMaterialCost(recipe, prices, opts);
@@ -82,6 +90,23 @@ export function compareEnchants(
       craftCities = ing.cities;
       missing = ing.missing;
       if (ing.cost > 0 && ing.missing.length === 0) craftCost = ing.cost;
+      const byCity = new Map<string, EnchantRow['buyPlan'][number]>();
+      for (const entry of ing.plan) {
+        if (entry.city === '—' || entry.unitPrice <= 0) continue;
+        let bucket = byCity.get(entry.city);
+        if (!bucket) {
+          bucket = { city: entry.city, total: 0, items: [] };
+          byCity.set(entry.city, bucket);
+        }
+        const ingredient = getItem(entry.id);
+        bucket.items.push({
+          id: entry.id, count: entry.count, unitPrice: entry.unitPrice, subtotal: entry.subtotal,
+          en: ingredient?.en ?? entry.id,
+          pt: ingredient?.pt || ingredient?.en || entry.id,
+        });
+        bucket.total += entry.subtotal;
+      }
+      buyPlan = [...byCity.values()];
     }
 
     let cheaper: 'buy' | 'craft' | null = null;
@@ -98,7 +123,7 @@ export function compareEnchants(
       ench: n, outputId, en: item.en, pt: item.pt,
       hasRecipe: !!recipe, ingredients,
       buyPrice, buyCity: buyPrice !== null ? buyCity : null,
-      craftCost, craftCities, missing,
+      craftCost, craftCities, buyPlan, missing,
       cheaper, savings, savingsPct,
     });
   }
