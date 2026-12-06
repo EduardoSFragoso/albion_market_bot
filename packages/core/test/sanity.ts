@@ -49,6 +49,15 @@ assert(incompleteMarketItems.length === 0, 'market-confirmed items have names, c
 assert(getItem('T1_ALCHEMY_EXTRACT_LEVEL1')?.ench === 0 && !getItem('T1_ALCHEMY_EXTRACT_LEVEL1@1'), 'intrinsic _LEVEL suffix is not mistaken for enchantment');
 assert(getItem('T8_MOUNT_ARMORED_HORSE_MORGANA@1')?.ench === 1, 'explicit item enchantment maps to the exact market ID');
 assert(!!getRecipe('T1_ALCHEMY_EXTRACT_LEVEL1') && !!getRecipe('T1_FISHSAUCE_LEVEL1'), 'T1 crafting recipes use their exact market IDs');
+// Crests de facção de mobs (drop-only no jogo) não podem entrar como craft no
+// scan: com a receita de 50 runas do dump viravam "lucro" de +60000%.
+const dropOnlyCrests = ['T4_CAPEITEM_MORGANA_BP', 'T5_CAPEITEM_UNDEAD_BP', 'T8_CAPEITEM_DEMON_BP', 'T6_CAPEITEM_KEEPER_BP', 'T7_CAPEITEM_HERETIC_BP'];
+assert(
+  dropOnlyCrests.every((id) => getItem(id)?.craftable === 0 && !getRecipe(id)),
+  'crests drop-only de facção não são craftáveis nem têm receita',
+  dropOnlyCrests.filter((id) => getItem(id)?.craftable !== 0 || !!getRecipe(id)).join(','),
+);
+assert(!!getItem('T4_CAPEITEM_MORGANA_BP') && !!getItem('T7_CAPEITEM_AVALON_BP'), 'crests seguem pesquisáveis no índice');
 // ---- search / items ----
 eq(craftingFamePerItem('T4_BAG') ?? 0, 360, 'fama base por Bolsa do Adepto');
 eq(craftingFamePerItem('T4_BAG@3') ?? 0, 2880, 'fama encantada por Bolsa do Adepto .3');

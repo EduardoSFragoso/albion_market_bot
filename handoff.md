@@ -171,6 +171,7 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 - Runes/souls/relics: sem sufixo (`T4_RUNE`).
 - Runes entram nas receitas via `upgraderequirements` das entradas de encantamento.
 - Receitas de faction e roads são filtradas; tokens continuam filtrados, exceto IDs confirmados pelo scan listados em `packages/core/data/market-confirmed-item-ids.json`.
+- **Crests de facção de mobs (`T{n}_CAPEITEM_{DEMON|HERETIC|KEEPER|MORGANA|UNDEAD}_BP`) são drop-only**: o dump traz receita de 50 runas, mas o jogo não permite craftar (confirmado em jogo, 2026-12; Avaloniano compra-se por energia sugada, Smuggler/FW vêm de vendedor e já saem sem receita). O build-data zera `craftable` e apaga a receita deles — sem isso o scan de Oportunidades exibia lucro fantasma de dezenas de milhar por cento. Caso de teste no sanity.
 - Mudou algo nisso? Rodar `npm run build:data` e **validar contra a API real** antes de commitar.
 - **Ícones (item render):** o CDN `render.albiononline.com/v1/item/{id}.png` só aceita `size=16/64/128` — os antigos 1/3/8 retornam **HTTP 500** (queimou no deploy: ícones quebrados no site e thumbnail vazia no bot; corrigido 2026-11).
 
