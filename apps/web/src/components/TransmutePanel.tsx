@@ -37,6 +37,7 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [bestCity, setBestCity] = useState<string | null>(null);
+  const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
 
   const isStone = resource === 'stone';
   const maxEnch = isStone ? 3 : 4;
@@ -54,7 +55,7 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
       setBestCity(null);
       let sell = sellCity;
       if (sellCity === BEST_SELL_CITY) {
-        const best = bestSellCity(prices, [plan.targetId], sellMode);
+        const best = bestSellCity(prices, [plan.targetId], sellMode, { includeRisky: riskyCities });
         if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(plan.targetId, locale)));
         sell = best.city;
         setBestCity(best.city);
@@ -133,6 +134,12 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
             </select>
             {sellCity === BEST_SELL_CITY && bestCity && (
               <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestCity}</p>
+            )}
+            {sellCity === BEST_SELL_CITY && (
+              <label className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <input type="checkbox" checked={riskyCities} onChange={(event) => setRiskyCities(event.target.checked)} className="accent-amber-500" />
+                {t(locale, 'sellBestRisky')}
+              </label>
             )}
           </label>
           <label><span className={labelClass}>{t(locale, 'transmuteSellMode')}</span>
