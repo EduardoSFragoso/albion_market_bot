@@ -346,8 +346,11 @@ eq(jWood.grossValue, 45.336 * 100 + 2.4 * 500 + 0.24 * 2500 + 0.024 * 12500, 'di
 assert(jWood.journalCost === 1000 && jWood.journalCostSource === 'market', 'diário T4: custo do mercado (instant buy)');
 eq(jWood.fillFame, 1800, 'diário T4: fama pra encher (coleta, maxfame do dump)');
 eq(jWood.netValue, jWood.grossValue, 'diário T4: sem taxas informadas, líquido = bruto');
-eq(jWood.profit, jWood.netValue - 1000, 'diário T4: lucro = líquido − custo do diário');
+// O trabalhador devolve o diário vazio: lucro é recorrente, sem subtrair o diário.
+eq(jWood.profit, jWood.netValue, 'diário T4: lucro médio recorrente = líquido (diário volta vazio)');
+eq(jWood.firstCycleProfit, jWood.netValue - 1000, 'diário T4: 1ª rodada amortiza a compra do diário');
 assert(jWood.fullJournalPrice === 6000, 'diário T4: preço do journal cheio no mercado disponível para comparação');
+eq(jWood.sellFullNet, 6000, 'diário T4: sem taxas informadas, líquido da venda do cheio = preço cheio');
 
 // Pescador T8 a 150%: lootlist real do cliente — 1 alga (peso 184, qtd 14),
 // 6 peixes comuns (peso 600, água doce E salgada) e 24 raros (peso 35).
@@ -393,7 +396,8 @@ const jMerc = calcJournal({
 eq(jMerc.silverReturn!, 2690 * 1.5, 'mercenário T6 a 150%: EV = base × 1,5 (chance de dobrar)');
 assert(jMerc.returns.length === 0, 'mercenário T6: retorno é prata, não itens');
 assert(jMerc.journalCostSource === 'npc' && jMerc.journalCost === 8000, 'mercenário T6: cidade sem preço → custo NPC do dump');
-eq(jMerc.profit, 2690 * 1.5 - 8000, 'mercenário T6: lucro = prata − custo NPC');
+eq(jMerc.profit, 2690 * 1.5, 'mercenário T6: lucro recorrente = prata esperada (diário volta vazio)');
+eq(jMerc.firstCycleProfit, 2690 * 1.5 - 8000, 'mercenário T6: 1ª rodada amortiza a compra do diário');
 
 // Recurso sem preço vivo não vira lucro silencioso.
 const jMissing = calcJournal({
@@ -411,6 +415,7 @@ const jTaxed = calcJournal({
   buyMode: 'instant', sellMode: 'order', salesTaxPct: 8, setupFeePct: 2.5, prices: woodPrices,
 });
 eq(jTaxed.netValue, jWood.grossValue * 0.92 * 0.975, 'diário T4: líquido aplica imposto e taxa de anúncio');
+eq(jTaxed.sellFullNet, 6000 * 0.92 * 0.975, 'diário T4: líquido da venda do cheio aplica as mesmas taxas');
 
 // ---- transmutação (tabelas de referência da wiki, 19/11/2026) ----
 // Um passo: T5.0 → T6.0 custa 1.250 (tabela tier-up).
