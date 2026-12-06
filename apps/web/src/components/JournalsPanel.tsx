@@ -33,6 +33,7 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
 
   const type = JOURNAL_TYPES.find((candidate) => candidate.key === typeKey) ?? JOURNAL_TYPES[0];
   const isMercenary = type.category === 'mercenary';
+  const npcCost = getJournalData(journalItemId(type, tier))?.npcCost ?? 0;
 
   async function calculate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -146,7 +147,10 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
             <Card
               title={t(locale, 'journalCost')}
               value={fmt(data.journalCost)}
-              sub={data.journalCostSource === 'npc' ? t(locale, 'journalNpcCost') : t(locale, 'journalMarketCost')}
+              sub={data.journalCostSource === 'market'
+                ? `${t(locale, 'journalMarketCost')}: ${fmt(data.journalCost)} · ${t(locale, 'journalNpcCost')}: ${fmt(npcCost)}`
+                : `${t(locale, 'journalMarketCost')}: ${t(locale, 'journalNoMarketData')} · ${t(locale, 'journalNpcCost')}: ${fmt(npcCost)}`}
+              sub2={t(locale, 'journalNpcIslandNote')}
             />
             <Card title={t(locale, 'journalFillFame')} value={fmt(data.fillFame)} />
             {isMercenary ? (
