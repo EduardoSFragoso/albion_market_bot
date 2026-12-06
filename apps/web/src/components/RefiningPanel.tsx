@@ -32,6 +32,7 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [bestCity, setBestCity] = useState<string | null>(null);
+  const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
 
   const family = FAMILIES.find((candidate) => candidate.key === familyKey) ?? FAMILIES[0];
   const item = `T${tier}_${family.output}${family.key === 'stone' || enchant === 0 ? '' : `_LEVEL${enchant}@${enchant}`}`;
@@ -53,10 +54,11 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
     try {
       // "Melhor cidade": resolve a venda sobre preços de todas as cidades
       // antes do cálculo (a venda da refinaria é instantânea para buy orders).
+      // Caerleon e Black Market ficam fora por padrão (risco), salvo opt-in.
       let sell = sellCity;
       if (sellCity === BEST_SELL_CITY) {
         const { prices } = await api.prices(item);
-        const best = bestSellCity(prices, [item], 'instant');
+        const best = bestSellCity(prices, [item], 'instant', { includeRisky: riskyCities });
         if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(item, locale)));
         sell = best.city;
         setBestCity(best.city);
@@ -116,6 +118,12 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
             </select>
             {sellCity === BEST_SELL_CITY && bestCity && (
               <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestCity}</p>
+            )}
+            {sellCity === BEST_SELL_CITY && (
+              <label className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <input type="checkbox" checked={riskyCities} onChange={(event) => setRiskyCities(event.target.checked)} className="accent-amber-500" />
+                {t(locale, 'sellBestRisky')}
+              </label>
             )}
           </label>
           <label><span className={labelClass}>{t(locale, 'buyMode')}</span>

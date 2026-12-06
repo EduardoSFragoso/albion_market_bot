@@ -96,15 +96,19 @@ assert(minCraftMasteryLevel(3) === null && minCraftMasteryLevel(9) === null, 'ma
 // linha morta/zero nunca ganha; quality 1 tem prioridade sobre outras.
 // Melhor cidade de venda: instant = maior buy order, order = maior sell order;
 // linha morta/zero nunca ganha; quality 1 tem prioridade sobre outras.
+// Caerleon e Black Market são zonas de risco — fora por padrão, entram com includeRisky.
 const sellRows: MarketPrice[] = [
   mk('T4_BAG', 'Thetford', 100, 200),
   mk('T4_BAG', 'Caerleon', 150, 260),
+  mk('T4_BAG', 'Black Market', 0, 1000),
   mk('T4_BAG', 'Bridgewatch', 0, 0),
   { ...mk('T4_BAG', 'Martlock', 500, 600), quality: 2 },
 ];
-assert(bestSellCity(sellRows, ['T4_BAG'], 'instant')?.city === 'Caerleon', 'melhor cidade de venda: instant = maior buy order (260)');
-assert(bestSellCity(sellRows, ['T4_BAG'], 'instant')?.unitPrice === 260, 'melhor cidade de venda: instant usa buy_price_max');
-assert(bestSellCity(sellRows, ['T4_BAG'], 'order')?.city === 'Caerleon', 'melhor cidade de venda: order = maior sell order (150)');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'instant')?.city === 'Thetford', 'melhor cidade de venda: risco fora, instant = maior buy order seguro (200)');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'instant')?.unitPrice === 200, 'melhor cidade de venda: instant usa buy_price_max');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'order')?.city === 'Thetford', 'melhor cidade de venda: risco fora, order = maior sell order seguro (100)');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'instant', { includeRisky: true })?.city === 'Black Market', 'melhor cidade de venda: com risco, Black Market ganha (buy 1000)');
+assert(bestSellCity(sellRows, ['T4_BAG'], 'order', { includeRisky: true })?.city === 'Caerleon', 'melhor cidade de venda: com risco, Caerleon ganha no order (150)');
 assert(bestSellCity(sellRows, ['T5_BAG'], 'instant') === null, 'melhor cidade de venda: item sem linha viva → null');
 assert(bestSellCity([{ ...mk('T5_BAG', 'Lymhurst', 90, 0), quality: 2 }], ['T5_BAG'], 'order')?.city === 'Lymhurst', 'melhor cidade de venda: sem quality 1 viva, cai na melhor de outra quality');
 eq(craftingFamePerItem('T4_BAG@3') ?? 0, 2880, 'fama encantada por Bolsa do Adepto .3');

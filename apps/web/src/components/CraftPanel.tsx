@@ -40,17 +40,19 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [error, setError] = useState('');
   const [bestCity, setBestCity] = useState<string | null>(null);
+  const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
 
   useEffect(() => {
     let alive = true;
     setState('loading');
     // "Melhor cidade": resolve a venda sobre preços de todas as cidades antes
     // do cálculo (o cálculo em si vende instantaneamente para buy orders).
+    // Caerleon e Black Market ficam fora por padrão (risco), salvo opt-in.
     const run = async () => {
       let sell = sellCity;
       if (sellCity === BEST_SELL_CITY) {
         const { prices } = await api.prices(item.id);
-        const best = bestSellCity(prices, [item.id], 'instant');
+        const best = bestSellCity(prices, [item.id], 'instant', { includeRisky: riskyCities });
         if (!alive) return;
         if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayItemName(item, locale)));
         sell = best.city;
@@ -63,7 +65,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
     };
     run().catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
     return () => { alive = false; };
-  }, [item.id, item, locale, buyCity, sellCity, effectiveRrr, buyMode, tax, fee]);
+  }, [item.id, item, locale, buyCity, sellCity, effectiveRrr, buyMode, tax, fee, riskyCities]);
 
   // Seleção de item ajusta o mastery atual para o mínimo do destiny board do
   // tier (1→T4, 10→T5, 30→T6, 60→T7, 100→T8). Só em TROCA de item: a
@@ -115,6 +117,12 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           </select>
           {sellCity === BEST_SELL_CITY && bestCity && (
             <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestCity}</p>
+          )}
+          {sellCity === BEST_SELL_CITY && (
+            <label className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <input type="checkbox" checked={riskyCities} onChange={(e) => setRiskyCities(e.target.checked)} className="accent-amber-500" />
+              {t(locale, 'sellBestRisky')}
+            </label>
           )}
         </div>
         <div>
