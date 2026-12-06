@@ -4,7 +4,7 @@ import {
   searchItems, getItem, getRecipe, displayName, expandRecipeTree,
   calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreCraftItem,
   compareEnchants, craftMaterialCost, enchantFamilyIds,
-  craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget,
+  craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, minCraftMasteryLevel,
   resourceReturnRateWithFocus,
   craftActionsForQuantity,
   rankGroupPredicate,
@@ -85,6 +85,13 @@ assert((getRecipe('T4_MAIN_SWORD')?.station ?? []).join(',') === 'Forge', 'espad
 assert(getRecipe('T4_CAPEITEM_MORGANA_BP') === undefined, 'crest drop-only não tem receita nem estação');
 // ---- search / items ----
 eq(craftingFamePerItem('T4_BAG') ?? 0, 360, 'fama base por Bolsa do Adepto');
+// Destiny board: nível mínimo de crafting mastery por tier (1→T4, 10→T5, 30→T6, 60→T7, 100→T8).
+eq(minCraftMasteryLevel(4), 1, 'mastery mínima: T4 exige nível 1');
+eq(minCraftMasteryLevel(5), 10, 'mastery mínima: T5 exige nível 10');
+eq(minCraftMasteryLevel(6), 30, 'mastery mínima: T6 exige nível 30');
+eq(minCraftMasteryLevel(7), 60, 'mastery mínima: T7 exige nível 60');
+eq(minCraftMasteryLevel(8), 100, 'mastery mínima: T8 exige nível 100');
+assert(minCraftMasteryLevel(3) === null && minCraftMasteryLevel(9) === null, 'mastery mínima: fora de T4–T8 não há requisito mapeado');
 eq(craftingFamePerItem('T4_BAG@3') ?? 0, 2880, 'fama encantada por Bolsa do Adepto .3');
 eq(craftingFamePerItem('T5_BAG') ?? 0, 1440, 'tabela: Bolsa T5.0');
 eq(craftingFamePerItem('T6_BAG') ?? 0, 4320, 'tabela: Bolsa T6.0');
