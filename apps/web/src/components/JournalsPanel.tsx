@@ -4,6 +4,7 @@ import {
   displayName, type JournalCalcResult, type JournalCategory,
 } from '@albion/core';
 import { api } from '../api';
+import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { fmt } from './PriceTable';
@@ -20,13 +21,13 @@ const CATEGORY_LABEL: Record<JournalCategory, 'journalGroupGathering' | 'journal
 };
 
 export default function JournalsPanel({ locale, premium }: { locale: Locale; premium: boolean }) {
-  const [typeKey, setTypeKey] = useState('wood');
-  const [tier, setTier] = useState(4);
-  const [yieldPct, setYieldPct] = useState(100);
-  const [buyCity, setBuyCity] = useState('Caerleon');
-  const [sellCity, setSellCity] = useState('Caerleon');
-  const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
-  const [sellMode, setSellMode] = useState<'instant' | 'order'>('order');
+  const [typeKey, setTypeKey] = usePersistedState('journals.type', 'wood');
+  const [tier, setTier] = usePersistedState('journals.tier', 4);
+  const [yieldPct, setYieldPct] = usePersistedState('journals.yield', 100);
+  const [buyCity, setBuyCity] = usePersistedState('journals.buyCity', 'Caerleon');
+  const [sellCity, setSellCity] = usePersistedState('journals.sellCity', 'Caerleon');
+  const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('journals.buyMode', 'instant');
+  const [sellMode, setSellMode] = usePersistedState<'instant' | 'order'>('journals.sellMode', 'order');
   const [data, setData] = useState<JournalCalcResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -152,7 +153,11 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
             <Card
               title={`${t(locale, 'journalMarketCost')} (${buyCity})`}
               value={data.journalCostSource === 'market' ? fmt(data.journalCost) : '—'}
-              sub={data.journalCostSource === 'market' ? t(locale, 'journalEmptyJournal') : t(locale, 'journalNoMarketData')}
+              sub={data.journalCostSource === 'market'
+                ? t(locale, 'journalEmptyJournal')
+                : data.journalCostUnavailable === 'no-side-price'
+                  ? t(locale, 'journalNoSidePrice')
+                  : t(locale, 'journalNoMarketData')}
             />
             <Card
               title={t(locale, 'journalNpcCost')}

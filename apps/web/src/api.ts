@@ -77,7 +77,7 @@ export const api = {
   },
   history: (itemId: string, days = 14) =>
     get<{ history: LocationHistory[] }>(`/api/history?item=${encodeURIComponent(itemId)}&days=${days}&timeScale=24&qualities=1`),
-  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; sellCity: string; buyMode: 'instant' | 'order'; rrr: number; salesTax: number; setupFee: number; topN?: number; groups?: string[] }) => {
+  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; sellCity: string; buyMode: 'instant' | 'order'; rrr: number; salesTax: number; setupFee: number; topN?: number; groups?: string[]; sort?: 'profitPct' | 'profit' }) => {
     const p = new URLSearchParams({
       tierMin: String(args.tierMin), tierMax: String(args.tierMax), sellCity: args.sellCity,
       buyMode: args.buyMode, rrr: String(args.rrr), salesTax: String(args.salesTax), setupFee: String(args.setupFee),
@@ -85,6 +85,7 @@ export const api = {
     });
     if (args.enchants) p.set('enchants', args.enchants);
     if (args.groups?.length) p.set('groups', args.groups.join(','));
+    if (args.sort) p.set('sort', args.sort);
     return get<RankResult>(`/api/rank?${p}`);
   },
   enchant: (args: { item: string; rrr: number; buyMode: 'instant' | 'order' }) =>

@@ -4,6 +4,7 @@ import {
   displayName, type TransmuteResource, type TransmuteCalcResult,
 } from '@albion/core';
 import { api } from '../api';
+import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { fmt } from './PriceTable';
@@ -20,17 +21,17 @@ const RESOURCES: { key: TransmuteResource; label: 'transmuteFiber' | 'transmuteW
 const ENCHANTS = [0, 1, 2, 3, 4] as const;
 
 export default function TransmutePanel({ locale, premium }: { locale: Locale; premium: boolean }) {
-  const [resource, setResource] = useState<TransmuteResource>('ore');
-  const [fromTier, setFromTier] = useState(5);
-  const [fromEnchant, setFromEnchant] = useState(0);
-  const [toTier, setToTier] = useState(6);
-  const [toEnchant, setToEnchant] = useState(0);
-  const [quantity, setQuantity] = useState(100);
-  const [stationFeePct, setStationFeePct] = useState(0);
-  const [buyCity, setBuyCity] = useState('Caerleon');
-  const [sellCity, setSellCity] = useState('Bridgewatch');
-  const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
-  const [sellMode, setSellMode] = useState<'instant' | 'order'>('order');
+  const [resource, setResource] = usePersistedState<TransmuteResource>('transmute.resource', 'ore');
+  const [fromTier, setFromTier] = usePersistedState('transmute.fromTier', 5);
+  const [fromEnchant, setFromEnchant] = usePersistedState('transmute.fromEnchant', 0);
+  const [toTier, setToTier] = usePersistedState('transmute.toTier', 6);
+  const [toEnchant, setToEnchant] = usePersistedState('transmute.toEnchant', 0);
+  const [quantity, setQuantity] = usePersistedState('transmute.quantity', 100);
+  const [stationFeePct, setStationFeePct] = usePersistedState('transmute.stationFee', 0);
+  const [buyCity, setBuyCity] = usePersistedState('transmute.buyCity', 'Caerleon');
+  const [sellCity, setSellCity] = usePersistedState('transmute.sellCity', 'Bridgewatch');
+  const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('transmute.buyMode', 'instant');
+  const [sellMode, setSellMode] = usePersistedState<'instant' | 'order'>('transmute.sellMode', 'order');
   const [data, setData] = useState<TransmuteCalcResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

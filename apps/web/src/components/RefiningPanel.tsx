@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { displayName, resourceReturnRateWithFocus } from '@albion/core';
 import { api, type CraftResponse } from '../api';
+import { usePersistedState } from '../usePersistedState';
 
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -16,16 +17,16 @@ const FAMILIES = [
 ] as const;
 
 export default function RefiningPanel({ locale, premium }: { locale: Locale; premium: boolean }) {
-  const [familyKey, setFamilyKey] = useState<(typeof FAMILIES)[number]['key']>('planks');
-  const [tier, setTier] = useState(4);
-  const [enchant, setEnchant] = useState(0);
-  const [refineCity, setRefineCity] = useState('Fort Sterling');
-  const [buyCity, setBuyCity] = useState('Caerleon');
-  const [sellCity, setSellCity] = useState('Black Market');
-  const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
-  const [useFocus, setUseFocus] = useState(false);
-  const [quantity, setQuantity] = useState(1);
-  const [stationFee, setStationFee] = useState(0);
+  const [familyKey, setFamilyKey] = usePersistedState<(typeof FAMILIES)[number]['key']>('refining.family', 'planks');
+  const [tier, setTier] = usePersistedState('refining.tier', 4);
+  const [enchant, setEnchant] = usePersistedState('refining.enchant', 0);
+  const [refineCity, setRefineCity] = usePersistedState('refining.refineCity', 'Fort Sterling');
+  const [buyCity, setBuyCity] = usePersistedState('refining.buyCity', 'Caerleon');
+  const [sellCity, setSellCity] = usePersistedState('refining.sellCity', 'Black Market');
+  const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('refining.buyMode', 'instant');
+  const [useFocus, setUseFocus] = usePersistedState('refining.useFocus', false);
+  const [quantity, setQuantity] = usePersistedState('refining.quantity', 1);
+  const [stationFee, setStationFee] = usePersistedState('refining.stationFee', 0);
   const [data, setData] = useState<CraftResponse | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');

@@ -123,6 +123,13 @@ export interface JournalCalcResult {
   /** Cost of the empty journal; falls back to the NPC price when the market has none. */
   journalCost: number;
   journalCostSource: 'market' | 'npc';
+  /**
+   * Why the market cost fell back to the NPC price: no live row at all for the
+   * empty journal in that city ('no-data' — nobody scanned it recently), or a
+   * live row whose selected buy side is empty ('no-side-price' — e.g. only
+   * sell offers exist while the mode reads buy orders).
+   */
+  journalCostUnavailable?: 'no-data' | 'no-side-price';
   /** Mercenary only: expected silver at the given yield (see the double-chance rule). */
   silverReturn?: number;
   /** Live market price of the full journal at the sell city, when one exists. */
@@ -169,6 +176,9 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
   const marketCost = journalPrice ? unitPrice(journalPrice, args.buyMode, 'buy') : 0;
   const journalCostSource: 'market' | 'npc' = marketCost > 0 ? 'market' : 'npc';
   const journalCost = journalCostSource === 'market' ? marketCost : data.npcCost;
+  const journalCostUnavailable = journalCostSource === 'npc'
+    ? (journalPrice ? ('no-side-price' as const) : ('no-data' as const))
+    : undefined;
 
   // Selling the full journal on the market is the alternative to running the
   // laborer job; surfaced so the UI can compare both strategies.
@@ -203,7 +213,9 @@ export function calcJournal(args: JournalCalcArgs): JournalCalcResult {
     ok: !missingPrice,
     ...(missingPrice ? { reason: 'missing-price' as const } : {}),
     typeKey: type.key, category: type.category, tier, journalId, fillFame: data.fillFame,
-    journalCost, journalCostSource, returns, grossValue, netValue,
+    journalCost, journalCostSource,
+    ...(journalCostUnavailable ? { journalCostUnavailable } : {}),
+    returns, grossValue, netValue,
     ...(type.category === 'mercenary' ? { silverReturn } : {}),
     fullJournalPrice, sellFullNet,
     profit, firstCycleProfit: profit - journalCost, missingPrice,

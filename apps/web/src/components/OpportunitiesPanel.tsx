@@ -3,6 +3,7 @@ import { iconUrl, displayItemName } from '@albion/core/presentation';
 import type { RankEntry } from '@albion/core';
 import { RANK_GROUPS } from '@albion/core';
 import { api } from '../api';
+import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { fmt, ageFromMs } from './PriceTable';
@@ -19,9 +20,10 @@ interface Filters {
   ench: string; // '' = all
   sellCity: string; // 'Black Market' | 'best'
   groupKey: string; // chave de RANK_GROUPS; '' = todas
+  sort: 'profitPct' | 'profit'; // ordem do ranking (lucro absoluto ou margem %)
 }
 
-const EMPTY: Filters = { tierMin: 4, tierMax: 6, ench: '', sellCity: 'Black Market', groupKey: '' };
+const EMPTY: Filters = { tierMin: 4, tierMax: 8, ench: '', sellCity: 'Black Market', groupKey: '', sort: 'profit' };
 
 // Label de cada grupo (chave explícita — sem montar chave dinamicamente).
 const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
@@ -40,7 +42,7 @@ const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
 const TH = 6 * 3_600_000; // >6h desde o scan do preço = amarelo
 
 export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
-  const [filters, setFilters] = useState<Filters>(EMPTY);
+  const [filters, setFilters] = usePersistedState<Filters>('rank.filters', EMPTY);
   const [applied, setApplied] = useState<Filters>(EMPTY); // filtros do último scan exibido
   const [entries, setEntries] = useState<RankEntry[] | null>(null);
   const [universe, setUniverse] = useState(0);
@@ -56,7 +58,7 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
     setErr('');
     api.rank({
       tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, sellCity: f.sellCity,
-      buyMode: 'instant', rrr: 0.152, salesTax: tax, setupFee: fee,
+      buyMode: 'instant', rrr: 0.152, salesTax: tax, setupFee: fee, sort: f.sort,
       groups: f.groupKey ? [f.groupKey] : undefined,
     })
       .then((d) => {
@@ -70,8 +72,9 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
     return () => { alive = false; };
   }, [tax, fee]);
 
-  // primeiro scan uma vez na montagem; depois, só o botão dispara busca
-  useEffect(() => { const clean = scan(EMPTY); return clean; }, [scan]);
+  // primeiro scan uma vez na montagem, com os filtros restaurados do localStorage;
+  // depois, só o botão dispara busca
+  useEffect(() => { const clean = scan(filters); return clean; /* filters: valor da 1ª renderização */ /* eslint-disable-line react-hooks/exhaustive-deps */ }, [scan]);
 
   const dirty = JSON.stringify(filters) !== JSON.stringify(applied);
 
@@ -97,6 +100,11 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
         <select className={selCls} value={filters.sellCity} onChange={(e) => setFilters((f) => ({ ...f, sellCity: e.target.value }))}>
           <option value="Black Market">{t(locale, 'blackMarketShort')}</option>
           <option value="best">{t(locale, 'rankSellBest')}</option>
+        </select>
+        <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankSortBy')}</span>
+        <select className={selCls} value={filters.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as Filters['sort'] }))}>
+          <option value="profit">{t(locale, 'rankSortProfit')}</option>
+          <option value="profitPct">{t(locale, 'rankSortPct')}</option>
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankCategory')}</span>
         <div className="flex flex-wrap items-center gap-1">

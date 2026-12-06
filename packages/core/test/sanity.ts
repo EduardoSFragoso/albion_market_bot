@@ -8,7 +8,7 @@ import {
   resourceReturnRateWithFocus,
   craftActionsForQuantity,
   rankGroupPredicate,
-  calcJournal, journalPriceIds, journalItemId, getJournalType,
+  calcJournal, journalPriceIds, journalItemId, getJournalType, rankComparator,
   planTransmute, calcTransmute, transmuteResourceId,
   calcFoundry, foundryItemId, FAVOR_PER_ENERGY, FOUNDRY_SPECIAL_IDS,
 } from '../src/index.ts';
@@ -417,6 +417,33 @@ const jTaxed = calcJournal({
 });
 eq(jTaxed.netValue, jWood.grossValue * 0.92 * 0.975, 'diário T4: líquido aplica imposto e taxa de anúncio');
 eq(jTaxed.sellFullNet, 6000 * 0.92 * 0.975, 'diário T4: líquido da venda do cheio aplica as mesmas taxas');
+
+// Custo do vazio caiu para o NPC: distinguir "sem dado" de "dado sem preço no lado escolhido".
+const jSide = calcJournal({
+  typeKey: 'wood', tier: 4, yieldPct: 100, buyCity: 'Lymhurst', sellCity: 'Caerleon',
+  buyMode: 'order', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  // linha viva, mas só com OFERTA de venda (buy orders = 0) e modo = ordem de compra
+  prices: [mk('T4_JOURNAL_WOOD_EMPTY', 'Lymhurst', 1000, 0),
+  mk('T4_JOURNAL_WOOD_FULL', 'Caerleon', 6000, 5000), mk('T4_WOOD', 'Caerleon', 100, 90)],
+});
+assert(jSide.journalCostSource === 'npc' && jSide.journalCostUnavailable === 'no-side-price',
+  'diário T4: linha viva sem ordens de compra → no-side-price (troque o modo), não "sem scan"');
+const jNoData = calcJournal({
+  typeKey: 'wood', tier: 4, yieldPct: 100, buyCity: 'Lymhurst', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('T4_JOURNAL_WOOD_FULL', 'Caerleon', 6000, 5000), mk('T4_WOOD', 'Caerleon', 100, 90)],
+});
+assert(jNoData.journalCostSource === 'npc' && jNoData.journalCostUnavailable === 'no-data',
+  'diário T4: vazio sem linha nenhuma na cidade → no-data (sem scan recente)');
+// rank: ordenar por lucro líquido absoluto muda o topo quando o material é caro.
+const rankEntries = [
+  { profit: 90, profitPct: 0.9, itemId: 'B_BARATO' },
+  { profit: 90_000, profitPct: 0.09, itemId: 'A_CARO' },
+] as Parameters<ReturnType<typeof rankComparator>>[0][];
+const byProfit = [...rankEntries].sort(rankComparator('profit'));
+const byPct = [...rankEntries].sort(rankComparator('profitPct'));
+assert(byProfit[0].itemId === 'A_CARO' && byPct[0].itemId === 'B_BARATO',
+  'rank: sortBy profit coloca maior lucro absoluto no topo; pct mantém maior margem');
 
 // ---- transmutação (tabelas de referência da wiki, 19/11/2026) ----
 // Um passo: T5.0 → T6.0 custa 1.250 (tabela tier-up).

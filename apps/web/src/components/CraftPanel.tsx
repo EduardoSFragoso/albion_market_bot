@@ -3,6 +3,7 @@ import { iconUrl, displayItemName } from '@albion/core/presentation';
 import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus } from '@albion/core';
 import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
 import { api, type CraftResponse } from '../api';
+import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { fmt } from './PriceTable';
@@ -16,16 +17,16 @@ interface Props {
 }
 
 export default function CraftPanel({ item, locale, premium }: Props) {
-  const [buyCity, setBuyCity] = useState('Caerleon');
-  const [sellCity, setSellCity] = useState('Black Market');
-  const [rrrMode, setRrrMode] = useState<'base' | 'bonus' | 'caerleon' | 'custom'>('base');
-  const [rrr, setRrr] = useState(0.152);
-  const [useFocus, setUseFocus] = useState(false);
-  const [buyMode, setBuyMode] = useState<'instant' | 'order'>('instant');
-  const [plannedQuantity, setPlannedQuantity] = useState(1);
-  const [masteryLevel, setMasteryLevel] = useState(0);
-  const [masteryProgress, setMasteryProgress] = useState(0);
-  const [targetMastery, setTargetMastery] = useState(1);
+  const [buyCity, setBuyCity] = usePersistedState('craft.buyCity', 'Caerleon');
+  const [sellCity, setSellCity] = usePersistedState('craft.sellCity', 'Black Market');
+  const [rrrMode, setRrrMode] = usePersistedState<'base' | 'bonus' | 'caerleon' | 'custom'>('craft.rrrMode', 'base');
+  const [rrr, setRrr] = usePersistedState('craft.rrr', 0.152);
+  const [useFocus, setUseFocus] = usePersistedState('craft.useFocus', false);
+  const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('craft.buyMode', 'instant');
+  const [plannedQuantity, setPlannedQuantity] = usePersistedState('craft.quantity', 1);
+  const [masteryLevel, setMasteryLevel] = usePersistedState('craft.masteryLevel', 0);
+  const [masteryProgress, setMasteryProgress] = usePersistedState('craft.masteryProgress', 0);
+  const [targetMastery, setTargetMastery] = usePersistedState('craft.targetMastery', 1);
   const tax = premium ? 4 : 8;
   const fee = premium ? 1.5 : 2.5;
   const effectiveRrr = useFocus ? resourceReturnRateWithFocus(rrr) : rrr;
