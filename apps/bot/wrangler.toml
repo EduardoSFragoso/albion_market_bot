@@ -15,6 +15,6 @@ DISCORD_APPLICATION_ID = "1574969236999114802"
 # mas a escolha de idioma não persiste (cai no idioma do Discord de cada um).
 # Para ativar: `wrangler kv namespace create USER_SETTINGS` e preencha o id
 # que o comando imprimir (veja docs/deploy.md).
-# [[kv_namespaces]]
-# binding = "USER_SETTINGS"
-# id = "<id-do-namespace>"
+[[kv_namespaces]]
+binding = "USER_SETTINGS"
+id = "504cb6c6fecd45f496feeb41d7ffae48"

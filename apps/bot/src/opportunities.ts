@@ -39,7 +39,8 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
   const description = entries
     .map((e, i) => {
       const sinal = e.profit >= 0 ? '+' : '';
-      return `**${i + 1}.** ${(e.pt || e.en).slice(0, 40)}${e.ench ? ` .${e.ench}` : ''} (T${e.tier}) — ${e.profit >= 0 ? '✅' : '❌'} ${sinal}${D(e.profit)} (${D(e.profitPct * 100, 0)}%)`;
+      const name = locale === 'en' ? (e.en || e.pt) : (e.pt || e.en);
+      return `**${i + 1}.** ${name.slice(0, 40)}${e.ench ? ` .${e.ench}` : ''} (T${e.tier}) — ${e.profit >= 0 ? '✅' : '❌'} ${sinal}${D(e.profit)} (${D(e.profitPct * 100, 0)}%)`;
     })
     .join('\n');
 
