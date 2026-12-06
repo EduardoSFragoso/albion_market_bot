@@ -11,6 +11,7 @@ import {
   calcJournal, journalPriceIds, journalItemId, getJournalType, rankComparator,
   planTransmute, calcTransmute, transmuteResourceId,
   calcFoundry, foundryItemId, FAVOR_PER_ENERGY, FOUNDRY_SPECIAL_IDS,
+  calcFaction, factionPriceIds,
 } from '../src/index.ts';
 import type { ItemIndexEntry } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
@@ -654,6 +655,50 @@ eq(fBallistaRoute.craftCost, 500 * 100 + 100000 + 20 * 200 + 20 * 300 + 20 * 250
 eq(fBallistaRoute.craftCost, 165000, 'mount: 50.000 + 100.000 + 4.000 + 6.000 + 5.000 = 165.000');
 assert(FOUNDRY_SPECIAL_IDS.includes('T6_MOUNT_SIEGE_BALLISTA') && FOUNDRY_SPECIAL_IDS.includes('T5_FARM_SPIDER_HELL_BABY'),
   'den: mounts e spiders entram em FOUNDRY_SPECIAL_IDS');
+
+// ---- Facção (calc/faction.ts) ----
+// Regras: valor de prata do Favor = melhor venda líquida ÷ custo em Favor;
+// Energia Sugada (150 Favor) é a linha de referência; item sem preço fica com
+// null (nunca 0 silencioso); Caerleon/BM fora da venda por padrão (opt-in).
+// Catálogo fictício pequeno com resultado conhecido: injeta preços só para os
+// ids usados — o catálogo real tem 58 itens e os demais ficam sem preço.
+const factionPrices: MarketPrice[] = [
+  mk('UNIQUE_GVGTOKEN_GENERIC', 'Bridgewatch', 7500, 7000),   // SE: 150 Favor
+  mk('T4_CAPEITEM_FW_BRIDGEWATCH_BP', 'Bridgewatch', 4000, 3800),
+  mk('T4_CAPEITEM_FW_BRIDGEWATCH_BP', 'Caerleon', 9000, 8500), // só vence com includeRisky
+  mk('T5_FARM_DIREBOAR_FW_LYMHURST_BABY', 'Lymhurst', 50000, 45000),
+];
+const facSafe = calcFaction({ prices: factionPrices, sellMode: 'instant', salesTaxPct: 8, setupFeePct: 2.5 });
+// SE: venda instantânea usa o lado da COMPRA (maior buy order) → 7.000 bruto
+// → líquido 7.000 × 0,92 × 0,975 = 6.279 → 41,86 prata/Favor
+const facSE = facSafe.rows.find((r) => r.category === 'se')!;
+eq(facSE.favor, FAVOR_PER_ENERGY, 'facção: SE custa 150 Favor');
+eq(facSE.net!, 7000 * 0.92 * 0.975, 'facção: líquido da SE aplica os dois impostos');
+eq(facSE.silverPerFavor!, (7000 * 0.92 * 0.975) / 150, 'facção: prata/Favor da SE');
+eq(facSafe.seSilverPerFavor!, facSE.silverPerFavor!, 'facção: referência da SE exposta no resultado');
+// Capa: bruto 3.800 → líquido 3.408,6 → 8,52 prata/Favor (pior que SE)
+const facCape = facSafe.rows.find((r) => r.id === 'T4_CAPEITEM_FW_BRIDGEWATCH_BP')!;
+eq(facCape.silverPerFavor!, (3800 * 0.92 * 0.975) / 400, 'facção: prata/Favor da capa T4');
+assert(facCape.sellCity === 'Bridgewatch', 'facção: Caerleon tem preço maior mas fica fora sem opt-in');
+// Ordenação: SE primeiro (referência), depois melhor prata/Favor (boar T8:
+// 45.000 × 0,92 × 0,975 / 3.000 = 13,455 — vence), sem preço no fim.
+const facBoar = facSafe.rows.find((r) => r.id === 'T5_FARM_DIREBOAR_FW_LYMHURST_BABY')!;
+eq(facBoar.silverPerFavor!, (45000 * 0.92 * 0.975) / 3000, 'facção: prata/Favor do boar baby');
+assert(facSafe.rows[0].category === 'se', 'facção: SE é a primeira linha (referência)');
+assert(facSafe.rows[1].id === 'T5_FARM_DIREBOAR_FW_LYMHURST_BABY', 'facção: ranking por prata/Favor desc');
+const facFirstMissing = facSafe.rows[facSafe.rows.length - 1];
+assert(facFirstMissing.missingPrice && facFirstMissing.net === null && facFirstMissing.silverPerFavor === null,
+  'facção: item sem preço vai pro fim com null (nunca 0 silencioso)');
+assert(facSafe.ok, 'facção: ok com preços parciais (SE + itens com preço)');
+// Opt-in de risco: com includeRisky, a capa vende em Caerleon (8.500 bruto).
+const facRisky = calcFaction({ prices: factionPrices, sellMode: 'instant', salesTaxPct: 8, setupFeePct: 2.5, includeRisky: true });
+const facCapeRisky = facRisky.rows.find((r) => r.id === 'T4_CAPEITEM_FW_BRIDGEWATCH_BP')!;
+assert(facCapeRisky.sellCity === 'Caerleon', 'facção: includeRisky traz Caerleon como melhor venda');
+// Nenhum preço: ok=false com reason explícita.
+const facEmpty = calcFaction({ prices: [], sellMode: 'instant', salesTaxPct: 8, setupFeePct: 2.5 });
+assert(!facEmpty.ok && facEmpty.reason === 'missing-price', 'facção: sem nenhum preço → !ok com reason');
+assert(factionPriceIds().includes('UNIQUE_GVGTOKEN_GENERIC') && factionPriceIds().length === 59,
+  'facção: fetch cobre SE + 58 itens do catálogo');
 
 console.log(failed ? '\nSANITY FALHOU 💥' : '\nSanity OK ✅');
 if (failed) process.exit(1);

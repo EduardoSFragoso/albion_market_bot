@@ -494,3 +494,45 @@ test('fundicao mostra a rota mais barata e compara com comprar pronto', async (t
   assert.match(message.data.embeds[0].fields[0].value, /combinar 5×/);
   assert.match(message.data.embeds[0].fields.at(-1).value, /200/);
 });
+
+test('faccao ranqueia itens por prata/1.000 Favor com a SE como referência', async (t) => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/faction')) {
+      return Response.json({
+        server: 'west', sellMode: 'instant',
+        result: {
+          ok: true, missingIds: ['UNIQUE_LOOTCHEST_FACTIONCAMPAIGN_REWARD_CAERLEON_01'],
+          seSilverPerFavor: 40,
+          rows: [
+            { id: 'UNIQUE_GVGTOKEN_GENERIC', category: 'se', favor: 150, factions: [], sellCity: 'Bridgewatch', salePrice: 6000, net: 5382, silverPerFavor: 35.88, missingPrice: false },
+            { id: 'T5_FARM_DIREBOAR_FW_LYMHURST_BABY', category: 'mount', favor: 3000, factions: ['LYMHURST'], sellCity: 'Caerleon', salePrice: 160000, net: 143520, silverPerFavor: 47.84, missingPrice: false },
+            { id: 'T4_CAPEITEM_FW_CAERLEON_BP', category: 'capa', favor: 400, factions: ['CAERLEON'], sellCity: 'Caerleon', salePrice: 12000, net: 10764, silverPerFavor: 26.91, missingPrice: false },
+            { id: 'UNIQUE_LOOTCHEST_FACTIONCAMPAIGN_REWARD_CAERLEON_01', category: 'bau', favor: 9000, factions: ['CAERLEON'], sellCity: null, salePrice: null, net: null, silverPerFavor: null, missingPrice: true },
+          ],
+        },
+      });
+    }
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [{ id: 'T5_FARM_DIREBOAR_FW_LYMHURST_BABY', en: 'Direboar Baby', pt: 'Javalina Filhote', tier: 5, ench: 0, cat: 'mount', craftable: 0 }] });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    data: { id: 'c-fac', name: 'faccao', options: [{ name: 'incluir_risco', value: true, type: 5 }] },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  const fields = message.data.embeds[0].fields;
+  // 1º do ranking (boar) com ✅, capa com ❌, referência SE e aviso de faltantes
+  assert.match(fields[0].name, /✅ Javalina Filhote/);
+  assert.match(fields[0].value, /47\.840/);
+  assert.match(fields[1].name, /❌ /);
+  assert.match(message.data.embeds[0].fields.at(-2).name, /Energia Engarrafada/);
+  assert.match(message.data.embeds[0].fields.at(-1).name, /Sem preço/);
+});
