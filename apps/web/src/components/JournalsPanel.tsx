@@ -139,6 +139,7 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
           </div>
 
           {isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalMercenaryNote')}</p>}
+          {!isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalReusableNote')}</p>}
 
           {!isMercenary && data.returns.length > 0 && (
             <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">

@@ -400,6 +400,33 @@ const jMissing = calcJournal({
 assert(!jMissing.ok && jMissing.reason === 'missing-price' && jMissing.missingPrice, 'diário T4: encantamento sem preço → resultado incompleto, não custo 0');
 assert(jMissing.returns.filter((r) => r.missingPrice).every((r) => r.value === 0), 'diário T4: linhas sem preço valem 0 mas ficam marcadas');
 
+// Pescador: mesma tabela de loot da coleta, peixe comum de água doce do tier,
+// sem distribuição de encantamento (fonte: calculadora de laborers do AlbionKit;
+// T8 a 150% = 38,4 × 1,5 = 57,6, igual ao print validado pelo mantenedor).
+const jFish = calcJournal({
+  typeKey: 'fishing', tier: 8, yieldPct: 150,
+  buyCity: 'Caerleon', sellCity: 'Caerleon', buyMode: 'instant', sellMode: 'order',
+  salesTaxPct: 0, setupFeePct: 0,
+  prices: [
+    mk('T8_JOURNAL_FISHING', 'Caerleon', 2000, 1500),
+    mk('T8_FISH_FRESHWATER_ALL_COMMON', 'Caerleon', 300, 250),
+  ],
+});
+assert(jFish.returns.length === 1 && jFish.returns[0].id === 'T8_FISH_FRESHWATER_ALL_COMMON', 'pescador T8: retorno único de peixe comum de água doce');
+eq(jFish.returns[0].count, 38.4 * 1.5, 'pescador T8 a 150%: 57,6 peixes (base da coleta × rendimento)');
+eq(jFish.fillFame, 8320, 'pescador T8: fama própria de pesca pra encher');
+const jFishT2 = calcJournal({
+  typeKey: 'fishing', tier: 2, yieldPct: 100, buyCity: 'Caerleon', sellCity: 'Caerleon',
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
+  prices: [mk('T2_JOURNAL_FISHING', 'Caerleon', 300, 250), mk('T2_FISH_FRESHWATER_ALL_COMMON', 'Caerleon', 40, 30)],
+});
+assert(jFishT2.returns[0].count === 38, 'pescador T2: base 38, sem encantamento');
+assert(
+  JSON.stringify(journalPriceIds(getJournalType('fishing')!, 4)) ===
+    JSON.stringify(['T4_JOURNAL_FISHING', 'T4_FISH_FRESHWATER_ALL_COMMON']),
+  'pescador T4: ids de preço = diário + peixe do tier',
+);
+
 // Taxas de venda do site (imposto + taxa de anúncio) incidem no valor bruto.
 const jTaxed = calcJournal({
   typeKey: 'wood', tier: 4, yieldPct: 100, buyCity: 'Lymhurst', sellCity: 'Caerleon',
