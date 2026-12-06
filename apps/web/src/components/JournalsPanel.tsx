@@ -143,8 +143,18 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
               tone={data.profit >= 0 ? 'good' : 'bad'}
               sub={isMercenary ? undefined : `${t(locale, 'journalNet')}: ${fmt(data.netValue)}`}
             />
+            {data.fullJournalPrice > 0 && (
+              <Card
+                title={t(locale, 'journalFullMarket')}
+                value={fmt(data.fullJournalPrice)}
+                tone={data.fullJournalPrice - data.journalCost >= data.profit ? 'good' : undefined}
+              />
+            )}
           </div>
 
+          {data.fullJournalPrice > 0 && (
+            <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalFullMarketHelp')}</p>
+          )}
           {isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalMercenaryNote')}</p>}
           {!isMercenary && <p className="text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'journalReusableNote')}</p>}
 

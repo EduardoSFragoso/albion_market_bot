@@ -327,7 +327,8 @@ assert(missingIng.craftCost === null && missingIng.missing.length === 2, 'ingred
 // ---- diários e trabalhadores (dado gerado do dump + preços fictícios) ----
 // Coleta T4 lenhador: base 48 ÷ pesos 1889/100/10/1 (94,45/5/0,5/0,05%).
 const woodPrices = [
-  mk('T4_JOURNAL_WOOD', 'Lymhurst', 1000, 800),
+  mk('T4_JOURNAL_WOOD_EMPTY', 'Lymhurst', 1000, 800),
+  mk('T4_JOURNAL_WOOD_FULL', 'Caerleon', 6000, 5000),
   mk('T4_WOOD', 'Caerleon', 100, 90),
   mk('T4_WOOD_LEVEL1@1', 'Caerleon', 500, 400),
   mk('T4_WOOD_LEVEL2@2', 'Caerleon', 2500, 2000),
@@ -345,11 +346,13 @@ assert(jWood.journalCost === 1000 && jWood.journalCostSource === 'market', 'diá
 eq(jWood.fillFame, 1800, 'diário T4: fama pra encher (coleta, maxfame do dump)');
 eq(jWood.netValue, jWood.grossValue, 'diário T4: sem taxas informadas, líquido = bruto');
 eq(jWood.profit, jWood.netValue - 1000, 'diário T4: lucro = líquido − custo do diário');
+assert(jWood.fullJournalPrice === 6000, 'diário T4: preço do journal cheio no mercado disponível para comparação');
 
 // Pescador T8 a 150%: lootlist real do cliente — 1 alga (peso 184, qtd 14),
 // 6 peixes comuns (peso 600, água doce E salgada) e 24 raros (peso 35).
 const fishPrices = [
-  mk('T8_JOURNAL_FISHING', 'Caerleon', 2000, 1500),
+  mk('T8_JOURNAL_FISHING_EMPTY', 'Caerleon', 2000, 1500),
+  mk('T8_JOURNAL_FISHING_FULL', 'Caerleon', 9000, 8000),
   mk('T1_SEAWEED', 'Caerleon', 200, 150),
   mk('T8_FISH_FRESHWATER_ALL_COMMON', 'Caerleon', 300, 250),
   mk('T8_FISH_SALTWATER_ALL_COMMON', 'Caerleon', 280, 240),
@@ -384,7 +387,7 @@ assert(jTrophy.journalCostSource === 'npc' && jTrophy.journalCost === 500, 'trof
 const jMerc = calcJournal({
   typeKey: 'mercenary', tier: 6, yieldPct: 150,
   buyCity: 'Caerleon', sellCity: 'Caerleon', buyMode: 'instant', sellMode: 'order',
-  salesTaxPct: 0, setupFeePct: 0, prices: [mk('T6_JOURNAL_MERCENARY', 'Bridgewatch', 9000, 8000)],
+  salesTaxPct: 0, setupFeePct: 0, prices: [mk('T6_JOURNAL_MERCENARY_EMPTY', 'Bridgewatch', 9000, 8000)],
 });
 eq(jMerc.silverReturn!, 2690 * 1.5, 'mercenário T6 a 150%: EV = base × 1,5 (chance de dobrar)');
 assert(jMerc.returns.length === 0, 'mercenário T6: retorno é prata, não itens');
@@ -395,7 +398,8 @@ eq(jMerc.profit, 2690 * 1.5 - 8000, 'mercenário T6: lucro = prata − custo NPC
 const jMissing = calcJournal({
   typeKey: 'wood', tier: 4, yieldPct: 100, buyCity: 'Lymhurst', sellCity: 'Caerleon',
   buyMode: 'instant', sellMode: 'order', salesTaxPct: 0, setupFeePct: 0,
-  prices: [mk('T4_JOURNAL_WOOD', 'Lymhurst', 1000, 800), mk('T4_WOOD', 'Caerleon', 100, 90)],
+  prices: [mk('T4_JOURNAL_WOOD_EMPTY', 'Lymhurst', 1000, 800),
+  mk('T4_JOURNAL_WOOD_FULL', 'Caerleon', 6000, 5000), mk('T4_WOOD', 'Caerleon', 100, 90)],
 });
 assert(!jMissing.ok && jMissing.reason === 'missing-price' && jMissing.missingPrice, 'diário T4: encantamento sem preço → resultado incompleto, não custo 0');
 assert(jMissing.returns.filter((r) => r.missingPrice).every((r) => r.value === 0), 'diário T4: linhas sem preço valem 0 mas ficam marcadas');
