@@ -121,7 +121,7 @@ export default function App() {
                 {displayItemName(item, locale)}
               </h2>
               <p className="text-xs text-zinc-500 dark:text-zinc-400">
-                T{item.tier}{item.ench ? `.${item.ench}` : ''} · {item.id}{item.craftable ? ' · ⚒ craftável' : ''}
+                T{item.tier}{item.ench ? `.${item.ench}` : ''} · {item.id}{item.craftable ? ` · ⚒ ${t(locale, 'craftable')}` : ''}
               </p>
             </div>
           </div>
