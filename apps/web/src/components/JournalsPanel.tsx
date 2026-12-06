@@ -51,7 +51,7 @@ export default function JournalsPanel({ locale, premium }: { locale: Locale; pre
       if (sellCity === BEST_SELL_CITY) {
         const fullId = journalFullId(type, tier);
         const best = bestSellCity(prices, [fullId], sellMode, { includeRisky: riskyCities });
-        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(fullId, locale)));
+        if (!best) throw new Error(t(locale, riskyCities ? 'sellBestEmpty' : 'sellBestEmptyRisky').replace('{item}', displayName(fullId, locale)));
         sell = best.city;
         setBestCity(best.city);
       }
