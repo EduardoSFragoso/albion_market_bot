@@ -1,7 +1,11 @@
 import type { Env, Interaction } from './types.ts';
 import { InteractionResponseType, reply } from './common.ts';
 import { readInteractionBody, verifyDiscordSignature } from './discord-security.ts';
+import type { Locale } from './i18n.ts';
+import { t } from './i18n.ts';
 import { ApiError } from './site-api.ts';
+import { getUserLocale } from './settings.ts';
+import { CONFIG_LANG_CUSTOM_ID, cmdConfig, handleConfigSelect } from './config.ts';
 import { cmdCraft } from './craft.ts';
 import { cmdDiarios } from './journals.ts';
 import { cmdEncantamento } from './enchant.ts';
@@ -13,7 +17,9 @@ import { cmdPreco } from './prices.ts';
 import { cmdTransmutar } from './transmute.ts';
 import { followupEdit } from './interaction-followup.ts';
 
-// Dispatcher fino: valida o envelope do Discord e delega cada comando ao seu módulo.
+// Dispatcher fino: valida o envelope do Discord e delega cada comando ao seu
+// módulo. O idioma vem do KV por usuário (via /config) e cai para o idioma do
+// cliente Discord de quem chamou quando não há preferência salva.
 
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<Response> {
@@ -53,35 +59,44 @@ export default {
       });
     }
 
+    // Componentes do painel de configuração (clique no menu de idioma).
+    if (interaction.type === 3 && interaction.data?.custom_id === CONFIG_LANG_CUSTOM_ID) {
+      return handleConfigSelect(env, interaction);
+    }
+
     if (interaction.type === 2 && interaction.data) {
+      const locale = await getUserLocale(env, interaction);
       const options = interaction.data.options;
       try {
         switch (interaction.data.name) {
-          case 'preco': return reply(await cmdPreco(env, options));
-          case 'craft': return reply(await cmdCraft(env, options));
-          case 'diarios': return reply(await cmdDiarios(env, options));
-          case 'encantamento': return reply(await cmdEncantamento(env, options));
-          case 'fundicao': return reply(await cmdFundicao(env, options));
-          case 'faccao': return reply(await cmdFaccao(env, options));
-          case 'lucro': return reply(await cmdLucro(env, options));
-          case 'transmutar': return reply(await cmdTransmutar(env, options));
+          case 'preco': return reply(await cmdPreco(env, options, locale));
+          case 'craft': return reply(await cmdCraft(env, options, locale));
+          case 'diarios': return reply(await cmdDiarios(env, options, locale));
+          case 'encantamento': return reply(await cmdEncantamento(env, options, locale));
+          case 'fundicao': return reply(await cmdFundicao(env, options, locale));
+          case 'faccao': return reply(await cmdFaccao(env, options, locale));
+          case 'lucro': return reply(await cmdLucro(env, options, locale));
+          case 'transmutar': return reply(await cmdTransmutar(env, options, locale));
           case 'oportunidades':
             ctx.waitUntil(
-              cmdOportunidades(env, options)
+              cmdOportunidades(env, options, locale)
                 .then((msg) => followupEdit(interaction, msg))
                 .catch((err) => followupEdit(interaction, {
-                  content: `⚠️ ${err instanceof ApiError ? err.message : 'Erro inesperado — tente novamente.'}`,
+                  content: t(locale, 'common.apiError', {
+                    detail: err instanceof ApiError ? err.message : t(locale, 'bot.unexpectedError'),
+                  }),
                 })),
             );
             return new Response(JSON.stringify({ type: InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE }), {
               headers: { 'content-type': 'application/json' },
             });
+          case 'config': return reply(await cmdConfig(env, interaction));
           default:
-            return reply({ content: `❓ Comando desconhecido: \`/${interaction.data.name}\`.` });
+            return reply({ content: t(locale, 'bot.unknownCommand', { name: interaction.data.name ?? '' }) });
         }
       } catch (err) {
-        const detail = err instanceof ApiError ? err.message : 'Erro inesperado — tente novamente.';
-        return reply({ content: `⚠️ ${detail}` });
+        const detail = err instanceof ApiError ? err.message : t(locale, 'bot.unexpectedError');
+        return reply({ content: t(locale, 'common.apiError', { detail }) });
       }
     }
 

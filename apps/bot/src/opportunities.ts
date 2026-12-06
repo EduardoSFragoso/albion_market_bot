@@ -1,7 +1,10 @@
 import type { Env, InteractionOption, MessageData, RankResponse } from './types.ts';
-import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, D, iconUrl, numOpt, clampInt, pick } from './common.ts';
+import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, numOpt, clampInt, pick } from './common.ts';
+import type { Locale } from './i18n.ts';
+import { t } from './i18n.ts';
 import { siteApi } from './site-api.ts';
-export async function cmdOportunidades(env: Env, options: InteractionOption[] | undefined): Promise<MessageData> {
+export async function cmdOportunidades(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+  const D = DF(locale);
   const tierMin = clampInt(numOpt(options, 'tier_min'), 1, 8, 4);
   const tierMax = clampInt(numOpt(options, 'tier_max'), tierMin, 8, 6);
   const ench = numOpt(options, 'encantamento');
@@ -27,8 +30,7 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
   const entries = data.entries ?? [];
   if (!entries.length) {
     return {
-      content: `⚠️ Nenhuma oportunidade encontrada para T${tierMin}–T${tierMax} agora.` +
-        `\n💡 Dados dependem de scans da comunidade — tente outra faixa de tier.`,
+      content: t(locale, 'oport.none', { a: tierMin, b: tierMax }),
     };
   }
 
@@ -44,12 +46,16 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
   return {
     embeds: [
       {
-        title: '🔎 Oportunidades de craft (Black Market)',
+        title: t(locale, 'oport.title'),
         description,
         color: entries[0].profit > 0 ? COLOR_OK : COLOR_BAD,
         thumbnail: { url: iconUrl(entries[0].itemId, 64) },
         footer: {
-          text: `Compra: cidade mais barata · Venda: Black Market · T${tierMin}–T${tierMax}${ench !== undefined ? ` · encantamento .${ench}` : ''} · detalhe completo no site`,
+          text: t(locale, 'oport.footer', {
+            a: tierMin,
+            b: tierMax,
+            ench: ench !== undefined ? t(locale, 'oport.footerEnch', { ench }) : '',
+          }),
         },
       },
     ],

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Registra os 4 slash commands do bot globalmente na API do Discord.
+// Registra os 10 slash commands do bot globalmente na API do Discord.
 // Node puro (fetch), sem dependências — nada de @albion/core aqui.
 //
 // Credenciais: env DISCORD_BOT_TOKEN e DISCORD_APPLICATION_ID,
@@ -341,6 +341,11 @@ const commands = [
         required: false,
       },
     ],
+  },
+  {
+    name: 'config',
+    description: 'Painel de configurações: escolha o idioma das respostas do bot.',
+    options: [],
   },
 ];
 

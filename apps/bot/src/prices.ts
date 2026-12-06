@@ -1,5 +1,7 @@
 import type { Env, InteractionOption, MessageData, EmbedField, MarketPrice, FlipResult } from './types.ts';
-import { COLOR_INFO, MAIN_CITIES, D, iconUrl, entryName, pick, clamp } from './common.ts';
+import { COLOR_INFO, MAIN_CITIES, DF, iconUrl, entryName, pick, clamp } from './common.ts';
+import type { Locale } from './i18n.ts';
+import { t } from './i18n.ts';
 import { siteApi, resolveItem } from './site-api.ts';
 interface PriceRow {
   city: string;
@@ -22,30 +24,31 @@ function toRows(prices: MarketPrice[], itemId: string, quality: number): PriceRo
   );
 }
 
-export async function cmdPreco(env: Env, options: InteractionOption[] | undefined): Promise<MessageData> {
+export async function cmdPreco(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+  const D = DF(locale);
   const text = pick(options, 'item');
-  if (!text) return { content: '❌ Informe o item (ex.: `Fonte da Cidade` ou `T4_BAG`).' };
+  if (!text) return { content: t(locale, 'common.missingItem', { example: 'Fonte da Cidade' }) };
 
   const quality = clamp(Number(pick(options, 'qualidade') ?? 1) || 1, 1, 5);
-  const found = await resolveItem(env, text);
+  const found = await resolveItem(env, text, locale);
   if (!found) {
     return {
-      content: `❌ Nenhum item encontrado para **${text}**.\n💡 Tente outro termo (PT ou EN) ou o id exato, como \`T4_BAG\`.`,
+      content: t(locale, 'common.notFound', { q: text, example: 'T4_BAG' }),
     };
   }
   const id = found.id;
-  const name = entryName(found.entry, id);
+  const name = entryName(found.entry, id, locale);
 
   const { prices } = await siteApi<{ prices: MarketPrice[] }>(env, 'prices', {
     items: id,
     qualities: String(quality),
-  });
+  }, locale);
   const rows = toRows(prices, id, quality).filter(
     (r) => r.sellPriceMin > 0 || r.buyPriceMax > 0,
   );
   if (!rows.length) {
     return {
-      content: `⚠️ Sem dados de mercado para **${name}** (qualidade ${quality}) no momento.`,
+      content: t(locale, 'preco.noMarket', { name, q: quality }),
     };
   }
 
@@ -55,7 +58,7 @@ export async function cmdPreco(env: Env, options: InteractionOption[] | undefine
   // Vocabulário = ação do usuário. "Comprar agora" é a menor OFERTA (sell_price_min);
   // "Vender agora" é o maior LANCE vivo (buy_price_max) — era isso que os antigos
   // rótulos "Vender por"/"Comprar por" embaralhavam.
-  const header = 'Cidade       | Comprar agora | Vender agora';
+  const header = t(locale, 'preco.header');
   const lines = rows.map((r) => {
     const city = r.city.padEnd(14, ' ');
     const buy = r.sellPriceMin > 0 ? D(r.sellPriceMin).padStart(10, ' ') : '        —  ';
@@ -69,15 +72,15 @@ export async function cmdPreco(env: Env, options: InteractionOption[] | undefine
   const fields: EmbedField[] = [];
   if (cheapest || bestSell) {
     fields.push({
-      name: '⚡ Resumo',
+      name: t(locale, 'preco.summary'),
       value: [
-        cheapest ? `🛒 Comprar agora: **${cheapest.city}** (${D(cheapest.sellPriceMin)})` : null,
-        bestSell ? `💰 Vender agora: **${bestSell.city}** (${D(bestSell.buyPriceMax)})` : null,
+        cheapest ? t(locale, 'preco.summaryBuy', { city: cheapest.city, price: D(cheapest.sellPriceMin) }) : null,
+        bestSell ? t(locale, 'preco.summarySell', { city: bestSell.city, price: D(bestSell.buyPriceMax) }) : null,
       ].filter(Boolean).join('\n'),
     });
   }
   fields.push({
-    name: 'Preços por cidade',
+    name: t(locale, 'preco.perCity'),
     value: `\`\`\`\n${header}\n${'─'.repeat(header.length)}\n${lines.join('\n')}\n\`\`\``,
   });
 
@@ -87,31 +90,36 @@ export async function cmdPreco(env: Env, options: InteractionOption[] | undefine
       env,
       'flip',
       { item: id },
+      locale,
     );
     if (best) {
       const sinal = best.profitPerUnit > 0 ? '+' : '';
       fields.push({
-        name: '🚚 Melhor rota',
-        value:
-          `Compre em **${best.buyCity}** (instantâneo), venda em **${best.sellCity}** (por ordem) ` +
-          `(${sinal}${D(best.profitPerUnit)} lucro/unid., ${D(best.profitPct * 100, 1)}%)`,
+        name: t(locale, 'preco.route'),
+        value: t(locale, 'preco.routeValue', {
+          buy: best.buyCity,
+          sell: best.sellCity,
+          sign: sinal,
+          profit: D(best.profitPerUnit),
+          pct: D(best.profitPct * 100, 1),
+        }),
       });
     } else {
-      fields.push({ name: '🚚 Melhor rota', value: 'Sem rota lucrativa detectada.' });
+      fields.push({ name: t(locale, 'preco.route'), value: t(locale, 'preco.noRoute') });
     }
-  } catch (err) {
+  } catch {
     // rota é bônus: se falhar, não derruba o comando inteiro
-    fields.push({ name: '🚚 Melhor rota', value: '⚠️ Não foi possível calcular a rota agora.' });
+    fields.push({ name: t(locale, 'preco.route'), value: t(locale, 'preco.routeError') });
   }
 
   return {
     embeds: [
       {
-        title: `${name} — preços`,
+        title: t(locale, 'preco.title', { name }),
         color: COLOR_INFO,
         thumbnail: { url: iconUrl(id, 64) },
         fields,
-        footer: { text: `Comprar agora = menor oferta (instantâneo) · Vender agora = maior lance (instantâneo) · Rota: compra instantânea → venda em ordem · Qualidade ${quality}` },
+        footer: { text: t(locale, 'preco.footer', { q: quality }) },
       },
     ],
   };

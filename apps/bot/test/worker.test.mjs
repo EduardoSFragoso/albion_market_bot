@@ -97,7 +97,7 @@ test('preco responde sincronamente com resumo por cidade e melhor rota', async (
   assert.equal(response.status, 200);
   assert.equal(message.type, 4);
   assert.deepEqual(calls.map((url) => url.pathname.split('/').at(-1)), ['search', 'prices', 'flip']);
-  assert.equal(message.data.embeds[0].title, 'T4_BAG — preços');
+  assert.equal(message.data.embeds[0].title, 'Bolsa — preços');
   assert.match(message.data.embeds[0].fields[0].value, /Thetford/);
   assert.match(message.data.embeds[0].fields[0].value, /Fort Sterling/);
   assert.equal(message.data.embeds[0].fields.at(-1).name, '🚚 Melhor rota');
@@ -535,4 +535,121 @@ test('faccao ranqueia itens por prata/1.000 Favor com a SE como referência', as
   assert.match(fields[1].name, /❌ /);
   assert.match(message.data.embeds[0].fields.at(-2).name, /Energia Engarrafada/);
   assert.match(message.data.embeds[0].fields.at(-1).name, /Sem preço/);
+});
+
+// ---------- /config (painel de idioma) ----------
+
+function kvMock(initial = {}) {
+  const store = new Map(Object.entries(initial));
+  return {
+    store,
+    binding: {
+      get: async (key) => store.get(key),
+      put: async (key, value) => { store.set(key, value); },
+    },
+  };
+}
+
+test('config mostra painel ephemeral com menu de idioma no idioma do Discord', async () => {
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    locale: 'en-US',
+    member: { user: { id: 'u1' } },
+    data: { id: 'c-cfg', name: 'config', options: [] },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(message.type, 4);
+  assert.equal(message.data.flags, 64); // ephemeral
+  assert.equal(message.data.embeds[0].title, '⚙️ Settings');
+  const select = message.data.components[0].components[0];
+  assert.equal(select.custom_id, 'config:lang');
+  assert.deepEqual(select.options.map((o) => o.value), ['pt', 'en']);
+  assert.equal(select.options.find((o) => o.value === 'en').default, true);
+});
+
+test('escolher idioma no menu salva no KV e re-renderiza o painel', async () => {
+  const kv = kvMock();
+  const envWithKv = { ...env, USER_SETTINGS: kv.binding };
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 3,
+    locale: 'pt-BR',
+    member: { user: { id: 'u1' } },
+    data: { id: 'comp-1', custom_id: 'config:lang', component_type: 3, values: ['en'] },
+  }), envWithKv, ctx);
+  const message = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(message.type, 7); // UPDATE_MESSAGE: o painel se re-renderiza
+  assert.equal(kv.store.get('lang:u1'), 'en');
+  assert.equal(message.data.embeds[0].title, '⚙️ Settings');
+  assert.match(message.data.embeds[0].description, /Language changed to \*\*English \(US\)\*\*/);
+  assert.equal(message.data.flags, 64);
+  assert.equal(message.data.components[0].components[0].options.find((o) => o.value === 'en').default, true);
+});
+
+test('preferência salva vale para todos os comandos (/preco em inglês)', async (t) => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [{ id: 'T4_BAG', en: 'Bag', pt: 'Bolsa', tier: 4, ench: 0, cat: 'bag', craftable: 1 }] });
+    }
+    if (url.pathname.endsWith('/api/prices')) {
+      return Response.json({ prices: [
+        { item_id: 'T4_BAG', city: 'Thetford', quality: 1, sell_price_min: 1000, buy_price_max: 700 },
+      ] });
+    }
+    if (url.pathname.endsWith('/api/flip')) {
+      return Response.json({ best: null });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+  const kv = kvMock({ 'lang:u1': 'en' });
+  const envWithKv = { ...env, USER_SETTINGS: kv.binding };
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    member: { user: { id: 'u1' } },
+    data: { id: 'c-preco-en', name: 'preco', options: [{ name: 'item', value: 'Bolsa', type: 3 }] },
+  }), envWithKv, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.equal(message.data.embeds[0].title, 'Bag — prices');
+  assert.match(message.data.embeds[0].footer.text, /Quality 1/);
+  assert.match(message.data.embeds[0].fields[0].value, /1,000/); // formato en-US
+});
+
+test('sem preferência e sem KV, o comando cai no idioma do Discord', async (t) => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [{ id: 'T4_BAG', en: 'Bag', pt: 'Bolsa', tier: 4, ench: 0, cat: 'bag', craftable: 1 }] });
+    }
+    if (url.pathname.endsWith('/api/prices')) {
+      return Response.json({ prices: [
+        { item_id: 'T4_BAG', city: 'Thetford', quality: 1, sell_price_min: 1000, buy_price_max: 700 },
+      ] });
+    }
+    if (url.pathname.endsWith('/api/flip')) {
+      return Response.json({ best: null });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    locale: 'en-US',
+    data: { id: 'c-preco-fb', name: 'preco', options: [{ name: 'item', value: 'Bolsa', type: 3 }] },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.equal(message.data.embeds[0].title, 'Bag — prices');
 });
