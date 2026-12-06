@@ -52,7 +52,7 @@ export default function FoundryPanel({ locale, premium }: { locale: Locale; prem
       let sell = sellCity;
       if (sellCity === BEST_SELL_CITY) {
         const best = bestSellCity(prices, [targetId], sellMode, { includeRisky: riskyCities });
-        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(targetId, locale)));
+        if (!best) throw new Error(t(locale, riskyCities ? 'sellBestEmpty' : 'sellBestEmptyRisky').replace('{item}', displayName(targetId, locale)));
         sell = best.city;
         setBestCity(best.city);
       }

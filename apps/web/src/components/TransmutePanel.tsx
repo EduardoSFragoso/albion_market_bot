@@ -56,7 +56,7 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
       let sell = sellCity;
       if (sellCity === BEST_SELL_CITY) {
         const best = bestSellCity(prices, [plan.targetId], sellMode, { includeRisky: riskyCities });
-        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(plan.targetId, locale)));
+        if (!best) throw new Error(t(locale, riskyCities ? 'sellBestEmpty' : 'sellBestEmptyRisky').replace('{item}', displayName(plan.targetId, locale)));
         sell = best.city;
         setBestCity(best.city);
       }

@@ -54,7 +54,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
         const { prices } = await api.prices(item.id);
         const best = bestSellCity(prices, [item.id], 'instant', { includeRisky: riskyCities });
         if (!alive) return;
-        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayItemName(item, locale)));
+        if (!best) throw new Error(t(locale, riskyCities ? 'sellBestEmpty' : 'sellBestEmptyRisky').replace('{item}', displayItemName(item, locale)));
         sell = best.city;
         setBestCity(best.city);
       } else {

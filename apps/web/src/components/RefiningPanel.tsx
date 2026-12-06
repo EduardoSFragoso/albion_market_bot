@@ -59,7 +59,7 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
       if (sellCity === BEST_SELL_CITY) {
         const { prices } = await api.prices(item);
         const best = bestSellCity(prices, [item], 'instant', { includeRisky: riskyCities });
-        if (!best) throw new Error(t(locale, 'sellBestEmpty').replace('{item}', displayName(item, locale)));
+        if (!best) throw new Error(t(locale, riskyCities ? 'sellBestEmpty' : 'sellBestEmptyRisky').replace('{item}', displayName(item, locale)));
         sell = best.city;
         setBestCity(best.city);
       }
