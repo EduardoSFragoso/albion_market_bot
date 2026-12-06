@@ -1,0 +1,86 @@
+# Runbook de deploy / atualização em produção
+
+Passos para subir uma atualização depois de um merge na `main`. Nada é
+automático: o deploy é manual do mantenedor. Os passos 3 (API do site) e 4
+(bot) são independentes, mas **a ordem importa quando os dois mudaram**: a API
+do site primeiro, porque o bot a consome em produção.
+
+## 1. Atualizar o repositório
+
+```
+git checkout main
+git pull
+```
+
+## 2. Registrar os comandos do bot no Discord
+
+**Rodar sempre que um PR mudar `apps/bot/scripts/register-commands.mjs`**
+(comando novo, opção nova, descrição). O PUT substitui a lista inteira — os
+comandos antigos saem e os novos entram de uma vez:
+
+```
+npm run bot:register
+```
+
+- Lê `DISCORD_BOT_TOKEN` e `DISCORD_APPLICATION_ID` de `apps/bot/.dev.vars`
+  (ou do ambiente). O arquivo não existe por padrão (é gitignored); criá-lo a
+  partir de `apps/bot/.dev.vars.example` quando preciso.
+- **Cache do cliente do Discord:** os comandos são globais e o cliente pode
+  demorar (até ~1h) para mostrar a lista nova. `Ctrl+R` no Discord acelera.
+- Se o token foi RESETADO no Developer Portal, atualizar também o secret em
+  produção (`apps/bot`: `npx wrangler secret put DISCORD_BOT_TOKEN`) — o
+  followup do `/oportunidades` usa o token do Worker.
+
+## 3. Site + API (Cloudflare Pages)
+
+**Rodar sempre que um PR tocar `apps/web/`** (funções da API ou interface):
+
+```
+npm run build:web
+cd apps/web
+npx wrangler pages deploy dist
+```
+
+- O aviso "chunks larger than 1600 kB" do Vite é esperado (índices de itens
+  gerados são pesados) e não impede nada.
+- Verificar o healthcheck depois: `https://albion-market-web.pages.dev/api/`
+  deve listar todos os endpoints vigentes.
+
+## 4. Bot (Worker)
+
+**Rodar sempre que um PR tocar `apps/bot/src/`**:
+
+```
+cd apps/bot
+npm run deploy
+```
+
+- O bot é HTTP puro (sem gateway): ele nunca aparece "online" no Discord —
+  isso é normal e não indica nada.
+- O que o Worker usa do Discord é a assinatura Ed25519 (public key, já em
+  `wrangler.toml`) e o token para o followup do `/oportunidades` (secret).
+
+## 5. Rate limiter (Worker interno)
+
+Só quando um PR tocar `apps/api-limiter/` (raro):
+
+```
+cd apps/api-limiter
+npm run deploy
+```
+
+## 6. Verificação pós-deploy
+
+- Healthcheck da API: `curl https://albion-market-web.pages.dev/api/`
+- Logs ao vivo do bot: `cd apps/bot && npx wrangler tail --format pretty`
+  (usar um comando no Discord e ver a interação chegar)
+- Última versão publicada: `cd apps/bot && npx wrangler deployments list`
+- Testar no Discord os comandos tocados pelo update.
+
+## Deploy NÃO é deste runbook
+
+- `npm run build:data` (regenerar dados dos dumps) — só quando os dumps do
+  jogo atualizarem; requer rede e os artefatos derivados entram no MESMO
+  commit da mudança.
+- Segredos em produção (`wrangler secret put`) — só quando um segredo mudar;
+  nunca commitar `.dev.vars`.
