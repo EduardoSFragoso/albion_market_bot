@@ -5,7 +5,8 @@ automático: o deploy é manual do mantenedor. Os passos 3 (API do site) e 4
 (bot) são independentes, mas **a ordem importa quando os dois mudaram**: a API
 do site primeiro, porque o bot a consome em produção. (O PR da multi-região,
 por exemplo, exigiu site + bot + `npm run bot:register`, pela nova descrição
-do `/config`.)
+do `/config`; o PR seguinte, do rodapé de região + best buy city, exigiu site
++ bot + `bot:register` de novo — choices novas no `/craft`.)
 
 ## 1. Atualizar o repositório
 

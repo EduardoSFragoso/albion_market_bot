@@ -10,7 +10,7 @@ import {
   fetchPrices, fetchHistory, fetchGold, searchItems, getItem, getRecipe, expandRecipeTree, recipeOptions,
   calcCraft, calcRefining, calcBestFlip, cheapestCityFor, rankOpportunities, compareEnchants, enchantFamilyIds, MAIN_CITIES,
   RANK_GROUPS, rankGroupPredicate,
-  bestSellCity, calcJournal, journalPriceIds, getJournalType,
+  bestSellCity, safeBuyCities, calcJournal, journalPriceIds, getJournalType,
   planTransmute, calcTransmute, calcFoundry, foundryPriceIds, getFoundryItem,
   calcFaction, factionPriceIds,
 } from '@albion/core';
@@ -177,14 +177,16 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (!item) return bad('unknown item', 404);
       if (!recipe) return json({ item, recipe: null, error: 'no-recipe' });
 
-      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
-      // sellCity aceita 'best' (melhor cidade de venda; Caerleon/Black Market
-      // ficam fora salvo risky=1) ou qualquer MAIN_CITIES.
+      const buyCityParam = url.searchParams.get('buyCity') || 'Caerleon';
+      // buyCity aceita 'best' (eleição da cidade com menor custo total de
+      // materiais; Caerleon/Black Market ficam fora salvo risky=1) ou qualquer
+      // MAIN_CITIES. sellCity aceita 'best' (melhor cidade de venda; mesmo
+      // check de risco) ou qualquer MAIN_CITIES.
       const sellCityParam = url.searchParams.get('sellCity') || 'Black Market';
       const sellCityBest = sellCityParam === 'best';
       if (!sellCityBest && !isMainCity(sellCityParam)) return bad('invalid city');
       const risky = url.searchParams.get('risky') === '1';
-      if (!isMainCity(buyCity)) return bad('invalid city');
+      if (buyCityParam !== 'best' && !isMainCity(buyCityParam)) return bad('invalid city');
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
       const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
       const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
@@ -196,7 +198,12 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [itemId], 'instant', { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const result = calcCraft({ itemId, recipe, prices, buyCity, sellCity, settings: { rrr, buyMode, salesTaxPct, setupFeePct } });
+      const buyCandidates = buyCityParam === 'best' ? safeBuyCities([...MAIN_CITIES], risky) : [buyCityParam];
+      const { city: buyCity, result } = resolveBuyCity(
+        buyCandidates,
+        (city) => calcCraft({ itemId, recipe, prices, buyCity: city, sellCity, settings: { rrr, buyMode, salesTaxPct, setupFeePct } }),
+        (r) => r.totalCost,
+      );
       const selectedRecipe = result.selectedRecipe ?? recipe;
       const displayRecipe = {
         ...selectedRecipe,
@@ -216,11 +223,12 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       }
       if (!recipe) return json({ server, item, recipe: null, error: 'no-recipe' });
 
-      const buyCity = url.searchParams.get('buyCity') || 'Caerleon';
+      const buyCityParam = url.searchParams.get('buyCity') || 'Caerleon';
       const sellCityParam = url.searchParams.get('sellCity') || 'Black Market';
       const sellCityBest = sellCityParam === 'best';
       const refineCity = url.searchParams.get('refineCity') || 'Thetford';
-      if (!isMainCity(buyCity) || !isMainCity(refineCity)) return bad('invalid city');
+      if (buyCityParam !== 'best' && !isMainCity(buyCityParam)) return bad('invalid city');
+      if (!isMainCity(refineCity)) return bad('invalid city');
       if (!sellCityBest && !isMainCity(sellCityParam)) return bad('invalid city');
       const risky = url.searchParams.get('risky') === '1';
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
@@ -234,10 +242,15 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [itemId], 'instant', { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const result = calcRefining({
-        itemId, recipe, prices, buyCity, sellCity,
-        settings: { rrr, buyMode, salesTaxPct, setupFeePct }, stationFeePerAction,
-      });
+      const buyCandidates = buyCityParam === 'best' ? safeBuyCities([...MAIN_CITIES], risky) : [buyCityParam];
+      const { city: buyCity, result } = resolveBuyCity(
+        buyCandidates,
+        (city) => calcRefining({
+          itemId, recipe, prices, buyCity: city, sellCity,
+          settings: { rrr, buyMode, salesTaxPct, setupFeePct }, stationFeePerAction,
+        }),
+        (r) => r.totalCost,
+      );
       const selectedRecipe = result.selectedRecipe ?? recipe;
       const displayRecipe = { ...selectedRecipe, resources: expandRecipeTree(itemId, 4, selectedRecipe) };
       if (!result.ok) return json({ server, item, recipe: displayRecipe, result });
@@ -311,7 +324,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [fullId], sellMode, { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const buyCandidates = buyCityParam ? [buyCityParam] : [...MAIN_CITIES];
+      // eleição da cidade de compra usa o mesmo check de risco da venda:
+      // Caerleon/Black Market fora salvo risky=1 (safeBuyCities).
+      const buyCandidates = buyCityParam ? [buyCityParam] : safeBuyCities([...MAIN_CITIES], risky);
       const { city: buyCity, result } = resolveBuyCity(
         buyCandidates,
         (city) => calcJournal({
@@ -352,7 +367,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [plan.targetId], sellMode, { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const buyCandidates = buyCityParam ? [buyCityParam] : [...MAIN_CITIES];
+      // eleição da cidade de compra usa o mesmo check de risco da venda:
+      // Caerleon/Black Market fora salvo risky=1 (safeBuyCities).
+      const buyCandidates = buyCityParam ? [buyCityParam] : safeBuyCities([...MAIN_CITIES], risky);
       const { city: buyCity, result } = resolveBuyCity(
         buyCandidates,
         (city) => calcTransmute({
@@ -386,7 +403,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         ? bestSellCity(prices, [targetId], sellMode, { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
-      const buyCandidates = buyCityParam ? [buyCityParam] : [...MAIN_CITIES];
+      // eleição da cidade de compra usa o mesmo check de risco da venda:
+      // Caerleon/Black Market fora salvo risky=1 (safeBuyCities).
+      const buyCandidates = buyCityParam ? [buyCityParam] : safeBuyCities([...MAIN_CITIES], risky);
       const { city: buyCity, result } = resolveBuyCity(
         buyCandidates,
         (city) => calcFoundry({

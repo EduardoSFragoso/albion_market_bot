@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { displayName, resourceReturnRateWithFocus, bestSellCity } from '@albion/core';
 import { api, type CraftResponse } from '../api';
 import { usePersistedState } from '../usePersistedState';
-import { BEST_SELL_CITY } from '../bestSell';
+import { BEST_SELL_CITY, BEST_BUY_CITY } from '../bestSell';
 
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -32,6 +32,7 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [bestCity, setBestCity] = useState<string | null>(null);
+  const [bestBuyCity, setBestBuyCity] = useState<string | null>(null);
   const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
 
   const family = FAMILIES.find((candidate) => candidate.key === familyKey) ?? FAMILIES[0];
@@ -66,8 +67,10 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
       const next = await api.refine({
         item, buyCity, sellCity: sell, refineCity, rrr, buyMode,
         salesTax: tax, setupFee: fee, stationFee,
+        risky: buyCity === BEST_BUY_CITY ? riskyCities : undefined,
       });
       setData(next);
+      setBestBuyCity(next.buyCity ?? null);
     } catch (cause) {
       setData(null);
       setError(String((cause as Error)?.message ?? cause));
@@ -109,7 +112,17 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
           <label><span className={labelClass}>{t(locale, 'buyMaterialsIn')}</span>
             <select className={selectClass} value={buyCity} onChange={(event) => setBuyCity(event.target.value)}>
               {CITIES.map((city) => <option key={city}>{city}</option>)}
+              <option value={BEST_BUY_CITY}>{t(locale, 'buyBestCity')}</option>
             </select>
+            {buyCity === BEST_BUY_CITY && bestBuyCity && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestBuyCity}</p>
+            )}
+            {buyCity === BEST_BUY_CITY && (
+              <label className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+                <input type="checkbox" checked={riskyCities} onChange={(event) => setRiskyCities(event.target.checked)} className="accent-amber-500" />
+                {t(locale, 'sellBestRisky')}
+              </label>
+            )}
           </label>
           <label><span className={labelClass}>{t(locale, 'sellItemAt')}</span>
             <select className={selectClass} value={sellCity} onChange={(event) => setSellCity(event.target.value)}>

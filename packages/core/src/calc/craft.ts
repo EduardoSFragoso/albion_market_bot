@@ -58,6 +58,20 @@ export interface BestSellCity {
 export const RISKY_SELL_CITIES = ['Caerleon', 'Black Market'] as const;
 
 /**
+ * Candidate cities for a "best buy city" election (buyCity=best on /api/craft
+ * and /api/refine, and the auto-election on /api/journals, /api/transmute and
+ * /api/foundry). Same PvP-risk rule as bestSellCity — Caerleon stays out unless
+ * includeRisky — except Black Market, which NEVER qualifies for buying: the
+ * market only pays for items, it has no sell offers to buy from (same rule as
+ * cheapestCityFor and calcCraft's fallback, which always skip it on the buy side).
+ */
+export function safeBuyCities(cities: readonly string[], includeRisky: boolean): string[] {
+  const blocked = new Set<string>(RISKY_SELL_CITIES);
+  if (includeRisky) blocked.delete('Caerleon');
+  return cities.filter((c) => !blocked.has(c));
+}
+
+/**
  * Best city to sell an output item, chosen over price rows the caller already
  * fetched (pass all MAIN_CITIES). Same sell-side semantics as the calculators:
  * instant = sell into the highest buy order, order = sell at the lowest ask.
