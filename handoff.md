@@ -47,7 +47,8 @@ mesma alteração** que mudar algo estrutural (regra do [AGENTS.md](AGENTS.md)).
 
 ## 1. Visão geral
 
-Toolkit de mercado do Albion Online para as Américas (server `west`): site com
+Toolkit de mercado do Albion Online (multi-região: `west` Américas, `europe`
+Europa, `east` Ásia — seletor no site e no painel /config do bot): site com
 calculadoras + bot do Discord, pareados, ambos consultando o mesmo backend.
 
 ```
@@ -93,8 +94,8 @@ apps/bot/                 Worker puro (sem SDK): Ed25519 + comandos /preco /craf
   src/worker.ts           verificação de assinatura com janela temporal de ±5 min, PING, handlers; /oportunidades usa DEFERRED (type 5) + followup via webhook da interação; interações de COMPONENTE (type 3, painel /config) atualizam a própria mensagem (type 7)
                           Comandos com opções ENXUTAS de propósito: cidade de compra/quantidade/taxa/encantamento ficam no site — na API, buyCity ausente elege a cidade mais barata automaticamente e sellCity padrão é `best` (journals/transmutar)
   src/i18n.ts             dicionário PT/EN do bot (independente do i18n.ts do site); t(locale, key, vars) com placeholders {nome} + rótulos de domínio (journals/recursos/foundry)
-  src/settings.ts         idioma por usuário em Workers KV (binding opcional USER_SETTINGS, chave `lang:<userId>`); sem preferência, cai no `locale` do Discord de quem chamou
-  src/config.ts           painel /config ephemeral (estilo bots de notificação): menu de seleção de idioma que persiste e re-renderiza
+  src/settings.ts         idioma e região por usuário em Workers KV (binding opcional USER_SETTINGS, chaves `lang:<userId>` e `region:<userId>`); sem preferência, cai no `locale` do Discord / `west`
+  src/config.ts           painel /config ephemeral (estilo bots de notificação): 2 ActionRows — idioma (`custom_id: config:lang`) e região de mercado (`custom_id: config:region`) — persistem e re-renderizam
   scripts/register-commands.mjs   registra os 10 comandos (PUT /applications/<id>/commands)
 desktop-client/           app pessoal Windows (Go + Wails + Svelte): captura passiva, dump local de ordens e preferências de envio ao AODP
 docs/                     auditoria-infra.md, configuracao-repositorio.md, auditoria-catalogo-2026-11-27.md, scan-daemon.md (guia; execução manual)
@@ -155,6 +156,8 @@ Respostas JSON com `content-type`, CORS `*`,
 
 Importante na 4a: parâmetros **ausentes/empty → default do endpoint** (helper `num` trata `null`/`''` explicitamente — `Number(null)=0` já enganou uma vez: `/api/rank` primeira versão capava o universo em 1 item). Erros: `{ error: string }` com status 400/404/429/502/503 (nunca stack trace). Respostas 429/503 usam `Cache-Control: no-store`; o restante mantém cache público de 60s.
 
+**Multi-região (2026-12):** todo endpoint `/api/*` (exceto `/api/search`, cujo índice de itens é igual em toda região) aceita `?server=west|east|europe` — allowlist (`AODP_SERVERS`/`isAodpServer` no topo de `functions/api/[[route]].ts`), default `env.AODP_SERVER ?? 'west'`, valor inválido → 400 `bad('invalid server')`. O `server` vai direto ao core (`fetchPrices` etc.), cujo cache já inclui o server na chave. O site guarda a região em localStorage (`vibe-market:region`) e injeta `server=` em todas as chamadas; o bot resolve `getUserRegion` (KV `region:<userId>`) no dispatcher e cada handler passa `server: region`. Cidades são idênticas entre regiões; a qualidade dos dados em Europe/East depende dos scans da comunidade — dado ausente aparece explicitamente ("sem preço"), nunca custo 0.
+
 Antes do dispatch, a Function exige `CF-Connecting-IP` e consulta o Service Binding
 `API_LIMITER`; `X-Forwarded-For` não é usado. Sem IP/limitador ou se o serviço falhar,
 responde 503 (fail-closed). O Worker interno usa Rate Limiting binding (60 unidades por
@@ -201,7 +204,8 @@ e qualidade; `/rank` aceita até quatro encantamentos entre 0 e 3.
 - Assinatura Ed25519 via WebCrypto sobre `timestamp + body` raw; sem/ruim assinatura → 401. Nunca desativar.
 - O timestamp assinado precisa estar dentro de ±5 minutos do relógio do Worker; sincronização do relógio faz parte da validação do endpoint.
 - PING (`type:1`) → `{ type: 1 }`. `/preco`, `/craft`, `/lucro`, `/encantamento` respondem type 4 síncronos. **`/oportunidades` é DEFERRED** (type 5 imediato; o scan pode passar dos 3s do Discord) e edita a resposta via `PATCH /webhooks/<app_id>/<interaction_token>/messages/@original` — usa só o token da interação, sem bot token. Novos comandos demorados devem seguir esse padrão.
-- **Idioma das respostas (2026-12):** o dispatcher resolve o locale UMA vez por interação (`getUserLocale`: KV `lang:<userId>` → senão `locale` do Discord) e passa para todos os handlers; strings vivem em `src/i18n.ts` (PT/EN) e números usam `DF(locale)` (pt-BR × en-US). `/config` abre painel ephemeral com menu de idioma (`custom_id: config:lang`); o clique chega como interação type 3 e responde **type 7** (UPDATE_MESSAGE) re-renderizando o painel com a confirmação. O binding KV `USER_SETTINGS` é OPCIONAL: sem ele (ou em dev/teste) o bot funciona e cai no idioma do Discord — para ativar em produção, criar o namespace (`wrangler kv namespace create USER_SETTINGS` em apps/bot) e descomentar o bloco `[[kv_namespaces]]` no wrangler.toml. Nomes de comando continuam em PT para todo mundo (registro global único).
+- **Idioma das respostas (2026-12):** o dispatcher resolve o locale UMA vez por interação (`getUserLocale`: KV `lang:<userId>` → senão `locale` do Discord) e passa para todos os handlers; strings vivem em `src/i18n.ts` (PT/EN) e números usam `DF(locale)` (pt-BR × en-US). O binding KV `USER_SETTINGS` é OPCIONAL: sem ele (ou em dev/teste) o bot funciona e cai nos defaults. Nomes de comando continuam em PT para todo mundo (registro global único).
+- **Região de mercado (2026-12):** o dispatcher também resolve `getUserRegion` (KV `region:<userId>`, default `west`) e passa como 4º argumento a todos os handlers de comando; cada `siteApi(...)` inclui `server: region`. `/config` abre painel ephemeral com **2 ActionRows**: idioma (`config:lang`) e região (`config:region`, opções 🌎 west / 🌍 europe / 🌏 east). Cliques chegam como interação type 3 e respondem **type 7** (UPDATE_MESSAGE) re-renderizando o painel com a confirmação no idioma efetivo do usuário. Armadilha: a confirmação usa o LABEL da opção (ex. `🌍 Europe`), não o valor cru.
 - **Localização da UI dos comandos (2026-12):** `register-commands.mjs` registra `name_localizations`/`description_localizations` em `en-US`/`en-GB` (nomes `/price`, `/journals` etc., descrições e choices — o default continua PT). O Discord mostra pelo idioma do CLIENTE; a interação sempre chega com os nomes default, então o worker não muda. A preferência do `/config` NÃO afeta a lista de comandos (limitação da plataforma — mesmo comportamento do FreeStuff). Nomes de item nas respostas: todo handler usa `entryName`/locale — nunca `e.pt || e.en` hardcoded (armadilha já queimada no /oportunidades e no plano de compra do /encantamento).
 - **Nomes de item:** `resolveItem` devolve `{ id, entry }` (entry do `/api/search`); títulos e menções usam `entryName` no idioma do usuário. Corrigido em 2026-12: antes o entry se perdia e o bot exibia o ID cru nos títulos de itens buscados por nome.
 - Nomes de item aceitam sufixo de encantamento (`.1`, `@2`) — resolvidos por `/api/search`.

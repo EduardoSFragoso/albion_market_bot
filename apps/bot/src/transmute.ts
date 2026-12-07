@@ -1,4 +1,5 @@
 import type { Env, InteractionOption, MessageData, EmbedField, TransmuteResponse } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, withEnchSuffix, pick, numOpt, clampInt } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t, labelFor, RESOURCE_LABELS } from './i18n.ts';
@@ -7,7 +8,7 @@ import { ApiError, siteApi, nameResolver } from './site-api.ts';
 // Transmutação de recursos: caminho mais barato por Dijkstra (mesma regra da
 // aba Transmutação do site), taxa da estação do dono em % por cima da base.
 
-export async function cmdTransmutar(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdTransmutar(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const resource = pick(options, 'recurso') ?? 'ore';
   const fromTier = clampInt(numOpt(options, 'tier_de'), 4, 8, 5);
@@ -25,6 +26,7 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
       fromTier: String(fromTier),
       toTier: String(toTier),
       sellCity: sellCityParam,
+      server: region,
       ...(sellCityIsBest && risky ? { risky: '1' } : {}),
     }, locale);
   } catch (err) {

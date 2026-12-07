@@ -1,9 +1,10 @@
 import type { Env, InteractionOption, MessageData, RankResponse } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, numOpt, clampInt, pick } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t } from './i18n.ts';
 import { siteApi } from './site-api.ts';
-export async function cmdOportunidades(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdOportunidades(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const tierMin = clampInt(numOpt(options, 'tier_min'), 1, 8, 4);
   const tierMax = clampInt(numOpt(options, 'tier_max'), tierMin, 8, 6);
@@ -25,7 +26,7 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
   };
   if (ench !== undefined) params.enchants = String(clampInt(ench, 0, 3, 0));
 
-  const data = await siteApi<RankResponse>(env, 'rank', params);
+  const data = await siteApi<RankResponse>(env, 'rank', { ...params, server: region });
   if (data.error) return { content: `⚠️ ${data.error}` };
   const entries = data.entries ?? [];
   if (!entries.length) {

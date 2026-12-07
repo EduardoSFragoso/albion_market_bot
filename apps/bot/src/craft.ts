@@ -1,9 +1,10 @@
 import type { Env, InteractionOption, MessageData, EmbedField, ItemIndexEntry, CraftResult } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, withEnchSuffix, entryName, pick, clamp } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t } from './i18n.ts';
 import { ApiError, siteApi, resolveItem, nameResolver } from './site-api.ts';
-export async function cmdCraft(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdCraft(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const text = pick(options, 'item');
   if (!text) return { content: t(locale, 'common.missingItem', { example: 'Fonte da Cidade' }) };
@@ -38,6 +39,7 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
       item: id,
       buyCity,
       sellCity: sellCityParam,
+      server: region,
       ...(sellCityIsBest && risky ? { risky: '1' } : {}),
       rrr: String(rrr),
     }, locale);

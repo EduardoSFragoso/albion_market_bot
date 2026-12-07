@@ -4,8 +4,8 @@ import { readInteractionBody, verifyDiscordSignature } from './discord-security.
 import type { Locale } from './i18n.ts';
 import { t } from './i18n.ts';
 import { ApiError } from './site-api.ts';
-import { getUserLocale } from './settings.ts';
-import { CONFIG_LANG_CUSTOM_ID, cmdConfig, handleConfigSelect } from './config.ts';
+import { getUserLocale, getUserRegion } from './settings.ts';
+import { CONFIG_LANG_CUSTOM_ID, CONFIG_REGION_CUSTOM_ID, cmdConfig, handleConfigSelect } from './config.ts';
 import { cmdCraft } from './craft.ts';
 import { cmdDiarios } from './journals.ts';
 import { cmdEncantamento } from './enchant.ts';
@@ -18,8 +18,8 @@ import { cmdTransmutar } from './transmute.ts';
 import { followupEdit } from './interaction-followup.ts';
 
 // Dispatcher fino: valida o envelope do Discord e delega cada comando ao seu
-// módulo. O idioma vem do KV por usuário (via /config) e cai para o idioma do
-// cliente Discord de quem chamou quando não há preferência salva.
+// módulo. Idioma e região vêm do KV por usuário (via /config) e caem para o
+// idioma do cliente Discord / região padrão quando não há preferência salva.
 
 export default {
   async fetch(request: Request, env: Env, ctx: { waitUntil: (p: Promise<unknown>) => void }): Promise<Response> {
@@ -59,27 +59,31 @@ export default {
       });
     }
 
-    // Componentes do painel de configuração (clique no menu de idioma).
-    if (interaction.type === 3 && interaction.data?.custom_id === CONFIG_LANG_CUSTOM_ID) {
+    // Componentes do painel de configuração (menus de idioma e região).
+    if (
+      interaction.type === 3 &&
+      (interaction.data?.custom_id === CONFIG_LANG_CUSTOM_ID || interaction.data?.custom_id === CONFIG_REGION_CUSTOM_ID)
+    ) {
       return handleConfigSelect(env, interaction);
     }
 
     if (interaction.type === 2 && interaction.data) {
       const locale = await getUserLocale(env, interaction);
+      const region = await getUserRegion(env, interaction);
       const options = interaction.data.options;
       try {
         switch (interaction.data.name) {
-          case 'preco': return reply(await cmdPreco(env, options, locale));
-          case 'craft': return reply(await cmdCraft(env, options, locale));
-          case 'diarios': return reply(await cmdDiarios(env, options, locale));
-          case 'encantamento': return reply(await cmdEncantamento(env, options, locale));
-          case 'fundicao': return reply(await cmdFundicao(env, options, locale));
-          case 'faccao': return reply(await cmdFaccao(env, options, locale));
-          case 'lucro': return reply(await cmdLucro(env, options, locale));
-          case 'transmutar': return reply(await cmdTransmutar(env, options, locale));
+          case 'preco': return reply(await cmdPreco(env, options, locale, region));
+          case 'craft': return reply(await cmdCraft(env, options, locale, region));
+          case 'diarios': return reply(await cmdDiarios(env, options, locale, region));
+          case 'encantamento': return reply(await cmdEncantamento(env, options, locale, region));
+          case 'fundicao': return reply(await cmdFundicao(env, options, locale, region));
+          case 'faccao': return reply(await cmdFaccao(env, options, locale, region));
+          case 'lucro': return reply(await cmdLucro(env, options, locale, region));
+          case 'transmutar': return reply(await cmdTransmutar(env, options, locale, region));
           case 'oportunidades':
             ctx.waitUntil(
-              cmdOportunidades(env, options, locale)
+              cmdOportunidades(env, options, locale, region)
                 .then((msg) => followupEdit(interaction, msg))
                 .catch((err) => followupEdit(interaction, {
                   content: t(locale, 'common.apiError', {
@@ -90,7 +94,7 @@ export default {
             return new Response(JSON.stringify({ type: InteractionResponseType.DEFERRED_CHANNEL_MESSAGE_WITH_SOURCE }), {
               headers: { 'content-type': 'application/json' },
             });
-          case 'config': return reply(await cmdConfig(env, interaction));
+          case 'config': return reply(await cmdConfig(env, interaction, locale));
           default:
             return reply({ content: t(locale, 'bot.unknownCommand', { name: interaction.data.name ?? '' }) });
         }

@@ -689,3 +689,68 @@ test('oportunidades responde com nomes de item em inglês quando o idioma salvo 
   assert.match(webhookBody.embeds[0].description, /Bear Paws of the Master/);
   assert.doesNotMatch(webhookBody.embeds[0].description, /Patas de Urso/);
 });
+
+// ---------- região de mercado (/config row 2 + server nas chamadas) ----------
+
+test('escolher região no menu salva no KV e re-renderiza o painel', async () => {
+  const kv = kvMock({ 'lang:u1': 'en' });
+  const envWithKv = { ...env, USER_SETTINGS: kv.binding };
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 3,
+    locale: 'pt-BR',
+    member: { user: { id: 'u1' } },
+    data: { id: 'comp-2', custom_id: 'config:region', component_type: 3, values: ['europe'] },
+  }), envWithKv, ctx);
+  const message = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(message.type, 7); // UPDATE_MESSAGE: o painel se re-renderiza
+  assert.equal(kv.store.get('region:u1'), 'europe');
+  assert.equal(message.data.embeds[0].title, '⚙️ Settings');
+  // confirmação no idioma efetivo (usuário já está em en)
+  assert.match(message.data.embeds[0].description, /Region changed to \*\*🌍 Europe\*\*/);
+  assert.equal(message.data.flags, 64);
+  // 2 rows: idioma + região; a de região marca Europe como default
+  assert.equal(message.data.components.length, 2);
+  const regionRow = message.data.components[1].components[0];
+  assert.equal(regionRow.custom_id, 'config:region');
+  assert.equal(regionRow.options.find((o) => o.value === 'europe').default, true);
+});
+
+test('região salva vai para a API (/preco com region:europe manda server=europe)', async (t) => {
+  const previousFetch = globalThis.fetch;
+  const apiUrls = [];
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [{ id: 'T4_BAG', en: 'Bag', pt: 'Bolsa', tier: 4, ench: 0, cat: 'bag', craftable: 1 }] });
+    }
+    if (url.pathname.endsWith('/api/prices') || url.pathname.endsWith('/api/flip')) {
+      apiUrls.push(url);
+      if (url.pathname.endsWith('/api/prices')) {
+        return Response.json({ prices: [
+          { item_id: 'T4_BAG', city: 'Thetford', quality: 1, sell_price_min: 1000, buy_price_max: 700 },
+        ] });
+      }
+      return Response.json({ best: null });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+  const kv = kvMock({ 'region:u1': 'europe' });
+  const envWithKv = { ...env, USER_SETTINGS: kv.binding };
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    member: { user: { id: 'u1' } },
+    data: { id: 'c-preco-region', name: 'preco', options: [{ name: 'item', value: 'Bolsa', type: 3 }] },
+  }), envWithKv, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.ok(apiUrls.length >= 1);
+  for (const url of apiUrls) {
+    assert.equal(url.searchParams.get('server'), 'europe');
+  }
+});

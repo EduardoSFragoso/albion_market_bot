@@ -3,7 +3,9 @@
 
 // Pages Functions: /api/* — shared backend for the site and the Discord bot.
 // Proxies the Albion Online Data Project API with caching and JSON contracts.
-// Env var AODP_SERVER selects west (default) | east | europe.
+// Region: env AODP_SERVER sets the default (west) | east | europe; any request
+// can override it with ?server= (allowlist-validated), which is how the site
+// toggle and the bot /config panel pick the region per user/page view.
 import {
   fetchPrices, fetchHistory, fetchGold, searchItems, getItem, getRecipe, expandRecipeTree, recipeOptions,
   calcCraft, calcRefining, calcBestFlip, cheapestCityFor, rankOpportunities, compareEnchants, enchantFamilyIds, MAIN_CITIES,
@@ -33,6 +35,11 @@ const parseLocations = (v: string | null) =>
   parseCommaList(v, MAX_LOCATIONS, (location) => (MAIN_CITIES as readonly string[]).includes(location));
 const isMainCity = (city: string) => (MAIN_CITIES as readonly string[]).includes(city);
 
+// Regiões do AODP (hosts oficiais): west=Américas, europe=Europa, east=Ásia.
+const AODP_SERVERS = ['west', 'east', 'europe'] as const;
+type AodpServer = (typeof AODP_SERVERS)[number];
+const isAodpServer = (v: string): v is AodpServer => (AODP_SERVERS as readonly string[]).includes(v);
+
 // buyCity ausente: elege a cidade mais barata entre as candidatas rodando o
 // próprio cálculo por cidade (preços já buscados, custo zero em subrequests).
 // Prefere resultados completos (ok) com menor total; sem nenhum ok, devolve a
@@ -55,7 +62,6 @@ function resolveBuyCity<T extends { ok: boolean }>(
 export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api/, '') || '/';
-  const server = (env.AODP_SERVER || 'west') as 'west' | 'east' | 'europe';
 
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), {
@@ -67,6 +73,12 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       },
     });
   const bad = (msg: string, status = 400) => json({ error: msg }, status);
+
+  // Região default do deploy (AODP_SERVER), overridável por request (?server=).
+  const serverParam = url.searchParams.get('server');
+  if (serverParam !== null && !isAodpServer(serverParam)) return bad('invalid server');
+  const server = (serverParam ?? env.AODP_SERVER ?? 'west') as AodpServer;
+  if (!isAodpServer(server)) return bad('invalid server');
   const gateError = (status: 429 | 503, message: string) =>
     new Response(JSON.stringify({ error: message }), {
       status,

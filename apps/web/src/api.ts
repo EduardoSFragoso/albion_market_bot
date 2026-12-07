@@ -6,8 +6,39 @@ const SEARCH_CACHE_MAX = 50;
 const API_TIMEOUT_MS = 90_000;
 const searchCache = new Map<string, { expiresAt: number; results: ItemIndexEntry[] }>();
 
+// Região do AODP usada por TODAS as chamadas de preço/histórico/ouro.
+// Vive no módulo (não em state dos painéis): o seletor do header grava aqui
+// e o App remonta os painéis via key para refazer os fetches.
+export type Region = 'west' | 'east' | 'europe';
+const REGION_KEY = 'vibe-market:region';
+let currentRegion: Region = (() => {
+  try {
+    const v = window.localStorage.getItem(REGION_KEY);
+    return v === 'east' || v === 'europe' ? v : 'west';
+  } catch {
+    return 'west';
+  }
+})();
+
+export function getRegion(): Region {
+  return currentRegion;
+}
+
+export function setRegion(region: Region): void {
+  currentRegion = region;
+  try {
+    window.localStorage.setItem(REGION_KEY, region);
+  } catch {
+    // Preferência é opcional; o site segue funcionando com a região em memória.
+  }
+}
+
 async function get<T>(path: string): Promise<T> {
-  const res = await fetch(path, { signal: AbortSignal.timeout(API_TIMEOUT_MS) });
+  // /search é índice de itens (igual em toda região) — sem parâmetro de região.
+  const url = path.startsWith('/api/search')
+    ? path
+    : `${path}${path.includes('?') ? '&' : '?'}server=${currentRegion}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(API_TIMEOUT_MS) });
   if (!res.ok) {
     const body = await res.json().catch(() => ({}));
     throw new Error((body as any)?.error ?? `${res.status}`);

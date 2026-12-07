@@ -10,7 +10,7 @@ const routePath = process.env.API_ROUTE_UNDER_TEST
 const validationUrl = new URL('../api-validation.ts', import.meta.url).href;
 const coreStub = `
 export const MAIN_CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien', 'Black Market'];
-export async function fetchPrices(server, ids) { globalThis.__aodpCalls++; globalThis.__aodpPriceIds = ids; return []; }
+export async function fetchPrices(server, ids) { globalThis.__aodpCalls++; globalThis.__aodpServer = server; globalThis.__aodpPriceIds = ids; return []; }
 export async function fetchHistory() { globalThis.__aodpCalls++; return []; }
 export function searchItems() { return []; }
 export function getItem(id) { return id === 'T4_BAG' ? { id, en: 'Bag', pt: 'Bolsa', tier: 4, ench: 0, cat: 'bag', craftable: 1 } : undefined; }
@@ -166,4 +166,32 @@ test('encantamento consulta os ingredientes de todas as alternativas', async () 
   assert.equal(response.status, 200);
   assert.ok(globalThis.__aodpPriceIds.includes('T4_LEATHER'));
   assert.ok(globalThis.__aodpPriceIds.includes('T4_SOUL'));
+});
+
+test('server= override escolhe a região do AODP por request', async () => {
+  const allow = async () => new Response(null, { status: 204 });
+  const headers = { 'CF-Connecting-IP': '203.0.113.8' };
+  globalThis.__aodpServer = undefined;
+
+  const east = await onRequest(context('/api/prices?items=T4_BAG&qualities=1&server=east', allow, headers));
+  const eastBody = await east.json();
+  assert.equal(east.status, 200);
+  assert.equal(eastBody.server, 'east');
+  assert.equal(globalThis.__aodpServer, 'east');
+
+  const west = await onRequest(context('/api/prices?items=T4_BAG&qualities=1', allow, headers));
+  const westBody = await west.json();
+  assert.equal(westBody.server, 'west'); // default do env quando o parâmetro falta
+  assert.equal(globalThis.__aodpServer, 'west');
+});
+
+test('server desconhecido é rejeitado com allowlist, sem tocar o AODP', async () => {
+  globalThis.__aodpCalls = 0;
+  const response = await onRequest(context('/api/prices?items=T4_BAG&server=south', async () => new Response(null, { status: 204 }), {
+    'CF-Connecting-IP': '203.0.113.8',
+  }));
+  const body = await response.json();
+  assert.equal(response.status, 400);
+  assert.equal(body.error, 'invalid server');
+  assert.equal(globalThis.__aodpCalls, 0);
 });
