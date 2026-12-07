@@ -3,7 +3,9 @@
 Passos para subir uma atualização depois de um merge na `main`. Nada é
 automático: o deploy é manual do mantenedor. Os passos 3 (API do site) e 4
 (bot) são independentes, mas **a ordem importa quando os dois mudaram**: a API
-do site primeiro, porque o bot a consome em produção.
+do site primeiro, porque o bot a consome em produção. (O PR da multi-região,
+por exemplo, exigiu site + bot + `npm run bot:register`, pela nova descrição
+do `/config`.)
 
 ## 1. Atualizar o repositório
 
@@ -63,9 +65,10 @@ npm run deploy
 
 ### 4a. KV do painel de configurações (uma vez só)
 
-O `/config` salva o idioma por usuário em Workers KV. O binding
-`USER_SETTINGS` é opcional — sem ele o bot funciona e usa o idioma do Discord
-de cada um, mas a escolha não persiste. Para ativar (uma única vez):
+O `/config` salva o idioma E a região de mercado por usuário em Workers KV. O
+binding `USER_SETTINGS` é opcional — sem ele o bot funciona e usa o idioma do
+Discord / região `west` de cada um, mas a escolha não persiste. Para ativar
+(uma única vez):
 
 ```
 cd apps/bot

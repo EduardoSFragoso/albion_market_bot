@@ -33,3 +33,26 @@ export async function saveUserLocale(env: Env, userId: string, locale: Locale): 
   await env.USER_SETTINGS.put(`${KEY_PREFIX}${userId}`, locale);
   return true;
 }
+
+// ---------- Região do AODP (west=Américas, europe=Europa, east=Ásia) ----------
+
+const REGION_PREFIX = 'region:';
+export type AodpRegion = 'west' | 'east' | 'europe';
+export const DEFAULT_REGION: AodpRegion = 'west';
+
+export async function getUserRegion(env: Env, interaction: Interaction): Promise<AodpRegion> {
+  const userId = interactionUserId(interaction);
+  try {
+    const saved = await env.USER_SETTINGS?.get(`${REGION_PREFIX}${userId}`);
+    if (saved === 'west' || saved === 'east' || saved === 'europe') return saved;
+  } catch {
+    // KV fora do ar: segue com a região padrão.
+  }
+  return DEFAULT_REGION;
+}
+
+export async function saveUserRegion(env: Env, userId: string, region: AodpRegion): Promise<boolean> {
+  if (!env.USER_SETTINGS) return false;
+  await env.USER_SETTINGS.put(`${REGION_PREFIX}${userId}`, region);
+  return true;
+}

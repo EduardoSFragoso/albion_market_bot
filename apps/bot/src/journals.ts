@@ -1,4 +1,5 @@
 import type { Env, InteractionOption, MessageData, EmbedField, JournalResponse } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, pick, numOpt, clampInt } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t, labelFor, JOURNAL_TYPE_LABELS } from './i18n.ts';
@@ -8,7 +9,7 @@ import { ApiError, siteApi } from './site-api.ts';
 // RECURRENTE (o trabalhador devolve o diário vazio) e vender o journal cheio
 // é a alternativa a rodar o job.
 
-export async function cmdDiarios(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdDiarios(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const typeKey = pick(options, 'tipo') ?? 'wood';
   const tier = clampInt(numOpt(options, 'tier'), 2, 8, 4);
@@ -25,6 +26,7 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
       tier: String(tier),
       yield: String(yieldPct),
       sellCity: sellCityParam,
+      server: region,
       ...(sellCityIsBest && risky ? { risky: '1' } : {}),
     }, locale);
   } catch (err) {

@@ -1,9 +1,10 @@
 import type { Env, InteractionOption, MessageData, FlipResult, MarketPrice } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, entryName, pick } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t } from './i18n.ts';
 import { siteApi, resolveItem } from './site-api.ts';
-export async function cmdLucro(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdLucro(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const text = pick(options, 'item');
   if (!text) return { content: t(locale, 'common.missingItem', { example: 'Fonte da Cidade' }) };
@@ -20,7 +21,7 @@ export async function cmdLucro(env: Env, options: InteractionOption[] | undefine
   const { prices } = await siteApi<{ prices: MarketPrice[]; best: FlipResult | null }>(
     env,
     'flip',
-    { item: id },
+    { item: id, server: region },
     locale,
   );
 

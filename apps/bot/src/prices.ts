@@ -1,4 +1,5 @@
 import type { Env, InteractionOption, MessageData, EmbedField, MarketPrice, FlipResult } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_INFO, MAIN_CITIES, DF, iconUrl, entryName, pick, clamp } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t } from './i18n.ts';
@@ -24,7 +25,7 @@ function toRows(prices: MarketPrice[], itemId: string, quality: number): PriceRo
   );
 }
 
-export async function cmdPreco(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdPreco(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const text = pick(options, 'item');
   if (!text) return { content: t(locale, 'common.missingItem', { example: 'Fonte da Cidade' }) };
@@ -42,6 +43,7 @@ export async function cmdPreco(env: Env, options: InteractionOption[] | undefine
   const { prices } = await siteApi<{ prices: MarketPrice[] }>(env, 'prices', {
     items: id,
     qualities: String(quality),
+    server: region,
   }, locale);
   const rows = toRows(prices, id, quality).filter(
     (r) => r.sellPriceMin > 0 || r.buyPriceMax > 0,
@@ -89,7 +91,7 @@ export async function cmdPreco(env: Env, options: InteractionOption[] | undefine
     const { best } = await siteApi<{ prices: MarketPrice[]; best: FlipResult | null }>(
       env,
       'flip',
-      { item: id },
+      { item: id, server: region },
       locale,
     );
     if (best) {

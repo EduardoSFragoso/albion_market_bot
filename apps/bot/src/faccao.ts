@@ -1,4 +1,5 @@
 import type { Env, InteractionOption, MessageData, EmbedField, FactionResult } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, iconUrl, pick, DF } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t } from './i18n.ts';
@@ -9,12 +10,13 @@ import { siteApi, nameResolver } from './site-api.ts';
 // pagam melhor que virar energia. Top N direto da API (já ordenada).
 const TOP_N = 5;
 
-export async function cmdFaccao(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdFaccao(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const risky = pick(options, 'incluir_risco') === 'true';
 
   let data: { server: string; sellMode: string; result: FactionResult; error?: string };
   data = await siteApi<{ server: string; sellMode: string; result: FactionResult }>(env, 'faction', {
+    server: region,
     ...(risky ? { risky: '1' } : {}),
   }, locale);
   if (data.error) return { content: `⚠️ ${data.error}` };

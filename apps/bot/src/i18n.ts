@@ -358,10 +358,11 @@ const STRINGS: Record<string, Entry> = {
   // ---------- /config ----------
   'config.title': { pt: '⚙️ Configurações', en: '⚙️ Settings' },
   'config.description': {
-    pt: 'Escolha o idioma das respostas do bot. Fica salvo para você e vale para todos os comandos.\n\n💡 Os nomes dos comandos continuam os mesmos para todo mundo.',
-    en: 'Choose the language of the bot responses. It is saved for you and applies to every command.\n\n💡 Command names stay the same for everyone.',
+    pt: 'Escolha o idioma das respostas do bot e a região do mercado (server do Albion). Fica salvo para você e vale para todos os comandos.\n\n💡 Os nomes dos comandos continuam os mesmos para todo mundo.',
+    en: 'Choose the language of the bot responses and the market region (Albion server). It is saved for you and applies to every command.\n\n💡 Command names stay the same for everyone.',
   },
   'config.saved': { pt: '\n\n✅ Idioma alterado para **{lang}**.', en: '\n\n✅ Language changed to **{lang}**.' },
+  'config.regionSaved': { pt: '\n\n✅ Região alterada para **{region}**.', en: '\n\n✅ Region changed to **{region}**.' },
   'config.notSaved': {
     pt: '\n\n⚠️ Armazenamento não configurado — a preferência não foi salva.',
     en: '\n\n⚠️ Storage not configured — the preference was not saved.',
@@ -369,6 +370,10 @@ const STRINGS: Record<string, Entry> = {
   'config.selectPlaceholder': { pt: 'Selecione o idioma…', en: 'Select a language…' },
   'config.langPt': { pt: 'Português (Brasil)', en: 'Português (Brasil)' },
   'config.langEn': { pt: 'English (US)', en: 'English (US)' },
+  'config.regionPlaceholder': { pt: 'Selecione a região…', en: 'Select a region…' },
+  'config.regionWest': { pt: '🌎 Américas (West)', en: '🌎 Americas (West)' },
+  'config.regionEurope': { pt: '🌍 Europa (Europe)', en: '🌍 Europe' },
+  'config.regionEast': { pt: '🌏 Ásia (East)', en: '🌏 Asia (East)' },
 };
 
 export function t(

@@ -328,8 +328,8 @@ const commands = [
   },
   {
     name: 'config',
-    description: 'Painel de configurações: escolha o idioma das respostas do bot.',
-    ...EN('config', 'Settings panel: choose the language of the bot responses.'),
+    description: 'Painel de configurações: idioma e região de mercado das respostas do bot.',
+    ...EN('config', 'Settings panel: language and market region for bot responses.'),
     options: [],
   },
 ];

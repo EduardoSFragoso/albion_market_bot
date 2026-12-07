@@ -3,6 +3,7 @@ import { iconUrl, displayItemName } from '@albion/core/presentation';
 import type { ItemIndexEntry } from '@albion/core';
 import type { Locale } from './i18n';
 import { t } from './i18n';
+import { getRegion, setRegion, type Region } from './api';
 import SearchBar from './components/SearchBar';
 import PricesPanel from './components/PricesPanel';
 import CraftPanel from './components/CraftPanel';
@@ -54,9 +55,14 @@ export default function App() {
   const [item, setItem] = useState<ItemIndexEntry | null>(readSavedItem);
   const [tab, setTab] = useState<Tab>('rank');
   const [premium, setPremium] = useState(readPreference('premium') !== '0');
+  const [region, setRegionState] = useState<Region>(getRegion);
 
   useEffect(() => { savePreference('locale', locale); }, [locale]);
   useEffect(() => { savePreference('premium', premium ? '1' : '0'); }, [premium]);
+  const changeRegion = (r: Region) => {
+    setRegion(r);
+    setRegionState(r);
+  };
   useEffect(() => {
     if (item) savePreference('lastItem', JSON.stringify(item));
   }, [item]);
@@ -88,7 +94,18 @@ export default function App() {
             </div>
           </div>
           <div className="flex items-center gap-2">
-            <GoldWidget locale={locale} />
+            <GoldWidget locale={locale} key={region} />
+            <select
+              value={region}
+              onChange={(e) => changeRegion(e.target.value as Region)}
+              title={t(locale, 'regionLabel')}
+              aria-label={t(locale, 'regionLabel')}
+              className="rounded-md bg-transparent px-1.5 py-1.5 text-xs font-semibold text-zinc-600 ring-1 ring-zinc-300 hover:bg-zinc-100 dark:text-zinc-300 dark:ring-zinc-700 dark:hover:bg-zinc-800"
+            >
+              <option value="west">{t(locale, 'regionWest')}</option>
+              <option value="europe">{t(locale, 'regionEurope')}</option>
+              <option value="east">{t(locale, 'regionEast')}</option>
+            </select>
             <button
               onClick={() => setPremium((p) => !p)}
               title={t(locale, 'premiumMode')}
@@ -151,7 +168,9 @@ export default function App() {
           ))}
         </div>
 
-        <div className="min-h-[200px]">
+        {/* key={region}: trocar a região remonta os painéis — os fetches regridem
+            com o server novo e os filtros sobrevivem (vivem em localStorage). */}
+        <div className="min-h-[200px]" key={region}>
           {tab === 'rank' && (
             <OpportunitiesPanel
               locale={locale}

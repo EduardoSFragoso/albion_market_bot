@@ -1,9 +1,10 @@
 import type { Env, InteractionOption, MessageData, EmbedField, EnchantResponse } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_INFO, DF, iconUrl, withEnchSuffix, entryName, pick, clamp } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t } from './i18n.ts';
 import { siteApi, resolveItem } from './site-api.ts';
-export async function cmdEncantamento(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdEncantamento(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const text = pick(options, 'item');
   if (!text) return { content: t(locale, 'common.missingItem', { example: 'Bolsa do Adepto' }) };
@@ -22,6 +23,7 @@ export async function cmdEncantamento(env: Env, options: InteractionOption[] | u
     item: found.id,
     rrr: String(rrr),
     buyMode: 'instant',
+    server: region,
   });
   if (data.error) return { content: `⚠️ ${data.error}` };
   const rows = data.rows ?? [];

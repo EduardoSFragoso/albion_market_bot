@@ -1,4 +1,5 @@
 import type { Env, InteractionOption, MessageData, EmbedField, FoundryResponse } from './types.ts';
+import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, withEnchSuffix, entryName, pick, numOpt, clampInt } from './common.ts';
 import type { Locale } from './i18n.ts';
 import { t, labelFor, FOUNDRY_KIND_LABELS } from './i18n.ts';
@@ -7,7 +8,7 @@ import { ApiError, siteApi, resolveItem } from './site-api.ts';
 // Artifact Foundry / Antiquarian's Den / mounts de guerra: mesma regra da aba
 // Fundição do site — rotas da foundry.json, compara com comprar o destino direto.
 
-export async function cmdFundicao(env: Env, options: InteractionOption[] | undefined, locale: Locale): Promise<MessageData> {
+export async function cmdFundicao(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const text = pick(options, 'item');
   if (!text) return { content: t(locale, 'common.missingItem', { example: 'Runa de Déblio' }) };
@@ -31,6 +32,7 @@ export async function cmdFundicao(env: Env, options: InteractionOption[] | undef
     data = await siteApi<FoundryResponse>(env, 'foundry', {
       item: id,
       sellCity: sellCityParam,
+      server: region,
       ...(sellCityIsBest && risky ? { risky: '1' } : {}),
     }, locale);
   } catch (err) {
