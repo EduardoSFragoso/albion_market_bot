@@ -118,7 +118,7 @@ test('craft mostra materiais, custo, receita e lucro líquido', async (t) => {
           materialCost: 170, totalCost: 170, salePrice: 500, revenue: 450,
           profit: 280, profitPctOfCost: 280 / 170, missingCities: [],
         },
-        cheapest: { id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 },
+        cheapest: [{ id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 }],
       });
     }
     if (url.pathname.endsWith('/api/search')) {
@@ -148,6 +148,13 @@ test('craft mostra materiais, custo, receita e lucro líquido', async (t) => {
   assert.match(message.data.embeds[0].fields[0].value, /Tecido ×2/);
   assert.equal(message.data.embeds[0].fields[2].name, 'Receita (Black Market)');
   assert.match(message.data.embeds[0].fields[3].value, /280/);
+  // campo de cidade mais barata: lista por material da API, cidade única →
+  // resume em custo médio (nunca "undefined"/NaN)
+  const cheapestField = message.data.embeds[0].fields.at(-1);
+  assert.match(cheapestField.name, /Cidade mais barata/);
+  assert.match(cheapestField.value, /Bridgewatch/);
+  assert.match(cheapestField.value, /100/);
+  assert.doesNotMatch(cheapestField.value, /undefined|NaN/);
   assert.deepEqual(calls.map((url) => url.pathname.split('/').at(-1)), ['craft', 'search']);
   assert.equal(calls[0].searchParams.get('buyCity'), 'Bridgewatch');
   assert.equal(calls[0].searchParams.get('rrr'), '0.15');
@@ -289,7 +296,7 @@ test('craft com cidade_venda=melhor passa sellCity=best e mostra a cidade resolv
           materialCost: 170, totalCost: 170, salePrice: 500, revenue: 450,
           profit: 280, profitPctOfCost: 280 / 170, missingCities: [],
         },
-        cheapest: { id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 },
+        cheapest: [{ id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 }],
       });
     }
     if (url.pathname.endsWith('/api/search')) {
@@ -776,7 +783,7 @@ test('craft com cidade_compra=melhor manda buyCity=best e exibe a cidade resolvi
           materialCost: 170, totalCost: 170, salePrice: 500, revenue: 450,
           profit: 280, profitPctOfCost: 280 / 170, missingCities: [],
         },
-        cheapest: { id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 },
+        cheapest: [{ id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 }],
       });
     }
     throw new Error('unexpected API request');
@@ -801,4 +808,55 @@ test('craft com cidade_compra=melhor manda buyCity=best e exibe a cidade resolvi
   // o rodapé mostra a cidade que a API elegeu, não o marcador 'best'
   assert.match(message.data.embeds[0].footer.text, /Bridgewatch/);
   assert.doesNotMatch(message.data.embeds[0].footer.text, /best/);
+});
+
+test('craft com materiais mais baratos em cidades diferentes lista um por material', async (t) => {
+  const previousFetch = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [
+        { id: 'T6_BAG', en: 'Bag', pt: 'Bolsa', tier: 6, ench: 0, cat: 'bag', craftable: 1 },
+        { id: 'T5_CLOTH', en: 'Cloth', pt: 'Tecido', tier: 5, ench: 0, cat: 'material', craftable: 0 },
+        { id: 'T5_LEATHER', en: 'Leather', pt: 'Couro', tier: 5, ench: 0, cat: 'material', craftable: 0 },
+      ] });
+    }
+    if (url.pathname.endsWith('/api/craft')) {
+      return Response.json({
+        buyCity: 'Caerleon',
+        recipe: { resources: [{ id: 'T5_CLOTH', count: 8 }, { id: 'T5_LEATHER', count: 8 }], amount: 1 },
+        result: {
+          ok: true, outputId: 'T6_BAG', amountPerCraft: 1,
+          materials: [
+            { id: 'T5_CLOTH', countPerCraft: 8, effectiveCount: 6.8, unitPrice: 3000, cost: 20400, missingPrice: false },
+            { id: 'T5_LEATHER', countPerCraft: 8, effectiveCount: 6.8, unitPrice: 6095, cost: 41246, missingPrice: false },
+          ],
+          materialCost: 61646, totalCost: 61646, salePrice: 50000, revenue: 46000,
+          profit: -15646, profitPctOfCost: -0.25, missingCities: [],
+        },
+        // forma real da API: uma linha por material (cheapestCityFor)
+        cheapest: [
+          { id: 'T5_CLOTH', city: 'Lymhurst', unitPrice: 2500 },
+          { id: 'T5_LEATHER', city: 'Fort Sterling', unitPrice: 5000 },
+        ],
+      });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    data: {
+      id: 'command-craft-mixed', name: 'craft',
+      options: [{ name: 'item', value: 'T6_BAG', type: 3 }],
+    },
+  }), env, ctx);
+  const message = await response.json();
+
+  const cheapestField = message.data.embeds[0].fields.at(-1);
+  assert.match(cheapestField.name, /Cidade mais barata/);
+  assert.match(cheapestField.value, /Tecido.*Lymhurst\*\* \(2\.500\)/);
+  assert.match(cheapestField.value, /Couro.*Fort Sterling\*\* \(5\.000\)/);
+  assert.doesNotMatch(cheapestField.value, /undefined|NaN/);
 });

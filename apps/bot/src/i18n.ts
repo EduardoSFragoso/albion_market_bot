@@ -127,6 +127,10 @@ const STRINGS: Record<string, Entry> = {
     pt: '**{city}** ({price} de custo médio — você pediu **{asked}**)',
     en: '**{city}** ({price} average cost — you asked for **{asked}**)',
   },
+  'craft.cheapestRow': {
+    pt: '{name}: **{city}** ({price})',
+    en: '{name}: **{city}** ({price})',
+  },
   'craft.cheapestNone': { pt: '— (você pediu **{asked}**)', en: '— (you asked for **{asked}**)' },
   'craft.title': { pt: '{name} — fabricação', en: '{name} — crafting' },
   'craft.footer': {
