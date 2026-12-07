@@ -34,7 +34,7 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
       result?: CraftResult;
       buyCity?: string;
       sellCity?: string;
-      cheapest?: { city: string; unitPrice: number } | null;
+      cheapest?: Array<{ id: string; city: string; unitPrice: number }> | null;
       error?: string;
     }>(env, 'craft', {
       item: id,
@@ -88,8 +88,10 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
   const nameFor = nameResolver(env, locale);
   const matLines: string[] = [];
   const missing: string[] = [];
+  const nameById = new Map<string, string>();
   const matPromises = result.materials.map(async (m, i) => {
     const matName = await nameFor(m.id);
+    nameById.set(m.id, matName);
     const warn = m.missingPrice ? t(locale, 'craft.noPriceWarn') : '';
     if (m.missingPrice) missing.push(matName);
     return `${withEnchSuffix(String(i + 1).padStart(2, ' ') + '.', m.id)} ${matName} ×${m.countPerCraft} @ ${D(m.unitPrice)} = ${D(m.cost)}${warn}`;
@@ -116,15 +118,33 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
       value: t(locale, 'craft.missingAtCity', { city: buyCity, list: missing.join(', ') }),
     });
   }
+  // A API devolve o mais barato POR material (cheapestCityFor — mesma lista
+  // que a tabela do site consome). Todas as eleições na mesma cidade → resume
+  // numa linha com o custo médio; cidades diferentes → uma linha por material.
+  const cheapestRows = (data.cheapest ?? []).filter((c) => c.city && c.city !== '—');
+  const cheapestCities = new Set(cheapestRows.map((c) => c.city));
+  let cheapestValue: string;
+  if (!cheapestRows.length) {
+    cheapestValue = t(locale, 'craft.cheapestNone', { asked: buyCity });
+  } else if (cheapestCities.size === 1) {
+    const avg = cheapestRows.reduce((s, c) => s + c.unitPrice, 0) / cheapestRows.length;
+    cheapestValue = t(locale, 'craft.cheapestValue', {
+      city: cheapestRows[0].city,
+      price: D(avg),
+      asked: buyCity,
+    });
+  } else {
+    cheapestValue = cheapestRows
+      .map((c) => t(locale, 'craft.cheapestRow', {
+        name: nameById.get(c.id) ?? c.id,
+        city: c.city,
+        price: D(c.unitPrice),
+      }))
+      .join('\n');
+  }
   fields.push({
     name: t(locale, 'craft.cheapestCity'),
-    value: data.cheapest
-      ? t(locale, 'craft.cheapestValue', {
-          city: data.cheapest.city,
-          price: D(data.cheapest.unitPrice),
-          asked: buyCity,
-        })
-      : t(locale, 'craft.cheapestNone', { asked: buyCity }),
+    value: cheapestValue,
   });
 
   return {
