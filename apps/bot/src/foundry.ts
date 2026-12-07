@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, EmbedField, FoundryResponse }
 import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, withEnchSuffix, entryName, pick, numOpt, clampInt } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t, labelFor, FOUNDRY_KIND_LABELS } from './i18n.ts';
+import { t, labelFor, FOUNDRY_KIND_LABELS, regionSuffix } from './i18n.ts';
 import { ApiError, siteApi, resolveItem } from './site-api.ts';
 
 // Artifact Foundry / Antiquarian's Den / mounts de guerra: mesma regra da aba
@@ -123,7 +123,7 @@ export async function cmdFundicao(env: Env, options: InteractionOption[] | undef
             buy: data.buyCity,
             sell: data.sellCity,
             taxes: t(locale, 'common.baseTaxes', { tax: SALES_TAX_PCT, fee: SETUP_FEE_PCT }),
-          }),
+          }) + regionSuffix(locale, region),
         },
       },
     ],

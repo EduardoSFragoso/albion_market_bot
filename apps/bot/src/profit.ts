@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, FlipResult, MarketPrice } fro
 import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, entryName, pick } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t } from './i18n.ts';
+import { t, regionSuffix } from './i18n.ts';
 import { siteApi, resolveItem } from './site-api.ts';
 export async function cmdLucro(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
@@ -92,7 +92,7 @@ export async function cmdLucro(env: Env, options: InteractionOption[] | undefine
             }),
           },
         ],
-        footer: { text: t(locale, 'lucro.footer') },
+        footer: { text: t(locale, 'lucro.footer') + regionSuffix(locale, region) },
       },
     ],
   };

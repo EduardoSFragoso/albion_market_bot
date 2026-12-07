@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, RankResponse } from './types.
 import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, numOpt, clampInt, pick } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t } from './i18n.ts';
+import { t, regionSuffix } from './i18n.ts';
 import { siteApi } from './site-api.ts';
 export async function cmdOportunidades(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
@@ -57,7 +57,7 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
             a: tierMin,
             b: tierMax,
             ench: ench !== undefined ? t(locale, 'oport.footerEnch', { ench }) : '',
-          }),
+          }) + regionSuffix(locale, region),
         },
       },
     ],

@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, EmbedField, MarketPrice, Flip
 import type { AodpRegion } from './settings.ts';
 import { COLOR_INFO, MAIN_CITIES, DF, iconUrl, entryName, pick, clamp } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t } from './i18n.ts';
+import { t, regionSuffix } from './i18n.ts';
 import { siteApi, resolveItem } from './site-api.ts';
 interface PriceRow {
   city: string;
@@ -121,7 +121,7 @@ export async function cmdPreco(env: Env, options: InteractionOption[] | undefine
         color: COLOR_INFO,
         thumbnail: { url: iconUrl(id, 64) },
         fields,
-        footer: { text: t(locale, 'preco.footer', { q: quality }) },
+        footer: { text: t(locale, 'preco.footer', { q: quality }) + regionSuffix(locale, region) },
       },
     ],
   };

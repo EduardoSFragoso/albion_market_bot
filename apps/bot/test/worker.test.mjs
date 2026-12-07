@@ -753,4 +753,6 @@ test('região salva vai para a API (/preco com region:europe manda server=europe
   for (const url of apiUrls) {
     assert.equal(url.searchParams.get('server'), 'europe');
   }
+  // o card mostra de qual região veio o preço
+  assert.match(message.data.embeds[0].footer.text, /🌍 Europa \(Europe\)/);
 });

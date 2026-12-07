@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, EmbedField, FactionResult } f
 import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, iconUrl, pick, DF } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t } from './i18n.ts';
+import { t, regionSuffix } from './i18n.ts';
 import { siteApi, nameResolver } from './site-api.ts';
 
 // Lojas de facção das cidades: a métrica é prata por 1.000 Favor. A Energia
@@ -67,7 +67,7 @@ export async function cmdFaccao(env: Env, options: InteractionOption[] | undefin
           n: TOP_N,
         }),
         fields: fields.slice(0, 10),
-        footer: { text: t(locale, 'faction.footer') },
+        footer: { text: t(locale, 'faction.footer') + regionSuffix(locale, region) },
       },
     ],
   };

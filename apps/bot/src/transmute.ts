@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, EmbedField, TransmuteResponse
 import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, withEnchSuffix, pick, numOpt, clampInt } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t, labelFor, RESOURCE_LABELS } from './i18n.ts';
+import { t, labelFor, RESOURCE_LABELS, regionSuffix } from './i18n.ts';
 import { ApiError, siteApi, nameResolver } from './site-api.ts';
 
 // Transmutação de recursos: caminho mais barato por Dijkstra (mesma regra da
@@ -107,7 +107,7 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
             sell: data.sellCity,
             fee: D(r.stationFeePct, 1),
             taxes: t(locale, 'common.baseTaxes', { tax: SALES_TAX_PCT, fee: SETUP_FEE_PCT }),
-          }),
+          }) + regionSuffix(locale, region),
         },
       },
     ],
