@@ -21,8 +21,8 @@ export function getRecipe(id) {
 }
 export function recipeOptions(recipe) { return [{ resources: recipe.resources, amount: recipe.amount, silver: recipe.silver }, ...(recipe.alternatives ?? [])]; }
 export function expandRecipeTree(id) { return id === 'T4_BAG' ? [{ id: 'T4_CLOTH', count: 1, en: 'Fine Cloth', pt: 'Tecido Fino', ench: 0, components: [{ id: 'T3_CLOTH', count: 1, en: 'Simple Cloth', pt: 'Tecido Simples', ench: 0, components: [] }] }] : []; }
-export function calcCraft() { return { ok: true, profit: 1 }; }
-export function calcRefining() { return { ok: true, profit: 1 }; }
+export function calcCraft(args) { return { ok: true, profit: 1, totalCost: args.buyCity === 'Caerleon' ? 10 : 100 }; }
+export function calcRefining(args) { return { ok: true, profit: 1, totalCost: args.buyCity === 'Caerleon' ? 10 : 100 }; }
 export async function fetchGold() { return []; }
 export function calcBestFlip() { return undefined; }
 export function cheapestCityFor() { return undefined; }
@@ -32,9 +32,14 @@ export function rankGroupPredicate() { return undefined; }
 export function compareEnchants() { return []; }
 export function enchantFamilyIds(id) { return id === 'T4_BAG' ? ['T4_BAG', 'T4_BAG@1'] : []; }
 export function bestSellCity() { return undefined; }
-export function calcJournal() { return { ok: true, profit: 1 }; }
+export function safeBuyCities(cities, includeRisky) {
+  const blocked = new Set(['Caerleon', 'Black Market']);
+  if (includeRisky) blocked.delete('Caerleon');
+  return cities.filter((c) => !blocked.has(c));
+}
+export function calcJournal(args) { return { ok: true, profit: 1, journalCost: args.buyCity === 'Caerleon' ? 10 : 100 }; }
 export function journalPriceIds() { return []; }
-export function getJournalType() { return undefined; }
+export function getJournalType(key) { return { key }; }
 export function planTransmute() { return undefined; }
 export function calcTransmute() { return { ok: true, profit: 1 }; }
 export function calcFoundry() { return { ok: true, profit: 1 }; }
@@ -194,4 +199,31 @@ test('server desconhecido é rejeitado com allowlist, sem tocar o AODP', async (
   assert.equal(response.status, 400);
   assert.equal(body.error, 'invalid server');
   assert.equal(globalThis.__aodpCalls, 0);
+});
+
+test('craft com buyCity=best elege a cidade mais barata fora das zonas de risco', async () => {
+  const allow = async () => new Response(null, { status: 204 });
+  const headers = { 'CF-Connecting-IP': '203.0.113.8' };
+
+  // Stub: Caerleon tem o menor totalCost (10) — mas fica fora do check de risco
+  const safe = await onRequest(context('/api/craft?item=T4_BAG&buyCity=best', allow, headers));
+  const safeBody = await safe.json();
+  assert.equal(safe.status, 200);
+  assert.notEqual(safeBody.buyCity, 'Caerleon');
+  assert.equal(safeBody.buyCity, 'Thetford'); // primeira candidata segura
+
+  const risky = await onRequest(context('/api/craft?item=T4_BAG&buyCity=best&risky=1', allow, headers));
+  const riskyBody = await risky.json();
+  assert.equal(risky.status, 200);
+  assert.equal(riskyBody.buyCity, 'Caerleon'); // risky=1 readmite Caerleon
+});
+
+test('journals elege a cidade de compra com o mesmo check de risco', async () => {
+  const allow = async () => new Response(null, { status: 204 });
+  const headers = { 'CF-Connecting-IP': '203.0.113.8' };
+
+  const safe = await onRequest(context('/api/journals?type=wood&tier=4&yield=100&sellCity=Thetford', allow, headers));
+  const safeBody = await safe.json();
+  assert.equal(safe.status, 200);
+  assert.equal(safeBody.buyCity, 'Thetford'); // Caerleon (10) excluído sem risky
 });

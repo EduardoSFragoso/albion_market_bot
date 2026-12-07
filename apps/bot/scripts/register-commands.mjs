@@ -143,7 +143,7 @@ const commands = [
         description: 'Cidade onde compra os materiais (padrão: Caerleon)',
         type: 3,
         required: false,
-        choices: MAIN_CITIES.map((c) => choice(c, c)),
+        choices: [...MAIN_CITIES.map((c) => choice(c, c)), choice(BEST_CITY.name, BEST_CITY.value, BEST_CITY.enName)],
         ...EN('buy_city', 'City where you buy materials (default: Caerleon)'),
       },
       SELL_CITY_OPTION('Black Market'),

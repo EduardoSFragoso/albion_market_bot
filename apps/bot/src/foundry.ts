@@ -15,7 +15,6 @@ export async function cmdFundicao(env: Env, options: InteractionOption[] | undef
   // Cidade de compra e quantidade ficam de fora: a API elege a cidade mais
   // barata e a quantidade padrão é 1. Quem quiser controle fino usa o site.
   const sellCityParam = pick(options, 'cidade_venda') ?? 'Caerleon';
-  const sellCityIsBest = sellCityParam === 'best';
   const risky = pick(options, 'incluir_risco') === 'true';
 
   const found = await resolveItem(env, text, locale);
@@ -33,7 +32,8 @@ export async function cmdFundicao(env: Env, options: InteractionOption[] | undef
       item: id,
       sellCity: sellCityParam,
       server: region,
-      ...(sellCityIsBest && risky ? { risky: '1' } : {}),
+      // risky vale para as duas eleições (compra e venda)
+      ...(risky ? { risky: '1' } : {}),
     }, locale);
   } catch (err) {
     if (err instanceof ApiError) {

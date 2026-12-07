@@ -16,7 +16,6 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
   // Opções de nicho (encantamento, quantidade, taxa da estação, cidade de
   // compra) ficam no site; aqui os defaults da API resolvem.
   const sellCityParam = pick(options, 'cidade_venda') ?? 'best';
-  const sellCityIsBest = sellCityParam === 'best';
   const risky = pick(options, 'incluir_risco') === 'true';
 
   let data: TransmuteResponse;
@@ -27,7 +26,8 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
       toTier: String(toTier),
       sellCity: sellCityParam,
       server: region,
-      ...(sellCityIsBest && risky ? { risky: '1' } : {}),
+      // risky vale para as duas eleições (compra e venda)
+      ...(risky ? { risky: '1' } : {}),
     }, locale);
   } catch (err) {
     if (err instanceof ApiError && err.message === 'no safe sell city with price') {

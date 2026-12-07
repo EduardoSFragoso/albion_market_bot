@@ -94,16 +94,18 @@ export const api = {
     const p = new URLSearchParams({ item: args.item, salesTax: String(args.salesTax), setupFee: String(args.setupFee) });
     return get<{ prices: MarketPrice[]; best: import('@albion/core').FlipResult | null }>(`/api/flip?${p}`);
   },
-  craft: (args: { item: string; buyCity: string; sellCity: string; rrr: number; buyMode: 'instant' | 'order'; salesTax: number; setupFee: number }) => {
+  craft: (args: { item: string; buyCity: string; sellCity: string; rrr: number; buyMode: 'instant' | 'order'; salesTax: number; setupFee: number; risky?: boolean }) => {
     const p = new URLSearchParams({ item: args.item, buyCity: args.buyCity, sellCity: args.sellCity, rrr: String(args.rrr), buyMode: args.buyMode, salesTax: String(args.salesTax), setupFee: String(args.setupFee) });
+    if (args.risky) p.set('risky', '1');
     return get<CraftResponse>(`/api/craft?${p}`);
   },
-  refine: (args: { item: string; buyCity: string; sellCity: string; refineCity: string; rrr: number; buyMode: 'instant' | 'order'; salesTax: number; setupFee: number; stationFee: number }) => {
+  refine: (args: { item: string; buyCity: string; sellCity: string; refineCity: string; rrr: number; buyMode: 'instant' | 'order'; salesTax: number; setupFee: number; stationFee: number; risky?: boolean }) => {
     const p = new URLSearchParams({
       item: args.item, buyCity: args.buyCity, sellCity: args.sellCity, refineCity: args.refineCity,
       rrr: String(args.rrr), buyMode: args.buyMode, salesTax: String(args.salesTax),
       setupFee: String(args.setupFee), stationFee: String(args.stationFee),
     });
+    if (args.risky) p.set('risky', '1');
     return get<CraftResponse>(`/api/refine?${p}`);
   },
   history: (itemId: string, days = 14) =>

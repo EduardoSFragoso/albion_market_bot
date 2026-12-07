@@ -3,7 +3,7 @@ import { iconUrl, displayItemName } from '@albion/core/presentation';
 import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus, minCraftMasteryLevel, bestSellCity } from '@albion/core';
 import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
 import { api, type CraftResponse } from '../api';
-import { BEST_SELL_CITY } from '../bestSell';
+import { BEST_SELL_CITY, BEST_BUY_CITY } from '../bestSell';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
@@ -40,6 +40,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading');
   const [error, setError] = useState('');
   const [bestCity, setBestCity] = useState<string | null>(null);
+  const [bestBuyCity, setBestBuyCity] = useState<string | null>(null);
   const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
 
   useEffect(() => {
@@ -60,8 +61,10 @@ export default function CraftPanel({ item, locale, premium }: Props) {
       } else {
         setBestCity(null);
       }
-      const d = await api.craft({ item: item.id, buyCity, sellCity: sell, rrr: effectiveRrr, buyMode, salesTax: tax, setupFee: fee });
-      if (alive) { setData(d); setState('ok'); }
+      // A compra 'best' o próprio /api/craft elege (menor custo total de
+      // materiais, mesmo check de risco) e devolve a cidade resolvida.
+      const d = await api.craft({ item: item.id, buyCity, sellCity: sell, rrr: effectiveRrr, buyMode, salesTax: tax, setupFee: fee, risky: buyCity === BEST_BUY_CITY ? riskyCities : undefined });
+      if (alive) { setData(d); setBestBuyCity(d.buyCity ?? null); setState('ok'); }
     };
     run().catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
     return () => { alive = false; };
@@ -100,6 +103,9 @@ export default function CraftPanel({ item, locale, premium }: Props) {
     item.cat, masteryLevel, targetMastery, masteryProgress, famePerCraftAction,
   );
 
+  // Cidade de compra efetiva (quando 'best', a que a API elegeu)
+  const resolvedBuyCity = buyCity === BEST_BUY_CITY ? (bestBuyCity ?? buyCity) : buyCity;
+
   return (
     <div className="space-y-4">
       <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -107,7 +113,17 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           <label className={label}>{t(locale, 'buyMaterialsIn')}</label>
           <select value={buyCity} onChange={(e) => setBuyCity(e.target.value)} className={`${sel} w-full min-w-0`}>
             {CITIES.filter((c) => c !== 'Black Market').map((c) => <option key={c}>{c}</option>)}
+            <option value={BEST_BUY_CITY}>{t(locale, 'buyBestCity')}</option>
           </select>
+          {buyCity === BEST_BUY_CITY && bestBuyCity && (
+            <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">→ {bestBuyCity}</p>
+          )}
+          {buyCity === BEST_BUY_CITY && (
+            <label className="mt-1 flex items-center gap-1.5 text-xs text-zinc-500 dark:text-zinc-400">
+              <input type="checkbox" checked={riskyCities} onChange={(e) => setRiskyCities(e.target.checked)} className="accent-amber-500" />
+              {t(locale, 'sellBestRisky')}
+            </label>
+          )}
         </div>
         <div>
           <label className={label}>{t(locale, 'sellItemAt')}</label>
@@ -257,10 +273,10 @@ export default function CraftPanel({ item, locale, premium }: Props) {
                             <span className="block font-medium text-zinc-800 dark:text-zinc-200">{displayItemName(data?.recipe?.resources.find((entry) => entry.id === m.id) ?? { en: m.id, pt: m.id, ench: 0 }, locale)}</span>
                             {m.fallbackCity && (
                               <span className="block text-xs text-red-500 dark:text-red-400">
-                                {t(locale, 'fallback')} {buyCity} — {m.fallbackCity}
+                                {t(locale, 'fallback')} {resolvedBuyCity} — {m.fallbackCity}
                               </span>
                             )}
-                            {!m.fallbackCity && ch && ch.city !== '—' && ch.city !== buyCity && (
+                            {!m.fallbackCity && ch && ch.city !== '—' && ch.city !== resolvedBuyCity && (
                               <span className="block text-xs text-amber-600 dark:text-amber-400">
                                 {t(locale, 'cheapestIn')} {ch.city} ({fmt(ch.unitPrice)})
                               </span>

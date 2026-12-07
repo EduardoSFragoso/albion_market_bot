@@ -8,11 +8,11 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
   const D = DF(locale);
   const text = pick(options, 'item');
   if (!text) return { content: t(locale, 'common.missingItem', { example: 'Fonte da Cidade' }) };
-  const buyCity = pick(options, 'cidade_compra') ?? 'Caerleon';
+  const buyCityParam = pick(options, 'cidade_compra') ?? 'Caerleon';
   const sellCityParam = pick(options, 'cidade_venda') ?? 'Black Market';
-  // 'best' = API resolve a melhor cidade de venda (Caerleon/Black Market fora
-  // salvo incluir_risco — mesmo comportamento das abas do site).
-  const sellCityIsBest = sellCityParam === 'best';
+  // 'best' = API resolve a melhor cidade (compra: menor custo total de
+  // materiais; venda: Caerleon/Black Market fora salvo incluir_risco —
+  // mesmo comportamento das abas do site).
   const risky = pick(options, 'incluir_risco') === 'true';
   const rrrRaw = Number(pick(options, 'rrr'));
   const rrr = Number.isFinite(rrrRaw) ? clamp(rrrRaw, 0, 0.6) : 0.152;
@@ -32,15 +32,16 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
       item?: ItemIndexEntry | null;
       recipe?: unknown;
       result?: CraftResult;
+      buyCity?: string;
       sellCity?: string;
       cheapest?: { city: string; unitPrice: number } | null;
       error?: string;
     }>(env, 'craft', {
       item: id,
-      buyCity,
+      buyCity: buyCityParam,
       sellCity: sellCityParam,
       server: region,
-      ...(sellCityIsBest && risky ? { risky: '1' } : {}),
+      ...(risky ? { risky: '1' } : {}),
       rrr: String(rrr),
     }, locale);
   } catch (err) {
@@ -53,6 +54,8 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
     throw err;
   }
   const sellCity = data.sellCity ?? sellCityParam;
+  // a API devolve a cidade de compra resolvida (eleição quando 'best')
+  const buyCity = data.buyCity ?? buyCityParam;
 
   if (data.error === 'no-recipe' || (!data.result && !data.recipe)) {
     return { content: t(locale, 'craft.noRecipe', { name }) };

@@ -16,7 +16,6 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
   const yieldPct = clampInt(numOpt(options, 'rendimento'), 1, 400, 100);
   // buyCity não é opção aqui: sem a cidade, a API elege a mais barata do vazio.
   const sellCityParam = pick(options, 'cidade_venda') ?? 'best';
-  const sellCityIsBest = sellCityParam === 'best';
   const risky = pick(options, 'incluir_risco') === 'true';
 
   let data: JournalResponse;
@@ -27,7 +26,8 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
       yield: String(yieldPct),
       sellCity: sellCityParam,
       server: region,
-      ...(sellCityIsBest && risky ? { risky: '1' } : {}),
+      // risky vale para as duas eleições (compra e venda)
+      ...(risky ? { risky: '1' } : {}),
     }, locale);
   } catch (err) {
     if (err instanceof ApiError && err.message === 'no safe sell city with price') {

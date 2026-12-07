@@ -11,7 +11,7 @@ import {
   calcJournal, journalPriceIds, journalItemId, getJournalType, rankComparator,
   planTransmute, calcTransmute, transmuteResourceId,
   calcFoundry, foundryItemId, FAVOR_PER_ENERGY, FOUNDRY_SPECIAL_IDS,
-  calcFaction, factionPriceIds,
+  calcFaction, factionPriceIds, safeBuyCities,
 } from '../src/index.ts';
 import type { ItemIndexEntry } from '../src/index.ts';
 import type { MarketPrice, Recipe } from '../src/types.ts';
@@ -699,6 +699,19 @@ const facEmpty = calcFaction({ prices: [], sellMode: 'instant', salesTaxPct: 8, 
 assert(!facEmpty.ok && facEmpty.reason === 'missing-price', 'facção: sem nenhum preço → !ok com reason');
 assert(factionPriceIds().includes('UNIQUE_GVGTOKEN_GENERIC') && factionPriceIds().length === 59,
   'facção: fetch cobre SE + 58 itens do catálogo');
+
+// Eleição de cidade de compra (buyCity=best): mesmo check de risco da venda —
+// Caerleon fica fora por padrão — e Black Market NUNCA é candidata (mercado só
+// compra, não tem ofertas de venda).
+const ALL_CITIES = ['Thetford', 'Caerleon', 'Black Market', 'Martlock', 'Brecilien'];
+assert(
+  JSON.stringify(safeBuyCities(ALL_CITIES, false)) === JSON.stringify(['Thetford', 'Martlock', 'Brecilien']),
+  'buyCity: padrão exclui Caerleon e Black Market',
+);
+assert(
+  JSON.stringify(safeBuyCities(ALL_CITIES, true)) === JSON.stringify(['Thetford', 'Caerleon', 'Martlock', 'Brecilien']),
+  'buyCity: risky=1 readmite Caerleon, mas nunca Black Market',
+);
 
 console.log(failed ? '\nSANITY FALHOU 💥' : '\nSanity OK ✅');
 if (failed) process.exit(1);

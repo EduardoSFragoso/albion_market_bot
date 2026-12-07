@@ -756,3 +756,49 @@ test('região salva vai para a API (/preco com region:europe manda server=europe
   // o card mostra de qual região veio o preço
   assert.match(message.data.embeds[0].footer.text, /🌍 Europa \(Europe\)/);
 });
+
+test('craft com cidade_compra=melhor manda buyCity=best e exibe a cidade resolvida', async (t) => {
+  const previousFetch = globalThis.fetch;
+  let craftUrl = null;
+  globalThis.fetch = async (input) => {
+    const url = new URL(String(input));
+    if (url.pathname.endsWith('/api/search')) {
+      return Response.json({ results: [{ id: 'T4_BAG', en: 'Bag', pt: 'Bolsa', tier: 4, ench: 0, cat: 'bag', craftable: 1 }] });
+    }
+    if (url.pathname.endsWith('/api/craft')) {
+      craftUrl = url;
+      return Response.json({
+        buyCity: 'Bridgewatch', // cidade eleita pela API
+        recipe: { resources: [{ id: 'T4_CLOTH', count: 2 }], amount: 1 },
+        result: {
+          ok: true, outputId: 'T4_BAG', amountPerCraft: 1,
+          materials: [{ id: 'T4_CLOTH', countPerCraft: 2, effectiveCount: 1.7, unitPrice: 100, cost: 170, missingPrice: false }],
+          materialCost: 170, totalCost: 170, salePrice: 500, revenue: 450,
+          profit: 280, profitPctOfCost: 280 / 170, missingCities: [],
+        },
+        cheapest: { id: 'T4_CLOTH', city: 'Bridgewatch', unitPrice: 100 },
+      });
+    }
+    throw new Error('unexpected API request');
+  };
+  t.after(() => { globalThis.fetch = previousFetch; });
+
+  const response = await worker.fetch(signedRequest(undefined, {
+    type: 2,
+    data: {
+      id: 'command-craft-best', name: 'craft',
+      options: [
+        { name: 'item', value: 'T4_BAG', type: 3 },
+        { name: 'cidade_compra', value: 'best', type: 3 },
+      ],
+    },
+  }), env, ctx);
+  const message = await response.json();
+
+  assert.equal(message.type, 4);
+  assert.equal(craftUrl.searchParams.get('buyCity'), 'best');
+  assert.equal(craftUrl.searchParams.get('risky'), null); // sem opt-in, eleição segura
+  // o rodapé mostra a cidade que a API elegeu, não o marcador 'best'
+  assert.match(message.data.embeds[0].footer.text, /Bridgewatch/);
+  assert.doesNotMatch(message.data.embeds[0].footer.text, /best/);
+});
