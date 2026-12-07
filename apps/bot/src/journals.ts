@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, EmbedField, JournalResponse }
 import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, pick, numOpt, clampInt } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t, labelFor, JOURNAL_TYPE_LABELS } from './i18n.ts';
+import { t, labelFor, JOURNAL_TYPE_LABELS, regionSuffix } from './i18n.ts';
 import { ApiError, siteApi } from './site-api.ts';
 
 // Diário de trabalhador: mesmo modelo da aba Diários do site — o lucro é
@@ -107,7 +107,7 @@ export async function cmdDiarios(env: Env, options: InteractionOption[] | undefi
             sell: data.sellCity,
             yield: yieldPct,
             taxes: t(locale, 'common.baseTaxes', { tax: SALES_TAX_PCT, fee: SETUP_FEE_PCT }),
-          }),
+          }) + regionSuffix(locale, region),
         },
       },
     ],

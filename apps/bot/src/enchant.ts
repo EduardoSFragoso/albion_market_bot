@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, EmbedField, EnchantResponse }
 import type { AodpRegion } from './settings.ts';
 import { COLOR_INFO, DF, iconUrl, withEnchSuffix, entryName, pick, clamp } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t } from './i18n.ts';
+import { t, regionSuffix } from './i18n.ts';
 import { siteApi, resolveItem } from './site-api.ts';
 export async function cmdEncantamento(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
@@ -79,7 +79,7 @@ export async function cmdEncantamento(env: Env, options: InteractionOption[] | u
         thumbnail: { url: iconUrl(data.baseId, 64) },
         fields,
         footer: {
-          text: t(locale, 'ench.footer', { rrr: D(rrr * 100, 1) }),
+          text: t(locale, 'ench.footer', { rrr: D(rrr * 100, 1) }) + regionSuffix(locale, region),
         },
       },
     ],

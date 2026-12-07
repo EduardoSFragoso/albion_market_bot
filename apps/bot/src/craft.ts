@@ -2,7 +2,7 @@ import type { Env, InteractionOption, MessageData, EmbedField, ItemIndexEntry, C
 import type { AodpRegion } from './settings.ts';
 import { COLOR_OK, COLOR_BAD, SALES_TAX_PCT, SETUP_FEE_PCT, DF, iconUrl, withEnchSuffix, entryName, pick, clamp } from './common.ts';
 import type { Locale } from './i18n.ts';
-import { t } from './i18n.ts';
+import { t, regionSuffix } from './i18n.ts';
 import { ApiError, siteApi, resolveItem, nameResolver } from './site-api.ts';
 export async function cmdCraft(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
@@ -137,7 +137,7 @@ export async function cmdCraft(env: Env, options: InteractionOption[] | undefine
             sell: sellCity,
             rrr: D(rrr * 100, 1),
             taxes: t(locale, 'common.baseTaxes', { tax: SALES_TAX_PCT, fee: SETUP_FEE_PCT }),
-          }),
+          }) + regionSuffix(locale, region),
         },
       },
     ],

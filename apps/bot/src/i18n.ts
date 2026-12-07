@@ -389,6 +389,20 @@ export function t(
   );
 }
 
+// Sufixo do rodapé dos cards de preço: mostra de qual região (server AODP)
+// veio o dado — preços de Europe/East diferem de West e sem isso a fonte fica
+// invisível para quem trocou de região.
+const REGION_SUFFIX_KEYS: Record<string, string> = {
+  west: 'config.regionWest',
+  europe: 'config.regionEurope',
+  east: 'config.regionEast',
+};
+
+export function regionSuffix(locale: Locale, region: string): string {
+  const key = REGION_SUFFIX_KEYS[region] ?? 'config.regionWest';
+  return ` · ${t(locale, key)}`;
+}
+
 // ---------- Rótulos de domínio (chaves da API → texto por idioma) ----------
 
 export const JOURNAL_TYPE_LABELS: Record<string, Entry> = {
