@@ -116,8 +116,10 @@ export default function FactionPanel({ locale, premium }: { locale: Locale; prem
                     <div className="flex items-center gap-2">
                       <img src={iconUrl(row.id, 64)} alt="" className="h-6 w-6 shrink-0" loading="lazy" />
                       <div className="min-w-0">
-                        <p className="truncate font-medium">{displayName(row.id, locale)}</p>
-                        <p className="truncate text-xs text-zinc-500 dark:text-zinc-400">
+                        <p className="font-medium">{displayName(row.id, locale)}</p>
+                        {/* Sem truncate/nowrap: texto nowrap infla a largura mínima da tabela
+                            (table-layout auto) e empurra o card além da página. */}
+                        <p className="text-xs text-zinc-500 dark:text-zinc-400">
                           {row.category === 'se'
                             ? t(locale, 'factionSeRef')
                             : row.factions.map((f) => t(locale, FACTION_LABELS[f] ?? 'factionCaerleon')).join(' · ')}
