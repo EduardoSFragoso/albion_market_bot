@@ -1,12 +1,16 @@
 # Runbook de deploy / atualização em produção
 
-Passos para subir uma atualização depois de um merge na `main`. Nada é
-automático: o deploy é manual do mantenedor. Os passos 3 (API do site) e 4
-(bot) são independentes, mas **a ordem importa quando os dois mudaram**: a API
-do site primeiro, porque o bot a consome em produção. (O PR da multi-região,
-por exemplo, exigiu site + bot + `npm run bot:register`, pela nova descrição
-do `/config`; o PR seguinte, do rodapé de região + best buy city, exigiu site
-+ bot + `bot:register` de novo — choices novas no `/craft`.)
+Passos para subir uma atualização depois de um merge na `main`. **O site
+(Cloudflare Pages) tem deploy automático**: o projeto é Git-connected ao repo e
+cada merge na `main` dispara build + publish sozinho (root `apps/web`, build
+com `--prefix ../..`, output `dist`; as `functions/` vão junto). O que fica
+manual: registrar comandos do bot, deploy do Worker do bot e do rate limiter.
+Bot e site são independentes, mas **a ordem importa quando os dois mudaram**:
+esperar o deploy do site terminar antes de atualizar o bot, porque ele consome
+a API do site em produção. (O PR da multi-região, por exemplo, exigiu site +
+bot + `npm run bot:register`, pela nova descrição do `/config`; o PR seguinte,
+do rodapé de região + best buy city, exigiu site + bot + `bot:register` de
+novo — choices novas no `/craft`.)
 
 ## 1. Atualizar o repositório
 
@@ -35,20 +39,23 @@ npm run bot:register
   produção (`apps/bot`: `npx wrangler secret put DISCORD_BOT_TOKEN`) — o
   followup do `/oportunidades` usa o token do Worker.
 
-## 3. Site + API (Cloudflare Pages)
+## 3. Site + API (Cloudflare Pages) — automático
 
-**Rodar sempre que um PR tocar `apps/web/`** (funções da API ou interface):
+**Nada a fazer**: PRs que tocam `apps/web/` (funções da API ou interface) sobem
+sozinhos quando o merge entra na `main`. Acompanhar o build no dashboard
+(Workers & Pages → `albion-market-web` → Deployments) e verificar o healthcheck
+depois: `https://albion-market-web.pages.dev/api/` deve listar todos os
+endpoints vigentes.
+
+- O aviso "chunks larger than 1600 kB" do Vite é esperado (índices de itens
+  gerados são pesados) e não impede nada.
+- **Fallback de emergência** (Git integration fora do ar, rollback pontual):
 
 ```
 npm run build:web
 cd apps/web
 npx wrangler pages deploy dist
 ```
-
-- O aviso "chunks larger than 1600 kB" do Vite é esperado (índices de itens
-  gerados são pesados) e não impede nada.
-- Verificar o healthcheck depois: `https://albion-market-web.pages.dev/api/`
-  deve listar todos os endpoints vigentes.
 
 ## 4. Bot (Worker)
 

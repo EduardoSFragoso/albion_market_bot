@@ -4,6 +4,7 @@ import type { ItemIndexEntry } from '@albion/core';
 import type { Locale } from './i18n';
 import { t } from './i18n';
 import { getRegion, setRegion, type Region } from './api';
+import { usePersistedState } from './usePersistedState';
 import SearchBar from './components/SearchBar';
 import PricesPanel from './components/PricesPanel';
 import CraftPanel from './components/CraftPanel';
@@ -18,7 +19,32 @@ import TransmutePanel from './components/TransmutePanel';
 import FoundryPanel from './components/FoundryPanel';
 import FactionPanel from './components/FactionPanel';
 
-type Tab = 'rank' | 'prices' | 'craft' | 'enchant' | 'flip' | 'refine' | 'journals' | 'transmute' | 'foundry' | 'faction' | 'islands';
+type Tab = 'rank' | 'prices' | 'craft' | 'production' | 'faction' | 'islands';
+
+type PricesSub = 'prices' | 'profit';
+type CraftSub = 'craft' | 'enchant';
+type ProductionSub = 'refine' | 'transmute' | 'foundry' | 'journals';
+
+// Sub-abas das abas fundidas (mesmo estilo da barra principal, menor).
+function SubBar<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: Array<{ id: T; label: string }> }) {
+  return (
+    <div className="mb-4 flex flex-wrap gap-1 rounded-lg bg-zinc-200/60 p-1 text-xs font-medium dark:bg-zinc-900">
+      {options.map((o) => (
+        <button
+          key={o.id}
+          onClick={() => onChange(o.id)}
+          className={`rounded-md px-2.5 py-1 transition ${
+            value === o.id
+              ? 'bg-white text-zinc-900 shadow dark:bg-zinc-800 dark:text-amber-400'
+              : 'text-zinc-500 hover:text-zinc-800 dark:text-zinc-400 dark:hover:text-zinc-200'
+          }`}
+        >
+          {o.label}
+        </button>
+      ))}
+    </div>
+  );
+}
 
 function readPreference(key: string): string | null {
   try {
@@ -54,6 +80,9 @@ export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [item, setItem] = useState<ItemIndexEntry | null>(readSavedItem);
   const [tab, setTab] = useState<Tab>('rank');
+  const [pricesSub, setPricesSub] = usePersistedState<PricesSub>('tab.pricesSub', 'prices');
+  const [craftSub, setCraftSub] = usePersistedState<CraftSub>('tab.craftSub', 'craft');
+  const [productionSub, setProductionSub] = usePersistedState<ProductionSub>('tab.productionSub', 'refine');
   const [premium, setPremium] = useState(readPreference('premium') !== '0');
   const [region, setRegionState] = useState<Region>(getRegion);
 
@@ -72,12 +101,7 @@ export default function App() {
     { id: 'rank', label: t(locale, 'tabRank') },
     { id: 'prices', label: t(locale, 'tabPrices') },
     { id: 'craft', label: t(locale, 'tabCraft') },
-    { id: 'enchant', label: t(locale, 'tabEnchant') },
-    { id: 'flip', label: t(locale, 'tabFlip') },
-    { id: 'refine', label: t(locale, 'tabRefine') },
-    { id: 'journals', label: t(locale, 'tabJournals') },
-    { id: 'transmute', label: t(locale, 'tabTransmute') },
-    { id: 'foundry', label: t(locale, 'tabFoundry') },
+    { id: 'production', label: t(locale, 'tabProduction') },
     { id: 'faction', label: t(locale, 'tabFaction') },
     { id: 'islands', label: t(locale, 'tabIslands') },
   ];
@@ -181,20 +205,48 @@ export default function App() {
               }}
             />
           )}
-          {tab !== 'rank' && tab !== 'islands' && tab !== 'refine' && tab !== 'journals' && tab !== 'transmute' && tab !== 'foundry' && tab !== 'faction' && !item && (
+          {tab !== 'rank' && tab !== 'islands' && tab !== 'production' && tab !== 'faction' && !item && (
             <div className="mt-10 text-center">
               <img src={iconUrl('T8_MAIN_SWORD', 128)} alt="" className="mx-auto h-20 w-20 opacity-80" />
               <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'search')}</p>
             </div>
           )}
-          {tab === 'prices' && item && <PricesPanel itemId={item.id} locale={locale} premium={premium} />}
-          {tab === 'craft' && item && <CraftPanel item={item} locale={locale} premium={premium} />}
-          {tab === 'enchant' && item && <EnchantPanel itemId={item.id} locale={locale} />}
-          {tab === 'flip' && item && <FlipPanel itemId={item.id} locale={locale} premium={premium} />}
-          {tab === 'refine' && <RefiningPanel locale={locale} premium={premium} />}
-          {tab === 'journals' && <JournalsPanel locale={locale} premium={premium} />}
-          {tab === 'transmute' && <TransmutePanel locale={locale} premium={premium} />}
-          {tab === 'foundry' && <FoundryPanel locale={locale} premium={premium} />}
+          {tab === 'prices' && item && (
+            <>
+              <SubBar value={pricesSub} onChange={setPricesSub} options={[
+                { id: 'prices', label: t(locale, 'tabPrices') },
+                { id: 'profit', label: t(locale, 'tabFlip') },
+              ]} />
+              {pricesSub === 'prices'
+                ? <PricesPanel itemId={item.id} locale={locale} premium={premium} />
+                : <FlipPanel itemId={item.id} locale={locale} premium={premium} />}
+            </>
+          )}
+          {tab === 'craft' && item && (
+            <>
+              <SubBar value={craftSub} onChange={setCraftSub} options={[
+                { id: 'craft', label: t(locale, 'tabCraft') },
+                { id: 'enchant', label: t(locale, 'tabEnchant') },
+              ]} />
+              {craftSub === 'craft'
+                ? <CraftPanel item={item} locale={locale} premium={premium} />
+                : <EnchantPanel itemId={item.id} locale={locale} />}
+            </>
+          )}
+          {tab === 'production' && (
+            <>
+              <SubBar value={productionSub} onChange={setProductionSub} options={[
+                { id: 'refine', label: t(locale, 'tabRefine') },
+                { id: 'transmute', label: t(locale, 'tabTransmute') },
+                { id: 'foundry', label: t(locale, 'tabFoundry') },
+                { id: 'journals', label: t(locale, 'tabJournals') },
+              ]} />
+              {productionSub === 'refine' && <RefiningPanel locale={locale} premium={premium} />}
+              {productionSub === 'transmute' && <TransmutePanel locale={locale} premium={premium} />}
+              {productionSub === 'foundry' && <FoundryPanel locale={locale} premium={premium} />}
+              {productionSub === 'journals' && <JournalsPanel locale={locale} premium={premium} />}
+            </>
+          )}
           {tab === 'faction' && <FactionPanel locale={locale} premium={premium} />}
           {tab === 'islands' && <IslandGuide locale={locale} />}
         </div>

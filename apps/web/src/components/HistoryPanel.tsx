@@ -53,14 +53,21 @@ export default function HistoryPanel({ itemId, locale }: { itemId: string; local
 
   const now = Date.now(), ago = now - DAYS * 86_400_000;
   const visible = series.filter((s) => !hidden.has(s.location));
-  const all = visible.flatMap((s) => s.points.filter((p) => p.t >= ago - 86_400_000));
+  // Itens raros/caros podem ter o histórico inteiro FORA da janela de 14 dias
+  // (último scan antigo). Não descarta esses pontos: a janela se estica até o
+  // dado existir — maxV=1 de fallback + polyline vazia era o gráfico "morto".
+  const windowStart = ago - 86_400_000;
+  const all = visible.flatMap((s) => s.points);
+  const tMin = all.length ? Math.min(windowStart, ...all.map((p) => p.t)) : windowStart;
+  const tMax = all.length ? Math.max(now, ...all.map((p) => p.t)) : now;
+  const newestPoint = all.length ? Math.max(...all.map((p) => p.t)) : null;
   const maxV = all.length ? Math.max(...all.map((p) => p.v)) : 1;
   const step = niceStep(maxV);
   const niceMax = Math.max(Math.ceil(maxV / step) * step, step);
   const ticks: number[] = [];
   for (let v = 0; v <= niceMax + step / 2; v += step) ticks.push(v);
 
-  const x = (t: number) => PAD + ((t - ago) / (now - ago)) * (W - PAD - 12);
+  const x = (t: number) => PAD + ((t - tMin) / (tMax - tMin)) * (W - PAD - 12);
   const y = (v: number) => H - 24 - (v / niceMax) * (H - PAD - 28);
 
   // rótulos compactos no eixo Y (ex.: 50k / 150k) e cheios no tooltip
@@ -92,6 +99,11 @@ export default function HistoryPanel({ itemId, locale }: { itemId: string; local
         <span className="text-sm font-medium text-zinc-700 dark:text-zinc-300">
           {t(locale, 'historyAvg')} {DAYS} {t(locale, 'days')})
         </span>
+        {newestPoint !== null && now - newestPoint > 2 * 86_400_000 && (
+          <span className="text-xs text-amber-600 dark:text-amber-400">
+            ⚠️ {t(locale, 'historyStale').replace('{date}', dateFormatter.format(newestPoint))}
+          </span>
+        )}
         {series.map((s, i) => {
           const off = hidden.has(s.location);
           return (
@@ -132,11 +144,13 @@ export default function HistoryPanel({ itemId, locale }: { itemId: string; local
               </text>
             </g>
           ))}
-          <text x={PAD} y={H - 8} className="fill-zinc-400 text-[10px] dark:fill-zinc-500">{t(locale, 'daysAgo').replace('{n}', String(DAYS))}</text>
+          <text x={PAD} y={H - 8} className="fill-zinc-400 text-[10px] dark:fill-zinc-500">
+            {tMin < ago ? dateFormatter.format(tMin) : t(locale, 'daysAgo').replace('{n}', String(DAYS))}
+          </text>
           <text x={W - 12} y={H - 8} textAnchor="end" className="fill-zinc-400 text-[10px] dark:fill-zinc-500">{t(locale, 'today')}</text>
           {visible.map((s) => {
             const i = series.indexOf(s);
-            const pts = s.points.filter((p) => p.t >= ago - 86_400_000).map((p) => `${x(p.t)},${y(p.v)}`).join(' ');
+            const pts = s.points.map((p) => `${x(p.t)},${y(p.v)}`).join(' ');
             return <polyline key={s.location} points={pts} fill="none" stroke={COLORS[i % COLORS.length]} strokeWidth="2" strokeLinejoin="round" />;
           })}
           {hoverT !== null && (
