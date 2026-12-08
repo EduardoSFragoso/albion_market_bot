@@ -89,7 +89,8 @@ Antes de ativar a nova versão das Pages, publique o Worker interno uma vez:
 `cd apps/api-limiter && npm run deploy`. Ele não tem URL pública; a Pages Function
 usa o Service Binding `API_LIMITER`. A Pages passa a chamá-lo no deploy seguinte.
 
-(String no terminal: `cd apps/web && npm run build && npx wrangler pages deploy dist`.)
+(Fallback manual — o normal é o deploy automático do Git integration no merge
+na `main`: `cd apps/web && npm run build && npx wrangler pages deploy dist`.)
 
 ## Deploy do bot (Cloudflare Workers, free)
 
