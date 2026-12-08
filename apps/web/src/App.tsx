@@ -21,7 +21,6 @@ import FactionPanel from './components/FactionPanel';
 
 type Tab = 'rank' | 'prices' | 'craft' | 'production' | 'faction' | 'islands';
 
-type PricesSub = 'prices' | 'profit';
 type CraftSub = 'craft' | 'enchant';
 type ProductionSub = 'refine' | 'transmute' | 'foundry' | 'journals';
 
@@ -80,7 +79,6 @@ export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [item, setItem] = useState<ItemIndexEntry | null>(readSavedItem);
   const [tab, setTab] = useState<Tab>('rank');
-  const [pricesSub, setPricesSub] = usePersistedState<PricesSub>('tab.pricesSub', 'prices');
   const [craftSub, setCraftSub] = usePersistedState<CraftSub>('tab.craftSub', 'craft');
   const [productionSub, setProductionSub] = usePersistedState<ProductionSub>('tab.productionSub', 'refine');
   const [premium, setPremium] = useState(readPreference('premium') !== '0');
@@ -212,15 +210,13 @@ export default function App() {
             </div>
           )}
           {tab === 'prices' && item && (
-            <>
-              <SubBar value={pricesSub} onChange={setPricesSub} options={[
-                { id: 'prices', label: t(locale, 'tabPrices') },
-                { id: 'profit', label: t(locale, 'tabFlip') },
-              ]} />
-              {pricesSub === 'prices'
-                ? <PricesPanel itemId={item.id} locale={locale} premium={premium} />
-                : <FlipPanel itemId={item.id} locale={locale} premium={premium} />}
-            </>
+            <div className="space-y-4">
+              <PricesPanel itemId={item.id} locale={locale} premium={premium} />
+              <section>
+                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{t(locale, 'tabFlip')}</h3>
+                <FlipPanel itemId={item.id} locale={locale} premium={premium} />
+              </section>
+            </div>
           )}
           {tab === 'craft' && item && (
             <>
