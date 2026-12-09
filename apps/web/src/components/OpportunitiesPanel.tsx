@@ -5,7 +5,7 @@ import { RANK_GROUPS } from '@albion/core';
 import { api } from '../api';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
-import { t } from '../i18n';
+import { t, QUALITY_LABELS } from '../i18n';
 import { fmt, ageFromMs } from '../format';
 import HistoryPanel from './HistoryPanel';
 
@@ -104,7 +104,7 @@ export default function OpportunitiesPanel({ locale, premium }: Props) {
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'quality')}</span>
         <select className={selCls} value={current.quality} onChange={(e) => setFilters((f) => ({ ...f, quality: Number(e.target.value) }))}>
-          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{`${t(locale, QUALITY_LABELS[n - 1])} (${n})`}</option>)}
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankSellCity')}</span>
         <select className={selCls} value={current.sellCity} onChange={(e) => setFilters((f) => ({ ...f, sellCity: e.target.value }))}>
