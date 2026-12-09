@@ -6,7 +6,7 @@ import { api, type CraftResponse } from '../api';
 import { BEST_SELL_CITY, BEST_BUY_CITY } from '../bestSell';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
-import { t } from '../i18n';
+import { t, QUALITY_LABELS } from '../i18n';
 import { fmt } from '../format';
 
 export const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien', 'Black Market'];
@@ -16,7 +16,6 @@ export const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', '
 // Online" (atualizado 2026-09) — Focus/especialização dão rolagens EXTRAS
 // (a melhor rolagem vale); os números abaixo são por rolagem única.
 const QUALITY_CHANCES = [68.9, 25, 5, 1, 0.1];
-const QUALITY_LABELS: Parameters<typeof t>[1][] = ['qNormal', 'qGood', 'qOutstanding', 'qExcellent', 'qMasterpiece'];
 
 interface Props {
   item: ItemIndexEntry;

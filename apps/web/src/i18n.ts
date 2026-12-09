@@ -855,3 +855,7 @@ const dict = {
 
 export type Dict = typeof dict['pt'];
 export const t = (locale: Locale, key: keyof Dict): string => dict[locale][key];
+
+// Qualidades do jogo na ordem 1-5 — nomes, não números, para não confundir
+// com encantamento (.1-.3)
+export const QUALITY_LABELS: Parameters<typeof t>[1][] = ['qNormal', 'qGood', 'qOutstanding', 'qExcellent', 'qMasterpiece'];
