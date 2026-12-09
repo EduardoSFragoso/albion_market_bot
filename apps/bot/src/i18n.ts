@@ -283,8 +283,8 @@ const STRINGS: Record<string, Entry> = {
     en: '❌ Buying the target ready-made is **{x}** cheaper.',
   },
   'transmute.footer': {
-    pt: 'Compra em {buy} · Venda em {sell} · Taxa da estação {fee}% · {taxes}',
-    en: 'Buy in {buy} · Sell in {sell} · Station fee {fee}% · {taxes}',
+    pt: 'Compra em {buy} · Venda em {sell} · Taxa da estação {fee}/100 nutrição · {taxes}',
+    en: 'Buy in {buy} · Sell in {sell} · Station fee {fee}/100 nutrition · {taxes}',
   },
 
   // ---------- /fundicao ----------

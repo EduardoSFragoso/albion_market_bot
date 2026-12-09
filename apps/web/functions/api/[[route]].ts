@@ -346,7 +346,8 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
 
     if (path === '/transmute') {
       // Transmutação de recursos: caminho mais barato por Dijkstra (mesma regra
-      // do TransmutePanel), taxa da estação do dono em % por cima da base.
+      // do TransmutePanel); taxa da estação do dono em prata por 100 de nutrição
+      // (o número que o jogo mostra — o core converte por itemvalue do output).
       const resourceParam = url.searchParams.get('resource') || 'ore';
       const RESOURCES = ['fiber', 'wood', 'hide', 'ore', 'stone'] as const;
       if (!(RESOURCES as readonly string[]).includes(resourceParam)) return bad('invalid resource');
@@ -355,7 +356,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const fromEnch = clamp(num(url.searchParams.get('fromEnch'), 0), 0, 4);
       const toEnch = clamp(num(url.searchParams.get('toEnch'), 0), 0, 4);
       const quantity = clamp(num(url.searchParams.get('quantity'), 100), 1, 1_000_000);
-      const stationFeePct = clamp(num(url.searchParams.get('stationFee'), 0), 0, 1000);
+      const stationFee = clamp(num(url.searchParams.get('stationFee'), 0), 0, 1_000_000);
       // buyCity ausente = a API elege a cidade mais barata do recurso de origem.
       const buyCityParam = url.searchParams.get('buyCity');
       const sellCityParam = url.searchParams.get('sellCity') || 'best';
@@ -380,7 +381,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         buyCandidates,
         (city) => calcTransmute({
           plan, quantity, buyCity: city, sellCity, buyMode, sellMode,
-          salesTaxPct, setupFeePct, stationFeePct, prices,
+          salesTaxPct, setupFeePct, stationFeePer100Nutrition: stationFee, prices,
         }),
         (r) => r.totalCost,
       );
