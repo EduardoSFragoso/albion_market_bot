@@ -36,8 +36,9 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
   const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
   // Bônus diário de cidade (rotação do jogo): soma pontos percentuais na RRR,
   // por cima do Focus — mesmo modelo dos painéis Craft e Encantamento.
-  const [daily20, setDaily20] = usePersistedState('rrr.daily20', false);
-  const [daily10, setDaily10] = usePersistedState('rrr.daily10', false);
+  // Configurado só no Craft; aqui apenas o valor persistido é aplicado.
+  const [daily20] = usePersistedState('rrr.daily20', false);
+  const [daily10] = usePersistedState('rrr.daily10', false);
 
   const family = FAMILIES.find((candidate) => candidate.key === familyKey) ?? FAMILIES[0];
   const item = `T${tier}_${family.output}${family.key === 'stone' || enchant === 0 ? '' : `_LEVEL${enchant}@${enchant}`}`;
@@ -62,7 +63,9 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
       // Caerleon e Black Market ficam fora por padrão (risco), salvo opt-in.
       let sell = sellCity;
       if (sellCity === BEST_SELL_CITY) {
-        const { prices } = await api.prices(item);
+        // busca todas as qualidades: bestSellCity faz fallback se o preço vivo
+        // do material estiver só em qualidade maior
+        const { prices } = await api.prices(item, '1,2,3,4,5');
         const best = bestSellCity(prices, [item], 'instant', { includeRisky: riskyCities });
         if (!best) throw new Error(t(locale, riskyCities ? 'sellBestEmpty' : 'sellBestEmptyRisky').replace('{item}', displayName(item, locale)));
         sell = best.city;
@@ -161,14 +164,6 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
             <label className="flex items-center gap-2">
               <input type="checkbox" checked={useFocus} onChange={(event) => setUseFocus(event.target.checked)} className="accent-amber-500" />
               {t(locale, 'useFocus')} · {t(locale, 'returnRate')}: {(rrr * 100).toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 })}%
-            </label>
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={daily20} onChange={(event) => setDaily20(event.target.checked)} className="accent-amber-500" />
-              {t(locale, 'rrrDaily20')}
-            </label>
-            <label className="flex items-center gap-1.5">
-              <input type="checkbox" checked={daily10} onChange={(event) => setDaily10(event.target.checked)} className="accent-amber-500" />
-              {t(locale, 'rrrDaily10')}
             </label>
           </div>
           <button type="submit" disabled={loading} className="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">

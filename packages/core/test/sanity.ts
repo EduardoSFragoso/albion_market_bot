@@ -186,6 +186,24 @@ const staleOutputCraft = calcCraft({
 });
 assert(!staleOutputCraft.ok && staleOutputCraft.reason === 'missing-price', 'craft com preço de saída velho não declara lucro válido');
 
+// ---- craft: sellMode 'order' vende pelo sell order do destino (antes só havia venda instantânea) ----
+// Thetford tem SÓ sell order (buy_price_max = 0): na venda instantânea não dá
+// para vender lá; com sellMode 'order', o salePrice é o sell_price_min.
+const orderPrices: MarketPrice[] = [
+  ...prices,
+  mk('T4_BAG@1', 'Thetford', 10000, 0), // só sell order, sem buy order
+];
+const orderCraft = calcCraft({
+  itemId: 'T4_BAG@1', recipe: gRecipe, prices: orderPrices, buyCity: 'Bridgewatch', sellCity: 'Thetford',
+  settings: { rrr: 0.152, buyMode: 'instant', sellMode: 'order', salesTaxPct: 8, setupFeePct: 2.5 },
+});
+eq(orderCraft.salePrice, 10000, 'craft sellMode order usa o sell order do destino');
+eq(orderCraft.revenue, 10000 * (1 - 0.08) * (1 - 0.025), 'craft sellMode order: receita com os mesmos impostos');
+assert(orderCraft.ok && orderCraft.salePrice > 0, 'craft com venda em sell order fecha a conta');
+const orderCityPrices = orderPrices.filter((p) => p.item_id !== 'T4_BAG@1' || p.city !== 'Narnia');
+assert(bestSellCity(orderCityPrices, ['T4_BAG@1'], 'order')?.city === 'Thetford', 'bestSellCity em modo order acha cidade com só sell order');
+assert(bestSellCity(orderPrices, ['T4_BAG@1'], 'instant', { includeRisky: true })?.city === 'Black Market', 'bestSellCity em modo instant ignora cidade sem buy order (fallback p/ risky)');
+
 // ---- flip: best route (rows de T4_BAG@1) ----
 const flip = calcBestFlip({ prices: [prices[6], prices[7], prices[8]], settings: { salesTaxPct: 4, setupFeePct: 0 } });
 assert(flip !== null && flip.profitPerUnit > 0 && flip.sellCity === 'Narnia', 'flip acha a melhor cidade', JSON.stringify(flip));

@@ -13,6 +13,7 @@ export type PriceMode = 'instant' | 'order';
 export interface CraftSettings {
   rrr: number; // 0..0.5, e.g. 0.152 base, 0.248 bonus city, 0.435 Caerleon
   buyMode: PriceMode; // how the crafter acquires materials
+  sellMode?: PriceMode; // how the crafter disposes of the output (default 'instant' = sell to buy orders)
   salesTaxPct: number; // 8 base / 4 premium
   setupFeePct: number; // 2.5 base / 1.5 premium
   returnRateOnByproducts?: boolean; // legacy, unused
@@ -145,14 +146,15 @@ export interface CraftCalcArgs {
 
 export function calcCraft(args: CraftCalcArgs): CraftResult {
   const { itemId, prices, buyCity, sellCity, settings } = args;
+  const sellMode = settings.sellMode ?? 'instant';
   const recipe = args.recipe ?? getRecipe(itemId);
   if (!recipe) {
     return { ok: false, reason: 'no-recipe', outputId: itemId, amountPerCraft: 1, materials: [], materialCost: 0, totalCost: 0, salePrice: 0, revenue: 0, profit: 0, profitPctOfCost: 0, missingCities: [] };
   }
 
   const outs = prices.filter((p) => p.item_id === itemId && p.city === sellCity);
-  const outPrice = outs.find((p) => p.quality === 1 && livePrice(p) && unitPrice(p, 'instant', 'sell') > 0)
-    ?? outs.find((p) => livePrice(p) && unitPrice(p, 'instant', 'sell') > 0);
+  const outPrice = outs.find((p) => p.quality === 1 && livePrice(p) && unitPrice(p, sellMode, 'sell') > 0)
+    ?? outs.find((p) => livePrice(p) && unitPrice(p, sellMode, 'sell') > 0);
 
   const evaluate = (candidate: Recipe): { recipe: Recipe; materials: CraftResult['materials']; missingCities: string[]; materialCost: number; totalCost: number; unitCost: number } => {
     const missingCities: string[] = [];
@@ -214,7 +216,7 @@ export function calcCraft(args: CraftCalcArgs): CraftResult {
     materialCost: choice.materialCost,
     totalCost: choice.totalCost,
   };
-  const salePrice = unitPrice(outPrice, 'instant', 'sell');
+  const salePrice = unitPrice(outPrice, sellMode, 'sell');
   const missingSalePrice = salePrice <= 0;
   // revenue applies both taxes, matching the flip calculator and the bot's /lucro
   // (sales tax 8%/4% + order setup fee 2.5%/1.5%) — see user spec.

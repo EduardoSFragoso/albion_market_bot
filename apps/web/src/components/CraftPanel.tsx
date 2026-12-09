@@ -31,6 +31,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [rrr, setRrr] = usePersistedState('craft.rrr', 0.152);
   const [useFocus, setUseFocus] = usePersistedState('craft.useFocus', false);
   const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('craft.buyMode', 'instant');
+  const [sellMode, setSellMode] = usePersistedState<'instant' | 'order'>('craft.sellMode', 'instant');
   const [plannedQuantity, setPlannedQuantity] = usePersistedState('craft.quantity', 1);
   const [masteryLevel, setMasteryLevel] = usePersistedState('craft.masteryLevel', 0);
   const [masteryProgress, setMasteryProgress] = usePersistedState('craft.masteryProgress', 0);
@@ -61,13 +62,14 @@ export default function CraftPanel({ item, locale, premium }: Props) {
     let alive = true;
     setState('loading');
     // "Melhor cidade": resolve a venda sobre preços de todas as cidades antes
-    // do cálculo (o cálculo em si vende instantaneamente para buy orders).
-    // Caerleon e Black Market ficam fora por padrão (risco), salvo opt-in.
+    // do cálculo, no modo de venda escolhido. Busca as 5 qualidades — o item
+    // pode ter preço vivo só em qualidade maior. Caerleon e Black Market
+    // ficam fora por padrão (risco), salvo opt-in.
     const run = async () => {
       let sell = sellCity;
       if (sellCity === BEST_SELL_CITY) {
-        const { prices } = await api.prices(item.id);
-        const best = bestSellCity(prices, [item.id], 'instant', { includeRisky: riskyCities });
+        const { prices } = await api.prices(item.id, '1,2,3,4,5');
+        const best = bestSellCity(prices, [item.id], sellMode, { includeRisky: riskyCities });
         if (!alive) return;
         if (!best) throw new Error(t(locale, riskyCities ? 'sellBestEmpty' : 'sellBestEmptyRisky').replace('{item}', displayItemName(item, locale)));
         sell = best.city;
@@ -77,12 +79,12 @@ export default function CraftPanel({ item, locale, premium }: Props) {
       }
       // A compra 'best' o próprio /api/craft elege (menor custo total de
       // materiais, mesmo check de risco) e devolve a cidade resolvida.
-      const d = await api.craft({ item: item.id, buyCity, sellCity: sell, rrr: effectiveRrr, buyMode, salesTax: tax, setupFee: fee, risky: buyCity === BEST_BUY_CITY ? riskyCities : undefined });
+      const d = await api.craft({ item: item.id, buyCity, sellCity: sell, rrr: effectiveRrr, buyMode, sellMode, salesTax: tax, setupFee: fee, risky: buyCity === BEST_BUY_CITY ? riskyCities : undefined });
       if (alive) { setData(d); setBestBuyCity(d.buyCity ?? null); setState('ok'); }
     };
     run().catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
     return () => { alive = false; };
-  }, [item.id, item, locale, buyCity, sellCity, effectiveRrr, buyMode, tax, fee, riskyCities]);
+  }, [item.id, item, locale, buyCity, sellCity, effectiveRrr, buyMode, sellMode, tax, fee, riskyCities]);
 
   // Preços de venda do output em todas as qualidades (tabela lucro por qualidade).
   useEffect(() => {
@@ -132,7 +134,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
 
   return (
     <div className="space-y-4">
-      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-6">
         <div>
           <label className={label}>{t(locale, 'buyMaterialsIn')}</label>
           <select value={buyCity} onChange={(e) => setBuyCity(e.target.value)} className={`${sel} w-full min-w-0`}>
@@ -189,6 +191,13 @@ export default function CraftPanel({ item, locale, premium }: Props) {
           <select value={buyMode} onChange={(e) => setBuyMode(e.target.value as any)} className={`${sel} w-full min-w-0`}>
             <option value="instant">{t(locale, 'instantBuy')}</option>
             <option value="order">{t(locale, 'buyOrders')}</option>
+          </select>
+        </div>
+        <div className="min-w-0">
+          <label className={label}>{t(locale, 'sellMode')}</label>
+          <select value={sellMode} onChange={(e) => setSellMode(e.target.value as any)} className={`${sel} w-full min-w-0`}>
+            <option value="instant">{t(locale, 'journalSellInstant')}</option>
+            <option value="order">{t(locale, 'journalSellOrder')}</option>
           </select>
         </div>
         <div className="min-w-0">
@@ -271,7 +280,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
               <tbody>
                 {[1, 2, 3, 4, 5].map((q, index) => {
                   const row = qualityPrices.find((p) => p.city === (sellCity === BEST_SELL_CITY ? (bestCity ?? sellCity) : sellCity) && p.quality === q);
-                  const sale = row?.buy_price_max ?? 0;
+                  const sale = sellMode === 'instant' ? (row?.buy_price_max ?? 0) : (row?.sell_price_min ?? 0);
                   const profit = sale * r.amountPerCraft * (1 - tax / 100) * (1 - fee / 100) - r.totalCost;
                   return (
                     <tr key={q} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">

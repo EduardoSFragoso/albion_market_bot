@@ -14,8 +14,9 @@ export default function EnchantPanel({ itemId, locale }: Props) {
   const [rrr, setRrr] = usePersistedState('enchant.rrr', 0.152);
   const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('enchant.buyMode', 'instant');
   // Bônus diário de cidade (rotação do jogo): soma pontos percentuais na RRR.
-  const [daily20, setDaily20] = usePersistedState('rrr.daily20', false);
-  const [daily10, setDaily10] = usePersistedState('rrr.daily10', false);
+  // bônus diário é configurado só no Craft; aqui apenas o valor persistido é aplicado
+  const [daily20] = usePersistedState('rrr.daily20', false);
+  const [daily10] = usePersistedState('rrr.daily10', false);
   const [rows, setRows] = useState<EnchantRow[] | null>(null);
   const [err, setErr] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
@@ -55,14 +56,6 @@ export default function EnchantPanel({ itemId, locale }: Props) {
           <option value="0.248">{t(locale, 'rrrBonus')}</option>
           <option value="0.435">{t(locale, 'rrrCaerleon')}</option>
         </select>
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={daily20} onChange={(e) => setDaily20(e.target.checked)} className="accent-amber-500" />
-          {t(locale, 'rrrDaily20')}
-        </label>
-        <label className="flex items-center gap-1">
-          <input type="checkbox" checked={daily10} onChange={(e) => setDaily10(e.target.checked)} className="accent-amber-500" />
-          {t(locale, 'rrrDaily10')}
-        </label>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'buyMode')}</span>
         <select className={selCls} value={buyMode} onChange={(e) => setBuyMode(e.target.value as 'instant' | 'order')}>
           <option value="instant">{t(locale, 'instantBuy')}</option>

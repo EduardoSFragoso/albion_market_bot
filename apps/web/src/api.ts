@@ -94,8 +94,9 @@ export const api = {
     const p = new URLSearchParams({ item: args.item, salesTax: String(args.salesTax), setupFee: String(args.setupFee) });
     return get<{ prices: MarketPrice[]; best: import('@albion/core').FlipResult | null }>(`/api/flip?${p}`);
   },
-  craft: (args: { item: string; buyCity: string; sellCity: string; rrr: number; buyMode: 'instant' | 'order'; salesTax: number; setupFee: number; risky?: boolean }) => {
+  craft: (args: { item: string; buyCity: string; sellCity: string; rrr: number; buyMode: 'instant' | 'order'; sellMode?: 'instant' | 'order'; salesTax: number; setupFee: number; risky?: boolean }) => {
     const p = new URLSearchParams({ item: args.item, buyCity: args.buyCity, sellCity: args.sellCity, rrr: String(args.rrr), buyMode: args.buyMode, salesTax: String(args.salesTax), setupFee: String(args.setupFee) });
+    if (args.sellMode) p.set('sellMode', args.sellMode);
     if (args.risky) p.set('risky', '1');
     return get<CraftResponse>(`/api/craft?${p}`);
   },
