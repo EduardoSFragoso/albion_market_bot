@@ -168,12 +168,12 @@ const STRINGS: Record<string, Entry> = {
     en: '⚠️ No opportunities found for T{a}–T{b} right now.\n💡 Data depends on community scans — try another tier range.',
   },
   'oport.title': {
-    pt: '🔎 Oportunidades de craft (Black Market)',
-    en: '🔎 Crafting opportunities (Black Market)',
+    pt: '🔎 Oportunidades de flip (Black Market)',
+    en: '🔎 Flip opportunities (Black Market)',
   },
   'oport.footer': {
-    pt: 'Compra: cidade mais barata · Venda: Black Market · T{a}–T{b}{ench} · detalhe completo no site',
-    en: 'Buy: cheapest city · Sell: Black Market · T{a}–T{b}{ench} · full detail on the website',
+    pt: 'Compra instantânea na cidade mais barata · Venda instantânea na Black Market · T{a}–T{b}{ench} · detalhe completo no site',
+    en: 'Instant buy in the cheapest city · Instant sell at the Black Market · T{a}–T{b}{ench} · full detail on the website',
   },
   'oport.footerEnch': { pt: ' · encantamento {ench}', en: ' · enchantment {ench}' },
 

@@ -7,23 +7,24 @@ import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { fmt, ageFromMs } from '../format';
+import HistoryPanel from './HistoryPanel';
 
 interface Props {
   locale: Locale;
   premium: boolean;
-  onOpen: (entry: RankEntry) => void;
 }
 
 interface Filters {
   tierMin: number;
   tierMax: number;
   ench: string; // '' = all
+  quality: number; // qualidade do item no scan (1-5)
   sellCity: string; // 'Black Market' | 'best'
   groupKey: string; // chave de RANK_GROUPS; '' = todas
   sort: 'profitPct' | 'profit'; // ordem do ranking (lucro absoluto ou margem %)
 }
 
-const EMPTY: Filters = { tierMin: 4, tierMax: 8, ench: '', sellCity: 'Black Market', groupKey: '', sort: 'profit' };
+const EMPTY: Filters = { tierMin: 4, tierMax: 8, ench: '', quality: 1, sellCity: 'Black Market', groupKey: '', sort: 'profit' };
 
 // Label de cada grupo (chave explícita — sem montar chave dinamicamente).
 const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
@@ -41,13 +42,16 @@ const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
 
 const TH = 6 * 3_600_000; // >6h desde o scan do preço = amarelo
 
-export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
+export default function OpportunitiesPanel({ locale, premium }: Props) {
   const [filters, setFilters] = usePersistedState<Filters>('rank.filters', EMPTY);
+  // filtros persistidos de antes do seletor de qualidade não têm `quality`
+  const current: Filters = { ...EMPTY, ...filters, quality: filters.quality ?? 1 };
   const [applied, setApplied] = useState<Filters>(EMPTY); // filtros do último scan exibido
   const [entries, setEntries] = useState<RankEntry[] | null>(null);
   const [universe, setUniverse] = useState(0);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState('');
+  const [openItem, setOpenItem] = useState<string | null>(null); // linha com o card de histórico aberto
 
   const tax = premium ? 4 : 8;
   const fee = premium ? 1.5 : 2.5;
@@ -57,8 +61,8 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
     setBusy(true);
     setErr('');
     api.rank({
-      tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, sellCity: f.sellCity,
-      buyMode: 'instant', rrr: 0.152, salesTax: tax, setupFee: fee, sort: f.sort,
+      tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, quality: f.quality, sellCity: f.sellCity,
+      salesTax: tax, setupFee: fee, sort: f.sort,
       groups: f.groupKey ? [f.groupKey] : undefined,
     })
       .then((d) => {
@@ -66,6 +70,7 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
         setEntries(d.entries);
         setUniverse(d.universeSize);
         setApplied(f);
+        setOpenItem(null);
       })
       .catch((e) => alive && setErr(String(e.message ?? e)))
       .finally(() => alive && setBusy(false));
@@ -74,9 +79,9 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
 
   // primeiro scan uma vez na montagem, com os filtros restaurados do localStorage;
   // depois, só o botão dispara busca
-  useEffect(() => { const clean = scan(filters); return clean; /* filters: valor da 1ª renderização */ /* eslint-disable-line react-hooks/exhaustive-deps */ }, [scan]);
+  useEffect(() => { const clean = scan(current); return clean; /* current: valor da 1ª renderização */ /* eslint-disable-line react-hooks/exhaustive-deps */ }, [scan]);
 
-  const dirty = JSON.stringify(filters) !== JSON.stringify(applied);
+  const dirty = JSON.stringify(current) !== JSON.stringify(applied);
 
   const selCls = 'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200';
 
@@ -84,32 +89,36 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2 rounded-lg border border-zinc-200 bg-white p-3 text-xs dark:border-zinc-800 dark:bg-zinc-900">
         <span className="font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankTier')}</span>
-        <select className={selCls} value={filters.tierMin} onChange={(e) => setFilters((f) => ({ ...f, tierMin: Number(e.target.value) }))}>
+        <select className={selCls} value={current.tierMin} onChange={(e) => setFilters((f) => ({ ...f, tierMin: Number(e.target.value) }))}>
           {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>T{n}</option>)}
         </select>
         <span className="text-zinc-400">–</span>
-        <select className={selCls} value={filters.tierMax} onChange={(e) => setFilters((f) => ({ ...f, tierMax: Math.max(Number(e.target.value), f.tierMin) }))}>
+        <select className={selCls} value={current.tierMax} onChange={(e) => setFilters((f) => ({ ...f, tierMax: Math.max(Number(e.target.value), f.tierMin) }))}>
           {[1, 2, 3, 4, 5, 6, 7, 8].map((n) => <option key={n} value={n}>T{n}</option>)}
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankEnch')}</span>
-        <select className={selCls} value={filters.ench} onChange={(e) => setFilters((f) => ({ ...f, ench: e.target.value }))}>
+        <select className={selCls} value={current.ench} onChange={(e) => setFilters((f) => ({ ...f, ench: e.target.value }))}>
           <option value="">{t(locale, 'rankEnchAll')}</option>
           {[0, 1, 2, 3].map((n) => <option key={n} value={String(n)}>.{n}</option>)}
         </select>
+        <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'quality')}</span>
+        <select className={selCls} value={current.quality} onChange={(e) => setFilters((f) => ({ ...f, quality: Number(e.target.value) }))}>
+          {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{n}</option>)}
+        </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankSellCity')}</span>
-        <select className={selCls} value={filters.sellCity} onChange={(e) => setFilters((f) => ({ ...f, sellCity: e.target.value }))}>
+        <select className={selCls} value={current.sellCity} onChange={(e) => setFilters((f) => ({ ...f, sellCity: e.target.value }))}>
           <option value="Black Market">{t(locale, 'blackMarketShort')}</option>
           <option value="best">{t(locale, 'rankSellBest')}</option>
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankSortBy')}</span>
-        <select className={selCls} value={filters.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as Filters['sort'] }))}>
+        <select className={selCls} value={current.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as Filters['sort'] }))}>
           <option value="profit">{t(locale, 'rankSortProfit')}</option>
           <option value="profitPct">{t(locale, 'rankSortPct')}</option>
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankCategory')}</span>
         <div className="flex flex-wrap items-center gap-1">
           {RANK_GROUPS.map((group) => {
-            const active = filters.groupKey === group.key;
+            const active = current.groupKey === group.key;
             return (
               <button
                 key={group.key}
@@ -130,7 +139,7 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
 
       <div className="flex items-center justify-end">
         <button
-          onClick={() => scan(filters)}
+          onClick={() => scan(current)}
           disabled={busy}
           title={dirty ? t(locale, 'rankScanDirty') : undefined}
           className={`rounded-md px-4 py-2 text-sm font-semibold text-white disabled:opacity-50 ${
@@ -154,21 +163,21 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
           <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
-                <th className="w-[32%] px-3 py-2.5">#{t(locale, 'item')}</th>
-                <th className="w-[13%] px-3 py-2.5 text-right">{t(locale, 'materialCost')}</th>
-                <th className="w-[13%] px-3 py-2.5 text-right">{t(locale, 'netPrice')}</th>
-                <th className="w-[17%] px-3 py-2.5 text-right">{t(locale, 'profit')}</th>
-                <th className="w-[13%] px-3 py-2.5 text-right">{t(locale, 'buyMaterialsIn')}</th>
-                <th className="w-[12%] px-3 py-2.5 text-right">{t(locale, 'rankUpdated')}</th>
+                <th className="w-[30%] px-3 py-2.5">#{t(locale, 'item')}</th>
+                <th className="w-[17%] px-3 py-2.5 text-right">{t(locale, 'rankBuyIn')}</th>
+                <th className="w-[17%] px-3 py-2.5 text-right">{t(locale, 'rankSellIn')}</th>
+                <th className="w-[18%] px-3 py-2.5 text-right">{t(locale, 'profit')}</th>
+                <th className="w-[18%] px-3 py-2.5 text-right">{t(locale, 'rankUpdated')}</th>
               </tr>
             </thead>
             <tbody>
               {entries.map((r, i) => {
                 const stale = r.scannedAt !== null && Date.now() - r.scannedAt > TH;
+                const open = openItem === r.itemId;
                 return (
                   <tr
                     key={r.itemId}
-                    onClick={() => onOpen(r)}
+                    onClick={() => setOpenItem(open ? null : r.itemId)}
                     className="cursor-pointer border-b border-zinc-100 last:border-0 hover:bg-zinc-50 dark:border-zinc-800/60 dark:hover:bg-zinc-800/40"
                   >
                     <td className="px-3 py-2">
@@ -178,18 +187,21 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
                         <div className="min-w-0">
                           <div className="truncate font-medium text-zinc-800 dark:text-zinc-200">{displayItemName(r, locale)}</div>
                           <div className="truncate text-xs text-zinc-500 dark:text-zinc-400">
-                            T{r.tier}{r.ench ? `.${r.ench}` : ''} · {t(locale, 'rankSellAt')} {r.sellCity}
+                            T{r.tier}{r.ench ? `.${r.ench}` : ''} · {t(locale, 'rankHistoryHint')}
                           </div>
                         </div>
                       </div>
                     </td>
-                    <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{fmt(r.materialCost)}</td>
-                    <td className="overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right tabular-nums text-zinc-600 dark:text-zinc-300">{fmt(r.netPrice)}</td>
+                    <td className="overflow-hidden px-3 py-2 text-right">
+                      <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{r.buyCity}</span>
+                      <span className="block truncate tabular-nums font-medium text-zinc-800 dark:text-zinc-200">{r.buyPrice > 0 ? fmt(r.buyPrice) : '—'}</span>
+                    </td>
+                    <td className="overflow-hidden px-3 py-2 text-right">
+                      <span className="block truncate text-xs text-zinc-500 dark:text-zinc-400">{r.sellCity}</span>
+                      <span className="block truncate tabular-nums font-medium text-zinc-800 dark:text-zinc-200">{r.salePrice > 0 ? fmt(r.salePrice) : '—'}</span>
+                    </td>
                     <td className={`overflow-hidden text-ellipsis whitespace-nowrap px-3 py-2 text-right font-semibold tabular-nums ${r.profit > 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500'}`}>
                       {r.profit > 0 ? '+' : ''}{fmt(r.profit)} <span className="font-normal text-xs">({(r.profitPct * 100).toFixed(0)}%)</span>
-                    </td>
-                    <td className="overflow-hidden px-3 py-2 text-right" title={r.buyCity}>
-                      <span className="inline-block max-w-full truncate tabular-nums text-zinc-500 dark:text-zinc-400">{r.buyCity}</span>
                     </td>
                     <td
                       className={`overflow-hidden px-3 py-2 text-right text-xs tabular-nums ${stale ? 'text-amber-600 dark:text-amber-400' : 'text-zinc-500 dark:text-zinc-400'}`}
@@ -199,6 +211,18 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
                     </td>
                   </tr>
                 );
+              }).flatMap((row, i) => {
+                const r = entries[i];
+                if (openItem !== r.itemId) return [row];
+                // card expansível: histórico de 14 dias + gráfico (função da aba Preços)
+                return [
+                  row,
+                  <tr key={`${r.itemId}-history`} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">
+                    <td colSpan={5} className="bg-zinc-50/60 p-4 dark:bg-zinc-900/40" onClick={(e) => e.stopPropagation()}>
+                      <HistoryPanel itemId={r.itemId} locale={locale} quality={applied.quality} />
+                    </td>
+                  </tr>,
+                ];
               })}
             </tbody>
           </table>
@@ -206,7 +230,7 @@ export default function OpportunitiesPanel({ locale, premium, onOpen }: Props) {
       )}
 
       <p className="text-center text-xs text-zinc-400 dark:text-zinc-600">
-        {t(locale, 'rankUniverse').replace('{n}', String(universe))} · RRR 15,2% · {t(locale, 'perUnit')}
+        {t(locale, 'rankUniverse').replace('{n}', String(universe))} · {t(locale, 'rankFlipHint')} · {t(locale, 'perUnit')}
       </p>
     </div>
   );

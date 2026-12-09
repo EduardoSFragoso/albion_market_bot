@@ -63,7 +63,9 @@ export interface RankEntry {
   pt: string;
   tier: number;
   ench: number;
-  materialCost: number;
+  buyCity: string;
+  buyPrice: number;
+  sellCity: string;
   salePrice: number;
   netPrice: number;
   profit: number;

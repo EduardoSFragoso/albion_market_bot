@@ -109,12 +109,12 @@ export const api = {
     if (args.risky) p.set('risky', '1');
     return get<CraftResponse>(`/api/refine?${p}`);
   },
-  history: (itemId: string, days = 14) =>
-    get<{ history: LocationHistory[] }>(`/api/history?item=${encodeURIComponent(itemId)}&days=${days}&timeScale=24&qualities=1`),
-  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; sellCity: string; buyMode: 'instant' | 'order'; rrr: number; salesTax: number; setupFee: number; topN?: number; groups?: string[]; sort?: 'profitPct' | 'profit' }) => {
+  history: (itemId: string, days = 14, quality = 1) =>
+    get<{ history: LocationHistory[] }>(`/api/history?item=${encodeURIComponent(itemId)}&days=${days}&timeScale=24&qualities=${quality}`),
+  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; quality: number; sellCity: string; salesTax: number; setupFee: number; topN?: number; groups?: string[]; sort?: 'profitPct' | 'profit' }) => {
     const p = new URLSearchParams({
-      tierMin: String(args.tierMin), tierMax: String(args.tierMax), sellCity: args.sellCity,
-      buyMode: args.buyMode, rrr: String(args.rrr), salesTax: String(args.salesTax), setupFee: String(args.setupFee),
+      tierMin: String(args.tierMin), tierMax: String(args.tierMax), quality: String(args.quality), sellCity: args.sellCity,
+      salesTax: String(args.salesTax), setupFee: String(args.setupFee),
       topN: String(args.topN ?? 100),
     });
     if (args.enchants) p.set('enchants', args.enchants);

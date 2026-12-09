@@ -18,7 +18,7 @@ function niceStep(maxV: number): number {
   return 10 * magnitude;
 }
 
-export default function HistoryPanel({ itemId, locale }: { itemId: string; locale: Locale }) {
+export default function HistoryPanel({ itemId, locale, quality = 1 }: { itemId: string; locale: Locale; quality?: number }) {
   const [hist, setHist] = useState<Awaited<ReturnType<typeof api.history>>['history'] | null>(null);
   const [err, setErr] = useState('');
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -28,11 +28,11 @@ export default function HistoryPanel({ itemId, locale }: { itemId: string; local
   useEffect(() => {
     let alive = true;
     setHist(null); setErr(''); setHidden(new Set()); setHoverT(null);
-    api.history(itemId, DAYS)
+    api.history(itemId, DAYS, quality)
       .then((d) => alive && setHist(d.history))
       .catch((e) => alive && setErr(String(e.message ?? e)));
     return () => { alive = false; };
-  }, [itemId]);
+  }, [itemId, quality]);
 
   const series = useMemo(() => {
     if (!hist) return [];
