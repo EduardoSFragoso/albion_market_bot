@@ -7,7 +7,6 @@ import { t } from './i18n';
 import { getRegion, setRegion, type Region } from './api';
 import { usePersistedState } from './usePersistedState';
 import SearchBar from './components/SearchBar';
-import PricesPanel from './components/PricesPanel';
 import CraftPanel from './components/CraftPanel';
 import OpportunitiesPanel from './components/OpportunitiesPanel';
 import EnchantPanel from './components/EnchantPanel';
@@ -20,7 +19,7 @@ import TransmutePanel from './components/TransmutePanel';
 import FoundryPanel from './components/FoundryPanel';
 import FactionPanel from './components/FactionPanel';
 
-type Tab = 'rank' | 'prices' | 'craft' | 'production' | 'faction' | 'islands' | 'guides';
+type Tab = 'rank' | 'craft' | 'production' | 'faction' | 'islands' | 'guides';
 
 type CraftSub = 'equip' | 'consumable' | 'enchant';
 type ProductionSub = 'refine' | 'transmute' | 'foundry' | 'journals';
@@ -104,7 +103,6 @@ export default function App() {
 
   const tabs: { id: Tab; label: string }[] = [
     { id: 'rank', label: t(locale, 'tabRank') },
-    { id: 'prices', label: t(locale, 'tabPrices') },
     { id: 'craft', label: t(locale, 'tabCraft') },
     { id: 'production', label: t(locale, 'tabProduction') },
     { id: 'faction', label: t(locale, 'tabFaction') },
@@ -167,7 +165,7 @@ export default function App() {
 
       <main className="mx-auto max-w-4xl px-4 py-6">
         <SearchBar
-          onSelect={(i) => { setItem(i); setTab('prices'); }}
+          onSelect={(i) => { setItem(i); setTab('craft'); }}
           locale={locale}
           filter={tab === 'craft' && craftSub !== 'enchant' ? rankGroupPredicate(craftSub === 'equip' ? EQUIP_GROUPS : ['consumable']) : undefined}
         />
@@ -216,9 +214,6 @@ export default function App() {
               <img src={iconUrl('T8_MAIN_SWORD', 128)} alt="" className="mx-auto h-20 w-20 opacity-80" />
               <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'search')}</p>
             </div>
-          )}
-          {tab === 'prices' && item && (
-            <PricesPanel itemId={item.id} locale={locale} premium={premium} />
           )}
           {tab === 'craft' && item && (
             <>
