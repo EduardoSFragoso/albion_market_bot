@@ -20,11 +20,12 @@ interface Filters {
   ench: string; // '' = all
   quality: number; // qualidade do item no scan (1-5)
   sellCity: string; // 'Black Market' | 'best'
+  risky: boolean; // 'best': inclui Caerleon/Black Market no lado da venda
   groupKey: string; // chave de RANK_GROUPS; '' = todas
   sort: 'profitPct' | 'profit'; // ordem do ranking (lucro absoluto ou margem %)
 }
 
-const EMPTY: Filters = { tierMin: 4, tierMax: 8, ench: '', quality: 1, sellCity: 'Black Market', groupKey: '', sort: 'profit' };
+const EMPTY: Filters = { tierMin: 4, tierMax: 8, ench: '', quality: 1, sellCity: 'Black Market', risky: false, groupKey: '', sort: 'profit' };
 
 // Label de cada grupo (chave explícita — sem montar chave dinamicamente).
 const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
@@ -62,7 +63,7 @@ export default function OpportunitiesPanel({ locale, premium }: Props) {
     setErr('');
     api.rank({
       tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, quality: f.quality, sellCity: f.sellCity,
-      salesTax: tax, setupFee: fee, sort: f.sort,
+      risky: f.risky, salesTax: tax, setupFee: fee, sort: f.sort,
       groups: f.groupKey ? [f.groupKey] : undefined,
     })
       .then((d) => {
@@ -110,6 +111,10 @@ export default function OpportunitiesPanel({ locale, premium }: Props) {
           <option value="Black Market">{t(locale, 'blackMarketShort')}</option>
           <option value="best">{t(locale, 'rankSellBest')}</option>
         </select>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={current.risky} onChange={(e) => setFilters((f) => ({ ...f, risky: e.target.checked }))} className="accent-amber-500" />
+          {t(locale, 'sellBestRisky')}
+        </label>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankSortBy')}</span>
         <select className={selCls} value={current.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as Filters['sort'] }))}>
           <option value="profit">{t(locale, 'rankSortProfit')}</option>

@@ -5,7 +5,7 @@
 // chunked price fetching (AODP throttle + Cloudflare subrequest limits) and scoring.
 import type { ItemIndexEntry, MarketPrice } from '../types';
 import { ITEMS } from '../items';
-import { unitPrice, livePrice } from './craft';
+import { unitPrice, livePrice, RISKY_SELL_CITIES } from './craft';
 import { fetchPrices, MAIN_CITIES, type AodpServer } from '../api';
 
 export interface RankOptions {
@@ -20,6 +20,7 @@ export interface RankOptions {
   quality?: number; // item quality to scan (1-5, default 1)
   cities?: string[]; // scanned cities (default MAIN_CITIES)
   sellCity?: string | 'best'; // sale target; 'best' = max instant-sell across cities (default 'Black Market')
+  includeRisky?: boolean; // 'best' election: include Caerleon/Black Market on the SELL side (default false)
   salesTaxPct?: number; // default 8
   setupFeePct?: number; // default 2.5
   chunkSize?: number; // item ids per price request (default 200)
@@ -63,6 +64,7 @@ export interface RankResult {
   paramsOk: {
     quality: number;
     sellCity: string;
+    includeRisky: boolean;
     salesTaxPct: number;
     setupFeePct: number;
     cities: string[];
@@ -131,12 +133,17 @@ export function rankGroupPredicate(keys: string[]): ((item: ItemIndexEntry) => b
 export function scoreFlipItem(
   item: ItemIndexEntry,
   prices: MarketPrice[],
-  opts: Required<Pick<RankOptions, 'quality' | 'sellCity' | 'salesTaxPct' | 'setupFeePct'>>,
+  opts: Required<Pick<RankOptions, 'quality' | 'sellCity' | 'includeRisky' | 'salesTaxPct' | 'setupFeePct'>>,
 ): RankEntry | null {
   const rows = prices.filter((p) => p.item_id === item.id && p.quality === opts.quality && livePrice(p));
+  // Venda em Caerleon/Black Market é risco PvP: fora da eleição 'best' salvo
+  // opt-in (o mesmo check de RISKY_SELL_CITIES dos demais painéis). Cidade de
+  // venda escolhida explicitamente continua valendo — escolher é optar.
+  const risky = opts.sellCity === 'best' && !opts.includeRisky ? new Set<string>(RISKY_SELL_CITIES) : null;
   let best: { buy: MarketPrice; sell: MarketPrice; buyPrice: number; salePrice: number } | null = null;
   for (const sell of rows) {
     if (opts.sellCity !== 'best' && sell.city !== opts.sellCity) continue;
+    if (risky?.has(sell.city)) continue;
     const salePrice = unitPrice(sell, 'instant', 'sell');
     if (salePrice <= 0) continue;
     for (const buy of rows) {
@@ -167,6 +174,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
   const cities = opts.cities?.length ? opts.cities : [...MAIN_CITIES];
   const quality = opts.quality ?? 1;
   const sellCity = opts.sellCity ?? 'Black Market';
+  const includeRisky = opts.includeRisky ?? false;
   const salesTaxPct = opts.salesTaxPct ?? 8;
   const setupFeePct = opts.setupFeePct ?? 2.5;
   const chunkSize = Math.max(1, opts.chunkSize ?? 200);
@@ -195,7 +203,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
   const scored: RankEntry[] = [];
   for (const item of universe) {
     const entry = scoreFlipItem(item, byId.get(item.id) ?? [], {
-      quality, sellCity, salesTaxPct, setupFeePct,
+      quality, sellCity, includeRisky, salesTaxPct, setupFeePct,
     });
     if (entry) scored.push(entry);
   }
@@ -208,6 +216,6 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
     scanned: scored.length,
     chunks: chunksCount,
     entries: scored.slice(0, topN),
-    paramsOk: { quality, sellCity, salesTaxPct, setupFeePct, cities },
+    paramsOk: { quality, sellCity, includeRisky, salesTaxPct, setupFeePct, cities },
   };
 }
