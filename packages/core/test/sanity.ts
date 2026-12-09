@@ -247,8 +247,9 @@ const flipPrices = [
   mk('T4_2H_SPEAR', 'Thetford', 10000, 9000),
   mk('T4_2H_SPEAR', 'Martlock', 10500, 12000),
   mk('T4_2H_SPEAR', 'Bridgewatch', 11000, 9500),
-  // cidades de venda de risco (Caerleon/BM): pagam mais, mas só entram com opt-in
-  mk('T4_2H_SPEAR', 'Caerleon', 11500, 13000),
+  // Caerleon: compra mais BARATA que Thetford (9.500 < 10.000), mas é zona de
+  // risco — sem opt-in não pode ser escolhida nem para comprar nem para vender
+  mk('T4_2H_SPEAR', 'Caerleon', 9500, 13000),
   mk('T4_2H_SPEAR', 'Black Market', 0, 999999),
   // q2: Martlock paga uma fortuna, mas ninguém tem oferta de venda em q2 —
   // se a quality vazar do scan, o lucro fantasma aparece aqui
@@ -270,17 +271,20 @@ if (flipEntry) {
   // scannedAt = data do lance exato usado na venda (mk() usa when = now - 1h)
   assert(flipEntry.scannedAt !== null && Math.abs(Date.now() - flipEntry.scannedAt - 3_600_000) < 300_000, 'scannedAt = data do lance de venda (~1h atrás)');
 }
-// risco: sem opt-in, a eleição 'best' ignora Caerleon (13.000) e Black Market
-// (999.999); com risky entram e o lance da BM vira a melhor venda
+// risco: sem opt-in, a compra ignora Caerleon (o buy mais barato do fixture!) e
+// a eleição 'best' da venda ignora Caerleon e Black Market (999.999); com risky
+// ambos entram — compra em Caerleon, venda na BM
 const flipRisky = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, includeRisky: true }) : null;
 assert(flipRisky !== null && flipRisky.sellCity === 'Black Market' && flipRisky.salePrice === 999999, 'flip com opt-in vende na Black Market');
+assert(flipRisky !== null && flipRisky.buyCity === 'Caerleon', 'flip com opt-in compra em Caerleon (buy mais barato)');
 // qualidade filtrada: com quality 2 não há rota (niguém vende em q2) —
 // se q1 vazar, o lance de 999999 em Martlock viraria lucro fantasma
 const flipQ2 = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, quality: 2 }) : null;
 assert(flipQ2 === null, 'scoreFlipItem respeita a quality pedida (q2 sem oferta de venda = null)');
-// cidade fixa: só venda em Martlock (escolha explícita não é bloqueada pelo risco)
+// cidade fixa: só venda em Martlock (escolha explícita não é bloqueada pelo
+// risco) — e a compra continua fora de Caerleon mesmo assim
 const flipFixed = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, sellCity: 'Martlock' }) : null;
-assert(flipFixed !== null && flipFixed.sellCity === 'Martlock' && flipFixed.buyCity === 'Thetford', 'sellCity fixa restringe o lado da venda');
+assert(flipFixed !== null && flipFixed.sellCity === 'Martlock' && flipFixed.buyCity === 'Thetford', 'sellCity fixa restringe o lado da venda (e o da compra segue seguro)');
 // sem preço de venda vivo em lugar nenhum → null
 assert(spear ? scoreFlipItem(spear, [mk('T4_2H_SPEAR', 'Thetford', 10000, 0)], flipOpt) === null : true, 'flip sem lance vivo = null');
 
