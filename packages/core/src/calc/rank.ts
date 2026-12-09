@@ -136,18 +136,21 @@ export function scoreFlipItem(
   opts: Required<Pick<RankOptions, 'quality' | 'sellCity' | 'includeRisky' | 'salesTaxPct' | 'setupFeePct'>>,
 ): RankEntry | null {
   const rows = prices.filter((p) => p.item_id === item.id && p.quality === opts.quality && livePrice(p));
-  // Venda em Caerleon/Black Market é risco PvP: fora da eleição 'best' salvo
-  // opt-in (o mesmo check de RISKY_SELL_CITIES dos demais painéis). Cidade de
+  // Risco PvP nos DOIS lados sem opt-in (mesma regra de safeBuyCities/RISKY_SELL_CITIES
+  // dos demais painéis): a eleição 'best' da venda ignora Caerleon/Black Market, e a
+  // compra também — Black Market nunca compra (mercado só paga itens). Cidade de
   // venda escolhida explicitamente continua valendo — escolher é optar.
-  const risky = opts.sellCity === 'best' && !opts.includeRisky ? new Set<string>(RISKY_SELL_CITIES) : null;
+  const riskySell = opts.sellCity === 'best' && !opts.includeRisky ? new Set<string>(RISKY_SELL_CITIES) : null;
+  const riskyBuy = opts.includeRisky ? null : new Set<string>(RISKY_SELL_CITIES);
   let best: { buy: MarketPrice; sell: MarketPrice; buyPrice: number; salePrice: number } | null = null;
   for (const sell of rows) {
     if (opts.sellCity !== 'best' && sell.city !== opts.sellCity) continue;
-    if (risky?.has(sell.city)) continue;
+    if (riskySell?.has(sell.city)) continue;
     const salePrice = unitPrice(sell, 'instant', 'sell');
     if (salePrice <= 0) continue;
     for (const buy of rows) {
       if (buy.city === sell.city) continue;
+      if (riskyBuy?.has(buy.city)) continue;
       const buyPrice = unitPrice(buy, 'instant', 'buy');
       if (buyPrice <= 0) continue;
       if (!best || salePrice - buyPrice > best.salePrice - best.buyPrice) best = { buy, sell, buyPrice, salePrice };
