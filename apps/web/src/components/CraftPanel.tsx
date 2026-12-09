@@ -1,15 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
 import { craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, craftActionsForQuantity, getRecipe, resourceReturnRateWithFocus, minCraftMasteryLevel, bestSellCity } from '@albion/core';
-import type { ItemIndexEntry, RecipeTreeIngredient } from '@albion/core';
+import type { ItemIndexEntry, RecipeTreeIngredient, MarketPrice } from '@albion/core';
 import { api, type CraftResponse } from '../api';
 import { BEST_SELL_CITY, BEST_BUY_CITY } from '../bestSell';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
-import { fmt } from './PriceTable';
+import { fmt } from '../format';
 
 export const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien', 'Black Market'];
+
+// Chances da rolagem base de qualidade no craft (uma rolagem por item).
+// Fonte: Albion Free Market, "How Crafting Quality Chances Work in Albion
+// Online" (atualizado 2026-09) — Focus/especialização dão rolagens EXTRAS
+// (a melhor rolagem vale); os números abaixo são por rolagem única.
+const QUALITY_CHANCES = [68.9, 25, 5, 1, 0.1];
+const QUALITY_LABELS: Parameters<typeof t>[1][] = ['qNormal', 'qGood', 'qOutstanding', 'qExcellent', 'qMasterpiece'];
 
 interface Props {
   item: ItemIndexEntry;
@@ -28,9 +35,15 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [masteryLevel, setMasteryLevel] = usePersistedState('craft.masteryLevel', 0);
   const [masteryProgress, setMasteryProgress] = usePersistedState('craft.masteryProgress', 0);
   const [targetMastery, setTargetMastery] = usePersistedState('craft.targetMastery', 1);
+  // Bônus diário de cidade (rotação do jogo): soma pontos percentuais na RRR
+  // efetiva, por cima do Focus — os painéis Refinaria e Encantamento usam o
+  // mesmo modelo e as chaves são compartilhadas entre eles.
+  const [daily20, setDaily20] = usePersistedState('rrr.daily20', false);
+  const [daily10, setDaily10] = usePersistedState('rrr.daily10', false);
   const tax = premium ? 4 : 8;
   const fee = premium ? 1.5 : 2.5;
-  const effectiveRrr = useFocus ? resourceReturnRateWithFocus(rrr) : rrr;
+  const dailyBonusRrr = (daily20 ? 0.2 : 0) + (daily10 ? 0.1 : 0);
+  const effectiveRrr = (useFocus ? resourceReturnRateWithFocus(rrr) : rrr) + dailyBonusRrr;
   const formatRrr = (value: number) => `${new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 }).format(value * 100)}%`;
   const rrrOption = (key: Parameters<typeof t>[1], value: number) => {
     const label = t(locale, key).replace(/\s*\([^()]*\)\s*$/, '');
@@ -42,6 +55,7 @@ export default function CraftPanel({ item, locale, premium }: Props) {
   const [bestCity, setBestCity] = useState<string | null>(null);
   const [bestBuyCity, setBestBuyCity] = useState<string | null>(null);
   const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
+  const [qualityPrices, setQualityPrices] = useState<MarketPrice[] | null>(null);
 
   useEffect(() => {
     let alive = true;
@@ -69,6 +83,16 @@ export default function CraftPanel({ item, locale, premium }: Props) {
     run().catch((e) => { if (alive) { setError(String(e.message ?? e)); setState('error'); } });
     return () => { alive = false; };
   }, [item.id, item, locale, buyCity, sellCity, effectiveRrr, buyMode, tax, fee, riskyCities]);
+
+  // Preços de venda do output em todas as qualidades (tabela lucro por qualidade).
+  useEffect(() => {
+    let alive = true;
+    setQualityPrices(null);
+    api.prices(item.id, '1,2,3,4,5')
+      .then((d) => { if (alive) setQualityPrices(d.prices); })
+      .catch(() => { if (alive) setQualityPrices(null); });
+    return () => { alive = false; };
+  }, [item.id]);
 
   // Seleção de item ajusta o mastery atual para o mínimo do destiny board do
   // tier (1→T4, 10→T5, 30→T6, 60→T7, 100→T8). Só em TROCA de item: a
@@ -183,6 +207,17 @@ export default function CraftPanel({ item, locale, premium }: Props) {
         />
       )}
 
+      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-zinc-700 dark:text-zinc-300">
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={daily20} onChange={(e) => setDaily20(e.target.checked)} className="accent-amber-500" />
+          {t(locale, 'rrrDaily20')}
+        </label>
+        <label className="flex items-center gap-1.5">
+          <input type="checkbox" checked={daily10} onChange={(e) => setDaily10(e.target.checked)} className="accent-amber-500" />
+          {t(locale, 'rrrDaily10')}
+        </label>
+      </div>
+
       {state === 'loading' && !data && <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'loading')}</p>}
       {state === 'error' && <p className="py-6 text-center text-sm text-red-600">{t(locale, 'error')}: {error}</p>}
 
@@ -215,6 +250,47 @@ export default function CraftPanel({ item, locale, premium }: Props) {
               tone={profitable ? 'good' : 'bad'}
             />
         </div>
+      )}
+
+      {/* Lucro por qualidade: a qualidade do craft sai de uma rolagem aleatória;
+          a tabela mostra quanto vale vender em cada qualidade na cidade escolhida. */}
+      {data && r?.ok && qualityPrices && (
+        <section className="space-y-2 rounded-lg border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
+          <h3 className="text-sm font-semibold text-zinc-800 dark:text-zinc-200">{t(locale, 'craftQualityTitle')}</h3>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftQualityHelp')}</p>
+          <div className="overflow-x-auto rounded-lg border border-zinc-200 dark:border-zinc-800">
+            <table className="w-full min-w-[420px] text-sm">
+              <thead>
+                <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
+                  <th className="px-3 py-2">{t(locale, 'quality')}</th>
+                  <th className="px-3 py-2 text-right">{t(locale, 'revenue')} ({sellCity === BEST_SELL_CITY ? (bestCity ?? sellCity) : sellCity})</th>
+                  <th className="px-3 py-2 text-right">{t(locale, 'profit')}</th>
+                  <th className="px-3 py-2 text-right">{t(locale, 'craftQualityChance')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {[1, 2, 3, 4, 5].map((q, index) => {
+                  const row = qualityPrices.find((p) => p.city === (sellCity === BEST_SELL_CITY ? (bestCity ?? sellCity) : sellCity) && p.quality === q);
+                  const sale = row?.buy_price_max ?? 0;
+                  const profit = sale * r.amountPerCraft * (1 - tax / 100) * (1 - fee / 100) - r.totalCost;
+                  return (
+                    <tr key={q} className="border-b border-zinc-100 last:border-0 dark:border-zinc-800/60">
+                      <td className="px-3 py-2 font-medium text-zinc-800 dark:text-zinc-200">{q} · {t(locale, QUALITY_LABELS[index])}</td>
+                      <td className="px-3 py-2 text-right tabular-nums text-zinc-700 dark:text-zinc-300">
+                        {sale > 0 ? fmt(sale) : <span className="text-zinc-400">—</span>}
+                      </td>
+                      <td className={`px-3 py-2 text-right tabular-nums font-medium ${sale > 0 ? (profit >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-red-500') : 'text-zinc-400'}`}>
+                        {sale > 0 ? fmt(profit) : '—'}
+                      </td>
+                      <td className="px-3 py-2 text-right tabular-nums text-zinc-600 dark:text-zinc-400">{QUALITY_CHANCES[index].toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 })}%</td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <p className="text-xs text-zinc-500 dark:text-zinc-400">{t(locale, 'craftQualityNote')}</p>
+        </section>
       )}
 
       {data?.recipe && (

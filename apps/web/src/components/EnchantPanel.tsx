@@ -5,7 +5,7 @@ import { api } from '../api';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
-import { fmt } from './PriceTable';
+import { fmt } from '../format';
 
 interface Props { itemId: string; locale: Locale }
 // premium não entra: a comparação é só de custo (comprar pronto vs. craftar) — não há venda.
@@ -13,18 +13,22 @@ interface Props { itemId: string; locale: Locale }
 export default function EnchantPanel({ itemId, locale }: Props) {
   const [rrr, setRrr] = usePersistedState('enchant.rrr', 0.152);
   const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('enchant.buyMode', 'instant');
+  // Bônus diário de cidade (rotação do jogo): soma pontos percentuais na RRR.
+  const [daily20, setDaily20] = usePersistedState('rrr.daily20', false);
+  const [daily10, setDaily10] = usePersistedState('rrr.daily10', false);
   const [rows, setRows] = useState<EnchantRow[] | null>(null);
   const [err, setErr] = useState('');
   const [openId, setOpenId] = useState<string | null>(null);
+  const effectiveRrr = rrr + (daily20 ? 0.2 : 0) + (daily10 ? 0.1 : 0);
 
   useEffect(() => {
     let alive = true;
     setRows(null); setErr('');
-    api.enchant({ item: itemId, rrr, buyMode })
+    api.enchant({ item: itemId, rrr: effectiveRrr, buyMode })
       .then((d) => alive && setRows(d.rows))
       .catch((e) => alive && setErr(String(e.message ?? e)));
     return () => { alive = false; };
-  }, [itemId, rrr, buyMode]);
+  }, [itemId, effectiveRrr, buyMode]);
 
   const selCls = 'rounded-md border border-zinc-300 bg-white px-2 py-1.5 text-xs text-zinc-700 dark:border-zinc-700 dark:bg-zinc-800 dark:text-zinc-200';
   const nf = new Intl.NumberFormat(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 2 });
@@ -51,6 +55,14 @@ export default function EnchantPanel({ itemId, locale }: Props) {
           <option value="0.248">{t(locale, 'rrrBonus')}</option>
           <option value="0.435">{t(locale, 'rrrCaerleon')}</option>
         </select>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={daily20} onChange={(e) => setDaily20(e.target.checked)} className="accent-amber-500" />
+          {t(locale, 'rrrDaily20')}
+        </label>
+        <label className="flex items-center gap-1">
+          <input type="checkbox" checked={daily10} onChange={(e) => setDaily10(e.target.checked)} className="accent-amber-500" />
+          {t(locale, 'rrrDaily10')}
+        </label>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'buyMode')}</span>
         <select className={selCls} value={buyMode} onChange={(e) => setBuyMode(e.target.value as 'instant' | 'order')}>
           <option value="instant">{t(locale, 'instantBuy')}</option>
