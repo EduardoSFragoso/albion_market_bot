@@ -256,7 +256,7 @@ const flipPrices = [
   mk('T4_2H_SPEAR', 'Thetford', 0, 500, false, 2),
   mk('T4_2H_SPEAR', 'Martlock', 0, 999999, false, 2),
 ];
-const flipOpt = { quality: 1, sellCity: 'best', includeRisky: false, salesTaxPct: 8, setupFeePct: 2.5 } as const;
+const flipOpt = { quality: 1, sellCity: 'best', sellScope: 'safe', salesTaxPct: 8, setupFeePct: 2.5 } as const;
 const flipEntry = spear ? scoreFlipItem(spear, flipPrices, flipOpt) : null;
 assert(flipEntry !== null, 'scoreFlipItem pontua o flip instant→instant');
 if (flipEntry) {
@@ -271,12 +271,27 @@ if (flipEntry) {
   // scannedAt = data do lance exato usado na venda (mk() usa when = now - 1h)
   assert(flipEntry.scannedAt !== null && Math.abs(Date.now() - flipEntry.scannedAt - 3_600_000) < 300_000, 'scannedAt = data do lance de venda (~1h atrás)');
 }
-// risco: sem opt-in, a compra ignora Caerleon (o buy mais barato do fixture!) e
-// a eleição 'best' da venda ignora Caerleon e Black Market (999.999); com risky
-// ambos entram — compra em Caerleon, venda na BM
-const flipRisky = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, includeRisky: true }) : null;
-assert(flipRisky !== null && flipRisky.sellCity === 'Black Market' && flipRisky.salePrice === 999999, 'flip com opt-in vende na Black Market');
-assert(flipRisky !== null && flipRisky.buyCity === 'Caerleon', 'flip com opt-in compra em Caerleon (buy mais barato)');
+// risco: escopo 'safe' — a compra ignora Caerleon (o buy mais barato do fixture!)
+// e a eleição 'best' da venda ignora Caerleon e Black Market (999.999)
+const flipSafe = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, sellScope: 'safe' }) : null;
+assert(flipSafe !== null && flipSafe.buyCity === 'Thetford' && flipSafe.sellCity === 'Martlock', "escopo 'safe': compra em Thetford e venda em Martlock (Caerleon/BM fora dos dois lados)");
+// escopo 'all': compra em Caerleon (buy mais barato), venda na BM
+const flipAll = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, sellScope: 'all' }) : null;
+assert(flipAll !== null && flipAll.sellCity === 'Black Market' && flipAll.salePrice === 999999, "escopo 'all': vende na Black Market");
+assert(flipAll !== null && flipAll.buyCity === 'Caerleon', "escopo 'all': compra em Caerleon (buy mais barato)");
+// escopo 'risky': venda SÓ em Caerleon/BM (Martlock 12.000 fica de fora) e compra liberada
+const flipRisky = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, sellScope: 'risky' }) : null;
+assert(flipRisky !== null && flipRisky.sellCity === 'Black Market' && flipRisky.buyCity === 'Caerleon', "escopo 'risky': venda só em Caerleon/BM, compra em Caerleon");
+// fixture dedicado: venda segura MELHOR que a de risco — prova que 'risky' tira
+// Martlock da eleição e que 'safe'/'all' a escolhem
+const scopePrices = [
+  mk('T4_2H_SPEAR', 'Thetford', 10000, 9000),
+  mk('T4_2H_SPEAR', 'Martlock', 11000, 12000), // melhor venda no geral
+  mk('T4_2H_SPEAR', 'Black Market', 0, 11000), // venda de risco, pior que Martlock
+];
+assert(scoreFlipItem(spear!, scopePrices, { ...flipOpt, sellScope: 'safe' })?.sellCity === 'Martlock', "escopo 'safe' ignora a BM mesmo com Martlock disponível");
+assert(scoreFlipItem(spear!, scopePrices, { ...flipOpt, sellScope: 'all' })?.sellCity === 'Martlock', "escopo 'all' escolhe a melhor venda (Martlock)");
+assert(scoreFlipItem(spear!, scopePrices, { ...flipOpt, sellScope: 'risky' })?.sellCity === 'Black Market', "escopo 'risky' vende SÓ em Caerleon/BM");
 // qualidade filtrada: com quality 2 não há rota (niguém vende em q2) —
 // se q1 vazar, o lance de 999999 em Martlock viraria lucro fantasma
 const flipQ2 = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, quality: 2 }) : null;
