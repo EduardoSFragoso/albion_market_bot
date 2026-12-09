@@ -188,20 +188,26 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const risky = url.searchParams.get('risky') === '1';
       if (buyCityParam !== 'best' && !isMainCity(buyCityParam)) return bad('invalid city');
       const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
+      // sellMode: como o crafter se desfaz do output — 'instant' (vende para
+      // buy orders, padrão histórico) ou 'order' (coloca sell order).
+      const sellMode = url.searchParams.get('sellMode') === 'order' ? 'order' : 'instant';
       const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
       const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
       const rrr = clamp(num(url.searchParams.get('rrr'), 0.152), 0, 0.6);
 
       const ids = [...new Set([...recipeOptions(recipe).flatMap((option) => option.resources.map((r) => r.id)), itemId])];
-      const prices = await fetchPrices(server, ids, { locations: [...MAIN_CITIES], qualities: [1] });
+      // 5 qualidades: insumos só existem em q1, mas o OUTPUT pode ter preço
+      // vivo apenas em qualidade maior — sem isso o fallback de qualidade do
+      // calcCraft/bestSellCity fica morto ("no safe sell city" com preço existente).
+      const prices = await fetchPrices(server, ids, { locations: [...MAIN_CITIES], qualities: [1, 2, 3, 4, 5] });
       const sellCity = sellCityBest
-        ? bestSellCity(prices, [itemId], 'instant', { includeRisky: risky })?.city ?? null
+        ? bestSellCity(prices, [itemId], sellMode, { includeRisky: risky })?.city ?? null
         : sellCityParam;
       if (!sellCity) return bad('no safe sell city with price');
       const buyCandidates = buyCityParam === 'best' ? safeBuyCities([...MAIN_CITIES], risky) : [buyCityParam];
       const { city: buyCity, result } = resolveBuyCity(
         buyCandidates,
-        (city) => calcCraft({ itemId, recipe, prices, buyCity: city, sellCity, settings: { rrr, buyMode, salesTaxPct, setupFeePct } }),
+        (city) => calcCraft({ itemId, recipe, prices, buyCity: city, sellCity, settings: { rrr, buyMode, sellMode, salesTaxPct, setupFeePct } }),
         (r) => r.totalCost,
       );
       const selectedRecipe = result.selectedRecipe ?? recipe;
