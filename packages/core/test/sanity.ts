@@ -2,7 +2,7 @@
 // Failed assert = hard failure. Run: npx tsx packages/core/test/sanity.ts
 import {
   searchItems, getItem, getRecipe, displayName, expandRecipeTree,
-  calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreFlipItem, bestSellCity,
+  calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreFlipItem, scoreFlipUniverse, bestSellCity,
   compareEnchants, craftMaterialCost, enchantFamilyIds,
   craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, minCraftMasteryLevel,
   resourceReturnRateWithFocus,
@@ -294,8 +294,33 @@ assert(scoreFlipItem(spear!, scopePrices, { ...flipOpt, sellScope: 'all' })?.sel
 assert(scoreFlipItem(spear!, scopePrices, { ...flipOpt, sellScope: 'risky' })?.sellCity === 'Black Market', "escopo 'risky' vende SÓ em Caerleon/BM");
 // qualidade filtrada: com quality 2 não há rota (niguém vende em q2) —
 // se q1 vazar, o lance de 999999 em Martlock viraria lucro fantasma
-const flipQ2 = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, quality: 2 }) : null;
+const flipQ2 = spear ? scoreFlipItem(spear, flipPrices.filter((p) => p.quality === 1), { ...flipOpt, quality: 2 }) : null;
 assert(flipQ2 === null, 'scoreFlipItem respeita a quality pedida (q2 sem oferta de venda = null)');
+// scan 'all' (scoreFlipUniverse): uma entrada por (item, qualidade) com preço
+// vivo — q1 (Thetford→Martlock) e q2 (Bridgewatch→Martlock) no mesmo resultado,
+// cada uma carimbada com a qualidade certa
+const allPrices = [
+  ...flipPrices,
+  mk('T4_2H_SPEAR', 'Bridgewatch', 2000, 999999, false, 2), // compra q2 em Bridgewatch (instant buy 2.000)
+  mk('T4_2H_SPEAR', 'Martlock', 0, 2500, false, 2), // vende q2 em Martlock (lance 2.500)
+];
+const byId = new Map<string, typeof allPrices>();
+for (const p of allPrices) {
+  const arr = byId.get(p.item_id);
+  if (arr) arr.push(p);
+  else byId.set(p.item_id, [p]);
+}
+if (spear) {
+  const allEntries = scoreFlipUniverse([spear], byId, { quality: 'all', sellCity: 'best', sellScope: 'safe', salesTaxPct: 8, setupFeePct: 2.5 });
+  const q1Entry = allEntries.find((e) => e.quality === 1);
+  const q2Entry = allEntries.find((e) => e.quality === 2);
+  assert(allEntries.length === 2 && q1Entry && q2Entry, "scan 'all' gera uma entrada por qualidade com preço vivo");
+  assert(q1Entry.buyCity === 'Thetford' && q1Entry.sellCity === 'Martlock', "scan 'all': entrada q1 = flip Thetford→Martlock");
+  assert(q2Entry.buyCity === 'Bridgewatch' && q2Entry.sellCity === 'Martlock', "scan 'all': entrada q2 = flip Bridgewatch→Martlock");
+  assert(allEntries.every((e) => e.quality === 1 || e.quality === 2), "scan 'all' não inventa qualidades sem preço");
+  const q1Only = scoreFlipUniverse([spear], byId, { quality: 1, sellCity: 'best', sellScope: 'safe', salesTaxPct: 8, setupFeePct: 2.5 });
+  assert(q1Only.length === 1 && q1Only[0].quality === 1, 'scan de qualidade única mantém o comportamento de antes');
+}
 // cidade fixa: só venda em Martlock (escolha explícita não é bloqueada pelo
 // risco) — e a compra continua fora de Caerleon mesmo assim
 const flipFixed = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, sellCity: 'Martlock' }) : null;

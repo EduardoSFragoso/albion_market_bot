@@ -288,7 +288,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (groupParams === null) return bad('invalid groups');
       const enchants = enchantParams.map(Number);
       const maxItems = clamp(num(url.searchParams.get('maxItems'), 1200), 1, 1500);
-      const quality = clamp(num(url.searchParams.get('quality'), 1), 1, 5);
+      // quality 1-5 ou 'all' (1-5 num scan só — o site filtra qualidade no cliente)
+      const qualityParam = url.searchParams.get('quality') || '1';
+      const quality: number | 'all' = qualityParam === 'all' ? 'all' : clamp(num(qualityParam, 1), 1, 5);
       const sellCity = url.searchParams.get('sellCity') || 'Black Market';
       if (sellCity !== 'best' && !isMainCity(sellCity)) return bad('invalid sell city');
       // escopo de cidades do flip: safe = sem Caerleon/BM; all = tudo;
@@ -298,7 +300,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       const sellScope = sellScopeParam;
       const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
       const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
-      const topN = clamp(num(url.searchParams.get('topN'), 100), 1, 250);
+      // topN alto: o site ordena/filtra categoria e qualidade NO CLIENTE sobre
+      // o resultado completo — cortar no servidor quebraria os chips de categoria
+      const topN = clamp(num(url.searchParams.get('topN'), 100), 1, 2000);
       const sortBy = url.searchParams.get('sort') === 'profit' ? ('profit' as const) : ('profitPct' as const);
       const result = await rankOpportunities({
         server, minTier: tierMin, maxTier: tierMax,
