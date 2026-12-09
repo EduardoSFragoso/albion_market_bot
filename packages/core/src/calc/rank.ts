@@ -17,7 +17,7 @@ export interface RankOptions {
   excludeCategories?: string[];
   matchItem?: (item: ItemIndexEntry) => boolean; // predicado extra sobre o item (AND com os filtros acima)
   maxItems?: number; // universe cap in deterministic order (default 1200)
-  quality?: number; // item quality to scan (1-5, default 1)
+  quality?: number | 'all'; // item quality to scan (1-5, or 'all' = 1-5 com uma entrada por (item, qualidade); default 1)
   cities?: string[]; // scanned cities (default MAIN_CITIES)
   sellCity?: string | 'best'; // sale target; 'best' = max instant-sell across cities (default 'Black Market')
   sellScope?: 'safe' | 'all' | 'risky'; // cidades candidatas: safe = sem Caerleon/BM; all = tudo; risky = só Caerleon/BM na venda (default 'safe')
@@ -37,6 +37,7 @@ export interface RankEntry {
   tier: number;
   ench: number;
   cat: string;
+  quality: number; // qualidade escaneada desta entrada (o scan 'all' gera uma por qualidade com preço vivo)
   buyCity: string;
   buyPrice: number; // instant buy (sell_price_min) at buyCity
   sellCity: string;
@@ -62,7 +63,7 @@ export interface RankResult {
   chunks: number; // price requests made
   entries: RankEntry[];
   paramsOk: {
-    quality: number;
+    quality: number | 'all';
     sellCity: string;
     sellScope: 'safe' | 'all' | 'risky';
     salesTaxPct: number;
@@ -133,7 +134,7 @@ export function rankGroupPredicate(keys: string[]): ((item: ItemIndexEntry) => b
 export function scoreFlipItem(
   item: ItemIndexEntry,
   prices: MarketPrice[],
-  opts: Required<Pick<RankOptions, 'quality' | 'sellCity' | 'sellScope' | 'salesTaxPct' | 'setupFeePct'>>,
+  opts: { quality: number } & Required<Pick<RankOptions, 'sellCity' | 'sellScope' | 'salesTaxPct' | 'setupFeePct'>>,
 ): RankEntry | null {
   const rows = prices.filter((p) => p.item_id === item.id && p.quality === opts.quality && livePrice(p));
   // Escopo de cidades (mesmo espírito de safeBuyCities/RISKY_SELL_CITIES dos
@@ -166,6 +167,7 @@ export function scoreFlipItem(
   return {
     itemId: item.id, en: item.en, pt: item.pt,
     tier: item.tier, ench: item.ench, cat: item.cat,
+    quality: opts.quality,
     buyCity: best.buy.city, buyPrice: best.buyPrice,
     sellCity: best.sell.city, salePrice: best.salePrice,
     netPrice,
@@ -175,9 +177,30 @@ export function scoreFlipItem(
   };
 }
 
+/** Scores the fetched price rows (grouped by item id) against the universe — pure, offline-testable. One entry per (item, qualidade) com preço vivo; 'all' varre 1-5. */
+export function scoreFlipUniverse(
+  universe: ItemIndexEntry[],
+  byId: Map<string, MarketPrice[]>,
+  opts: { quality: number | 'all' } & Required<Pick<RankOptions, 'sellCity' | 'sellScope' | 'salesTaxPct' | 'setupFeePct'>>,
+): RankEntry[] {
+  const qualityList = opts.quality === 'all' ? [1, 2, 3, 4, 5] : [opts.quality];
+  const scored: RankEntry[] = [];
+  for (const item of universe) {
+    for (const q of qualityList) {
+      const entry = scoreFlipItem(item, byId.get(item.id) ?? [], {
+        quality: q, sellCity: opts.sellCity, sellScope: opts.sellScope, salesTaxPct: opts.salesTaxPct, setupFeePct: opts.setupFeePct,
+      });
+      if (entry) scored.push(entry);
+    }
+  }
+  return scored;
+}
+
 export async function rankOpportunities(opts: RankOptions): Promise<RankResult> {
   const cities = opts.cities?.length ? opts.cities : [...MAIN_CITIES];
   const quality = opts.quality ?? 1;
+  // 'all' busca as 5 qualidades numa tacada só (mesmos chunks, resposta maior)
+  const qualityList = quality === 'all' ? [1, 2, 3, 4, 5] : [quality];
   const sellCity = opts.sellCity ?? 'Black Market';
   const sellScope = opts.sellScope ?? 'safe';
   const salesTaxPct = opts.salesTaxPct ?? 8;
@@ -196,7 +219,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
     while (next < chunksCount) {
       const idx = next++;
       const c = ids.slice(idx * chunkSize, (idx + 1) * chunkSize);
-      for (const p of await fetchPrices(opts.server, c, { locations: cities, qualities: [quality], ttlMs: opts.ttlMs })) {
+      for (const p of await fetchPrices(opts.server, c, { locations: cities, qualities: qualityList, ttlMs: opts.ttlMs })) {
         const arr = byId.get(p.item_id);
         if (arr) arr.push(p);
         else byId.set(p.item_id, [p]);
@@ -205,13 +228,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
   };
   await Promise.all(Array.from({ length: Math.min(concurrency, chunksCount) }, worker));
 
-  const scored: RankEntry[] = [];
-  for (const item of universe) {
-    const entry = scoreFlipItem(item, byId.get(item.id) ?? [], {
-      quality, sellCity, sellScope, salesTaxPct, setupFeePct,
-    });
-    if (entry) scored.push(entry);
-  }
+  const scored = scoreFlipUniverse(universe, byId, { quality, sellCity, sellScope, salesTaxPct, setupFeePct });
   // 'profit' ranking needs the FULL universe sorted, before the topN slice —
   // a top-100 by % misses high-absolute-profit items with expensive prices.
   scored.sort(rankComparator(opts.sortBy));
@@ -221,6 +238,5 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
     scanned: scored.length,
     chunks: chunksCount,
     entries: scored.slice(0, topN),
-    paramsOk: { quality, sellCity, sellScope, salesTaxPct, setupFeePct, cities },
-  };
+    paramsOk: { quality, sellCity, sellScope, salesTaxPct, setupFeePct, cities },  };
 }

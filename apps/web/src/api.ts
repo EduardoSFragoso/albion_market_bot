@@ -111,7 +111,7 @@ export const api = {
   },
   history: (itemId: string, days = 14, quality = 1) =>
     get<{ history: LocationHistory[] }>(`/api/history?item=${encodeURIComponent(itemId)}&days=${days}&timeScale=24&qualities=${quality}`),
-  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; quality: number; sellCity: string; sellScope?: 'safe' | 'all' | 'risky'; salesTax: number; setupFee: number; topN?: number; groups?: string[]; sort?: 'profitPct' | 'profit' }) => {
+  rank: (args: { tierMin: number; tierMax: number; enchants: '' | string; quality: number | 'all'; sellCity: string; sellScope?: 'safe' | 'all' | 'risky'; salesTax: number; setupFee: number; topN?: number; groups?: string[]; sort?: 'profitPct' | 'profit' }) => {
     const p = new URLSearchParams({
       tierMin: String(args.tierMin), tierMax: String(args.tierMax), quality: String(args.quality), sellCity: args.sellCity,
       salesTax: String(args.salesTax), setupFee: String(args.setupFee),
