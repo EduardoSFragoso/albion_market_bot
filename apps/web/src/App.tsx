@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
 import type { ItemIndexEntry } from '@albion/core';
+import { rankGroupPredicate } from '@albion/core';
 import type { Locale } from './i18n';
 import { t } from './i18n';
 import { getRegion, setRegion, type Region } from './api';
@@ -8,21 +9,25 @@ import { usePersistedState } from './usePersistedState';
 import SearchBar from './components/SearchBar';
 import PricesPanel from './components/PricesPanel';
 import CraftPanel from './components/CraftPanel';
-import FlipPanel from './components/FlipPanel';
 import OpportunitiesPanel from './components/OpportunitiesPanel';
 import EnchantPanel from './components/EnchantPanel';
 import RefiningPanel from './components/RefiningPanel';
 import GoldWidget from './components/GoldWidget';
 import IslandGuide from './components/IslandGuide';
+import GuidesPanel from './components/GuidesPanel';
 import JournalsPanel from './components/JournalsPanel';
 import TransmutePanel from './components/TransmutePanel';
 import FoundryPanel from './components/FoundryPanel';
 import FactionPanel from './components/FactionPanel';
 
-type Tab = 'rank' | 'prices' | 'craft' | 'production' | 'faction' | 'islands';
+type Tab = 'rank' | 'prices' | 'craft' | 'production' | 'faction' | 'islands' | 'guides';
 
-type CraftSub = 'craft' | 'enchant';
+type CraftSub = 'equip' | 'consumable' | 'enchant';
 type ProductionSub = 'refine' | 'transmute' | 'foundry' | 'journals';
+
+// Filtro de busca da aba Craft: Equipamentos exclui recursos e consumíveis;
+// Food + Poção usa o grupo 'consumable' do mesmo predicate do ranking.
+const EQUIP_GROUPS = ['weapons', 'armor', 'accessory', 'tool', 'artefact', 'mount', 'magical', 'other'];
 
 // Sub-abas das abas fundidas (mesmo estilo da barra principal, menor).
 function SubBar<T extends string>({ value, onChange, options }: { value: T; onChange: (v: T) => void; options: Array<{ id: T; label: string }> }) {
@@ -79,7 +84,9 @@ export default function App() {
   const [dark, setDark] = useState(() => document.documentElement.classList.contains('dark'));
   const [item, setItem] = useState<ItemIndexEntry | null>(readSavedItem);
   const [tab, setTab] = useState<Tab>('rank');
-  const [craftSub, setCraftSub] = usePersistedState<CraftSub>('tab.craftSub', 'craft');
+  const [craftSubStored, setCraftSub] = usePersistedState<CraftSub | 'craft'>('tab.craftSub', 'equip');
+  // Migração: 'craft' era o valor da sub-aba antiga (Craft | Encantamento).
+  const craftSub: CraftSub = craftSubStored === 'craft' ? 'equip' : craftSubStored;
   const [productionSub, setProductionSub] = usePersistedState<ProductionSub>('tab.productionSub', 'refine');
   const [premium, setPremium] = useState(readPreference('premium') !== '0');
   const [region, setRegionState] = useState<Region>(getRegion);
@@ -102,6 +109,7 @@ export default function App() {
     { id: 'production', label: t(locale, 'tabProduction') },
     { id: 'faction', label: t(locale, 'tabFaction') },
     { id: 'islands', label: t(locale, 'tabIslands') },
+    { id: 'guides', label: t(locale, 'tabGuides') },
   ];
 
   return (
@@ -158,7 +166,11 @@ export default function App() {
       </header>
 
       <main className="mx-auto max-w-4xl px-4 py-6">
-        <SearchBar onSelect={(i) => { setItem(i); setTab('prices'); }} locale={locale} />
+        <SearchBar
+          onSelect={(i) => { setItem(i); setTab('prices'); }}
+          locale={locale}
+          filter={tab === 'craft' && craftSub !== 'enchant' ? rankGroupPredicate(craftSub === 'equip' ? EQUIP_GROUPS : ['consumable']) : undefined}
+        />
 
         {item && (
           <div className="mt-6 flex items-center gap-3 rounded-xl border border-zinc-200 bg-white p-4 dark:border-zinc-800 dark:bg-zinc-900">
@@ -203,30 +215,25 @@ export default function App() {
               }}
             />
           )}
-          {tab !== 'rank' && tab !== 'islands' && tab !== 'production' && tab !== 'faction' && !item && (
+          {tab !== 'rank' && tab !== 'islands' && tab !== 'guides' && tab !== 'production' && tab !== 'faction' && !item && (
             <div className="mt-10 text-center">
               <img src={iconUrl('T8_MAIN_SWORD', 128)} alt="" className="mx-auto h-20 w-20 opacity-80" />
               <p className="mt-4 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'search')}</p>
             </div>
           )}
           {tab === 'prices' && item && (
-            <div className="space-y-4">
-              <PricesPanel itemId={item.id} locale={locale} premium={premium} />
-              <section>
-                <h3 className="mb-3 text-xs font-semibold uppercase tracking-wide text-zinc-500 dark:text-zinc-400">{t(locale, 'tabFlip')}</h3>
-                <FlipPanel itemId={item.id} locale={locale} premium={premium} />
-              </section>
-            </div>
+            <PricesPanel itemId={item.id} locale={locale} premium={premium} />
           )}
           {tab === 'craft' && item && (
             <>
               <SubBar value={craftSub} onChange={setCraftSub} options={[
-                { id: 'craft', label: t(locale, 'tabCraft') },
+                { id: 'equip', label: t(locale, 'craftSubEquip') },
+                { id: 'consumable', label: t(locale, 'craftSubConsumable') },
                 { id: 'enchant', label: t(locale, 'tabEnchant') },
               ]} />
-              {craftSub === 'craft'
-                ? <CraftPanel item={item} locale={locale} premium={premium} />
-                : <EnchantPanel itemId={item.id} locale={locale} />}
+              {craftSub === 'enchant'
+                ? <EnchantPanel itemId={item.id} locale={locale} />
+                : <CraftPanel item={item} locale={locale} premium={premium} />}
             </>
           )}
           {tab === 'production' && (
@@ -245,6 +252,7 @@ export default function App() {
           )}
           {tab === 'faction' && <FactionPanel locale={locale} premium={premium} />}
           {tab === 'islands' && <IslandGuide locale={locale} />}
+          {tab === 'guides' && <GuidesPanel locale={locale} />}
         </div>
       </main>
 

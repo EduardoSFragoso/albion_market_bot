@@ -6,7 +6,7 @@ import { api } from '../api';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
-import { fmt, ageFromMs } from './PriceTable';
+import { fmt, ageFromMs } from '../format';
 
 interface Props {
   locale: Locale;

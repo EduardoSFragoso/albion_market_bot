@@ -87,7 +87,7 @@ export const api = {
     }
     return results;
   },
-  prices: (itemId: string, qualities = 1) =>
+  prices: (itemId: string, qualities: number | string = 1) =>
     get<{ prices: MarketPrice[] }>(`/api/prices?items=${encodeURIComponent(itemId)}&qualities=${qualities}`),
   gold: (days = 8) => get<{ server: string; prices: GoldPrice[] }>(`/api/gold?days=${days}`),
   flip: (args: { item: string; salesTax: number; setupFee: number }) => {

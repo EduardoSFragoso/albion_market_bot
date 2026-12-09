@@ -6,7 +6,7 @@ import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
 import { displayName } from '@albion/core';
-import { fmt } from './PriceTable';
+import { fmt } from '../format';
 
 // Lojas de facção das cidades: a métrica é prata por 1 Favor. A Energia Sugada
 // (150 Favor = 1 SE, mesma conversão da Fundição) entra como linha de referência

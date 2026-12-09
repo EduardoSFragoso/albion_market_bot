@@ -6,7 +6,7 @@ import { BEST_SELL_CITY, BEST_BUY_CITY } from '../bestSell';
 
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
-import { fmt } from './PriceTable';
+import { fmt } from '../format';
 
 const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien'] as const;
 const FAMILIES = [
@@ -34,11 +34,15 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
   const [bestCity, setBestCity] = useState<string | null>(null);
   const [bestBuyCity, setBestBuyCity] = useState<string | null>(null);
   const [riskyCities, setRiskyCities] = usePersistedState('sell.riskyCities', false);
+  // Bônus diário de cidade (rotação do jogo): soma pontos percentuais na RRR,
+  // por cima do Focus — mesmo modelo dos painéis Craft e Encantamento.
+  const [daily20, setDaily20] = usePersistedState('rrr.daily20', false);
+  const [daily10, setDaily10] = usePersistedState('rrr.daily10', false);
 
   const family = FAMILIES.find((candidate) => candidate.key === familyKey) ?? FAMILIES[0];
   const item = `T${tier}_${family.output}${family.key === 'stone' || enchant === 0 ? '' : `_LEVEL${enchant}@${enchant}`}`;
   const baseRrr = refineCity === family.bonusCity ? 0.367 : 0.152;
-  const rrr = useFocus ? resourceReturnRateWithFocus(baseRrr) : baseRrr;
+  const rrr = (useFocus ? resourceReturnRateWithFocus(baseRrr) : baseRrr) + (daily20 ? 0.2 : 0) + (daily10 ? 0.1 : 0);
   const tax = premium ? 4 : 8;
   const fee = premium ? 1.5 : 2.5;
   const actions = data?.result?.amountPerCraft ? Math.ceil(quantity / data.result.amountPerCraft) : 0;
@@ -153,10 +157,20 @@ export default function RefiningPanel({ locale, premium }: { locale: Locale; pre
           </label>
         </div>
         <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
-          <label className="flex items-center gap-2 text-sm text-zinc-700 dark:text-zinc-300">
-            <input type="checkbox" checked={useFocus} onChange={(event) => setUseFocus(event.target.checked)} className="accent-amber-500" />
-            {t(locale, 'useFocus')} · {t(locale, 'returnRate')}: {(rrr * 100).toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 })}%
-          </label>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm text-zinc-700 dark:text-zinc-300">
+            <label className="flex items-center gap-2">
+              <input type="checkbox" checked={useFocus} onChange={(event) => setUseFocus(event.target.checked)} className="accent-amber-500" />
+              {t(locale, 'useFocus')} · {t(locale, 'returnRate')}: {(rrr * 100).toLocaleString(locale === 'pt' ? 'pt-BR' : 'en-US', { maximumFractionDigits: 1 })}%
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={daily20} onChange={(event) => setDaily20(event.target.checked)} className="accent-amber-500" />
+              {t(locale, 'rrrDaily20')}
+            </label>
+            <label className="flex items-center gap-1.5">
+              <input type="checkbox" checked={daily10} onChange={(event) => setDaily10(event.target.checked)} className="accent-amber-500" />
+              {t(locale, 'rrrDaily10')}
+            </label>
+          </div>
           <button type="submit" disabled={loading} className="rounded-md bg-amber-500 px-4 py-2 text-sm font-semibold text-white disabled:opacity-60">
             {loading ? t(locale, 'loading') : t(locale, 'calculate')}
           </button>

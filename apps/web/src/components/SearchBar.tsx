@@ -8,9 +8,11 @@ import { t } from '../i18n';
 interface Props {
   onSelect: (item: ItemIndexEntry) => void;
   locale: Locale;
+  /** Filtro opcional sobre os resultados (ex.: sub-abas do Craft restringem a busca). */
+  filter?: (item: ItemIndexEntry) => boolean;
 }
 
-export default function SearchBar({ onSelect, locale }: Props) {
+export default function SearchBar({ onSelect, locale, filter }: Props) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState(false);
   const [hi, setHi] = useState(0);
@@ -48,6 +50,8 @@ export default function SearchBar({ onSelect, locale }: Props) {
     setOpen(false);
   };
 
+  const filtered = filter ? results.filter(filter) : results;
+
   return (
     <div className="relative" ref={boxRef}>
       <input
@@ -60,10 +64,10 @@ export default function SearchBar({ onSelect, locale }: Props) {
         }}
         onFocus={() => setOpen(true)}
         onKeyDown={(e) => {
-          if (!open || !results.length) return;
-          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, results.length - 1)); }
+          if (!open || !filtered.length) return;
+          if (e.key === 'ArrowDown') { e.preventDefault(); setHi((h) => Math.min(h + 1, filtered.length - 1)); }
           if (e.key === 'ArrowUp') { e.preventDefault(); setHi((h) => Math.max(h - 1, 0)); }
-          if (e.key === 'Enter' && results[hi]) { e.preventDefault(); pick(results[hi]); }
+          if (e.key === 'Enter' && filtered[hi]) { e.preventDefault(); pick(filtered[hi]); }
           if (e.key === 'Escape') setOpen(false);
         }}
         className="w-full rounded-lg border border-zinc-300 bg-white px-4 py-2.5 text-sm text-zinc-900 placeholder-zinc-400 outline-none focus:border-amber-500 focus:ring-2 focus:ring-amber-500/25 dark:border-zinc-700 dark:bg-zinc-900 dark:text-zinc-100 dark:placeholder-zinc-500"
@@ -76,10 +80,10 @@ export default function SearchBar({ onSelect, locale }: Props) {
           {!searchError && searching && (
             <div className="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'loading')}</div>
           )}
-          {!searchError && !searching && results.length === 0 && (
+          {!searchError && !searching && filtered.length === 0 && (
             <div className="px-4 py-3 text-sm text-zinc-500 dark:text-zinc-400">{t(locale, 'noResults')}</div>
           )}
-          {results.map((item, i) => (
+          {filtered.map((item, i) => (
             <button
               key={item.id}
               onMouseDown={(e) => { e.preventDefault(); pick(item); }}

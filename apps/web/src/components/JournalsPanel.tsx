@@ -9,7 +9,7 @@ import { BEST_SELL_CITY } from '../bestSell';
 import { usePersistedState } from '../usePersistedState';
 import type { Locale } from '../i18n';
 import { t } from '../i18n';
-import { fmt } from './PriceTable';
+import { fmt } from '../format';
 
 const CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien'] as const;
 const SELL_CITIES = [...CITIES, 'Black Market'] as const;
