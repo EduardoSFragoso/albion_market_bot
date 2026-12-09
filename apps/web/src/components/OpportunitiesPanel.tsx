@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { iconUrl, displayItemName } from '@albion/core/presentation';
 import type { RankEntry } from '@albion/core';
 import { RANK_GROUPS } from '@albion/core';
@@ -19,13 +19,12 @@ interface Filters {
   tierMax: number;
   ench: string; // '' = all
   quality: number; // qualidade do item no scan (1-5)
-  sellCity: string; // 'Black Market' | 'best'
-  risky: boolean; // 'best': inclui Caerleon/Black Market no lado da venda
+  scope: 'safe' | 'all' | 'risky'; // cidades candidatas: seguras / todas / só Caerleon+BM na venda
   groupKey: string; // chave de RANK_GROUPS; '' = todas
   sort: 'profitPct' | 'profit'; // ordem do ranking (lucro absoluto ou margem %)
 }
 
-const EMPTY: Filters = { tierMin: 4, tierMax: 8, ench: '', quality: 1, sellCity: 'Black Market', risky: false, groupKey: '', sort: 'profit' };
+const EMPTY: Filters = { tierMin: 4, tierMax: 8, ench: '', quality: 1, scope: 'safe', groupKey: '', sort: 'profit' };
 
 // Label de cada grupo (chave explícita — sem montar chave dinamicamente).
 const GROUP_LABELS: Record<string, Parameters<typeof t>[1]> = {
@@ -45,8 +44,15 @@ const TH = 6 * 3_600_000; // >6h desde o scan do preço = amarelo
 
 export default function OpportunitiesPanel({ locale, premium }: Props) {
   const [filters, setFilters] = usePersistedState<Filters>('rank.filters', EMPTY);
-  // filtros persistidos de antes do seletor de qualidade não têm `quality`
-  const current: Filters = { ...EMPTY, ...filters, quality: filters.quality ?? 1 };
+  // migração: filtros persistidos de antes do escopo tinham sellCity ('Black
+  // Market'|'best') + risky — 'best'+risky vira 'all', o resto vira 'safe'
+  const legacy = filters as unknown as { sellCity?: string; risky?: boolean };
+  const current: Filters = {
+    ...EMPTY,
+    ...filters,
+    quality: filters.quality ?? 1,
+    scope: filters.scope ?? (legacy.risky && legacy.sellCity === 'best' ? 'all' : 'safe'),
+  };
   const [applied, setApplied] = useState<Filters>(EMPTY); // filtros do último scan exibido
   const [entries, setEntries] = useState<RankEntry[] | null>(null);
   const [universe, setUniverse] = useState(0);
@@ -62,8 +68,8 @@ export default function OpportunitiesPanel({ locale, premium }: Props) {
     setBusy(true);
     setErr('');
     api.rank({
-      tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, quality: f.quality, sellCity: f.sellCity,
-      risky: f.risky, salesTax: tax, setupFee: fee, sort: f.sort,
+      tierMin: f.tierMin, tierMax: f.tierMax, enchants: f.ench, quality: f.quality,
+      sellCity: 'best', sellScope: f.scope, salesTax: tax, setupFee: fee, sort: f.sort,
       groups: f.groupKey ? [f.groupKey] : undefined,
     })
       .then((d) => {
@@ -79,8 +85,20 @@ export default function OpportunitiesPanel({ locale, premium }: Props) {
   }, [tax, fee]);
 
   // primeiro scan uma vez na montagem, com os filtros restaurados do localStorage;
-  // depois, só o botão dispara busca
+  // depois, o botão e o rescan automático (abaixo) disparam busca
   useEffect(() => { const clean = scan(current); return clean; /* current: valor da 1ª renderização */ /* eslint-disable-line react-hooks/exhaustive-deps */ }, [scan]);
+
+  // rescan automático quando qualidade, encantamento ou escopo de cidades mudam
+  // (tier/sort/categoria continuam no botão); pula a 1ª execução — a montagem
+  // acima já escaneia
+  const autoKey = `${current.quality}|${current.ench}|${current.scope}`;
+  const appliedAutoKey = `${applied.quality}|${applied.ench}|${applied.scope}`;
+  const firstAuto = useRef(true);
+  useEffect(() => {
+    if (firstAuto.current) { firstAuto.current = false; return; }
+    if (autoKey !== appliedAutoKey) return scan(current);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [autoKey]);
 
   const dirty = JSON.stringify(current) !== JSON.stringify(applied);
 
@@ -107,14 +125,11 @@ export default function OpportunitiesPanel({ locale, premium }: Props) {
           {[1, 2, 3, 4, 5].map((n) => <option key={n} value={n}>{`${t(locale, QUALITY_LABELS[n - 1])} (${n})`}</option>)}
         </select>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankSellCity')}</span>
-        <select className={selCls} value={current.sellCity} onChange={(e) => setFilters((f) => ({ ...f, sellCity: e.target.value }))}>
-          <option value="Black Market">{t(locale, 'blackMarketShort')}</option>
-          <option value="best">{t(locale, 'rankSellBest')}</option>
+        <select className={selCls} value={current.scope} onChange={(e) => setFilters((f) => ({ ...f, scope: e.target.value as Filters['scope'] }))}>
+          <option value="safe">{t(locale, 'sellScopeSafe')}</option>
+          <option value="all">{t(locale, 'sellScopeAll')}</option>
+          <option value="risky">{t(locale, 'sellScopeRisky')}</option>
         </select>
-        <label className="flex items-center gap-1.5">
-          <input type="checkbox" checked={current.risky} onChange={(e) => setFilters((f) => ({ ...f, risky: e.target.checked }))} className="accent-amber-500" />
-          {t(locale, 'sellBestRisky')}
-        </label>
         <span className="ml-2 font-medium text-zinc-500 dark:text-zinc-400">{t(locale, 'rankSortBy')}</span>
         <select className={selCls} value={current.sort} onChange={(e) => setFilters((f) => ({ ...f, sort: e.target.value as Filters['sort'] }))}>
           <option value="profit">{t(locale, 'rankSortProfit')}</option>

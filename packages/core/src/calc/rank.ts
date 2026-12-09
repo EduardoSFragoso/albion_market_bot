@@ -20,7 +20,7 @@ export interface RankOptions {
   quality?: number; // item quality to scan (1-5, default 1)
   cities?: string[]; // scanned cities (default MAIN_CITIES)
   sellCity?: string | 'best'; // sale target; 'best' = max instant-sell across cities (default 'Black Market')
-  includeRisky?: boolean; // 'best' election: include Caerleon/Black Market on the SELL side (default false)
+  sellScope?: 'safe' | 'all' | 'risky'; // cidades candidatas: safe = sem Caerleon/BM; all = tudo; risky = só Caerleon/BM na venda (default 'safe')
   salesTaxPct?: number; // default 8
   setupFeePct?: number; // default 2.5
   chunkSize?: number; // item ids per price request (default 200)
@@ -64,7 +64,7 @@ export interface RankResult {
   paramsOk: {
     quality: number;
     sellCity: string;
-    includeRisky: boolean;
+    sellScope: 'safe' | 'all' | 'risky';
     salesTaxPct: number;
     setupFeePct: number;
     cities: string[];
@@ -133,24 +133,26 @@ export function rankGroupPredicate(keys: string[]): ((item: ItemIndexEntry) => b
 export function scoreFlipItem(
   item: ItemIndexEntry,
   prices: MarketPrice[],
-  opts: Required<Pick<RankOptions, 'quality' | 'sellCity' | 'includeRisky' | 'salesTaxPct' | 'setupFeePct'>>,
+  opts: Required<Pick<RankOptions, 'quality' | 'sellCity' | 'sellScope' | 'salesTaxPct' | 'setupFeePct'>>,
 ): RankEntry | null {
   const rows = prices.filter((p) => p.item_id === item.id && p.quality === opts.quality && livePrice(p));
-  // Risco PvP nos DOIS lados sem opt-in (mesma regra de safeBuyCities/RISKY_SELL_CITIES
-  // dos demais painéis): a eleição 'best' da venda ignora Caerleon/Black Market, e a
-  // compra também — Black Market nunca compra (mercado só paga itens). Cidade de
-  // venda escolhida explicitamente continua valendo — escolher é optar.
-  const riskySell = opts.sellCity === 'best' && !opts.includeRisky ? new Set<string>(RISKY_SELL_CITIES) : null;
-  const riskyBuy = opts.includeRisky ? null : new Set<string>(RISKY_SELL_CITIES);
+  // Escopo de cidades (mesmo espírito de safeBuyCities/RISKY_SELL_CITIES dos
+  // demais painéis): 'safe' tira Caerleon/Black Market dos DOIS lados; 'all'
+  // libera tudo (BM nunca compra — mercado só paga itens); 'risky' restringe a
+  // venda a Caerleon/BM e libera a compra. Cidade de venda explícita vale
+  // sempre — escolher é optar; o escopo governa só o lado da compra.
+  const risky = new Set<string>(RISKY_SELL_CITIES);
   let best: { buy: MarketPrice; sell: MarketPrice; buyPrice: number; salePrice: number } | null = null;
   for (const sell of rows) {
     if (opts.sellCity !== 'best' && sell.city !== opts.sellCity) continue;
-    if (riskySell?.has(sell.city)) continue;
+    if (opts.sellCity === 'best' && opts.sellScope === 'safe' && risky.has(sell.city)) continue;
+    if (opts.sellCity === 'best' && opts.sellScope === 'risky' && !risky.has(sell.city)) continue;
     const salePrice = unitPrice(sell, 'instant', 'sell');
     if (salePrice <= 0) continue;
     for (const buy of rows) {
       if (buy.city === sell.city) continue;
-      if (riskyBuy?.has(buy.city)) continue;
+      if (buy.city === 'Black Market') continue;
+      if (opts.sellScope === 'safe' && buy.city === 'Caerleon') continue;
       const buyPrice = unitPrice(buy, 'instant', 'buy');
       if (buyPrice <= 0) continue;
       if (!best || salePrice - buyPrice > best.salePrice - best.buyPrice) best = { buy, sell, buyPrice, salePrice };
@@ -177,7 +179,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
   const cities = opts.cities?.length ? opts.cities : [...MAIN_CITIES];
   const quality = opts.quality ?? 1;
   const sellCity = opts.sellCity ?? 'Black Market';
-  const includeRisky = opts.includeRisky ?? false;
+  const sellScope = opts.sellScope ?? 'safe';
   const salesTaxPct = opts.salesTaxPct ?? 8;
   const setupFeePct = opts.setupFeePct ?? 2.5;
   const chunkSize = Math.max(1, opts.chunkSize ?? 200);
@@ -206,7 +208,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
   const scored: RankEntry[] = [];
   for (const item of universe) {
     const entry = scoreFlipItem(item, byId.get(item.id) ?? [], {
-      quality, sellCity, includeRisky, salesTaxPct, setupFeePct,
+      quality, sellCity, sellScope, salesTaxPct, setupFeePct,
     });
     if (entry) scored.push(entry);
   }
@@ -219,6 +221,6 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
     scanned: scored.length,
     chunks: chunksCount,
     entries: scored.slice(0, topN),
-    paramsOk: { quality, sellCity, includeRisky, salesTaxPct, setupFeePct, cities },
+    paramsOk: { quality, sellCity, sellScope, salesTaxPct, setupFeePct, cities },
   };
 }
