@@ -552,7 +552,7 @@ assert(transmuteResourceId('stone', 6, 0) === 'T6_ROCK', 'transmute: pedra sem e
 // Cálculo econômico: custo = recurso + fees (+ taxa da estação); alternativa de comprar direto exposta.
 const tCalc = calcTransmute({
   plan: tOrder, quantity: 10, buyCity: 'Caerleon', sellCity: 'Bridgewatch',
-  buyMode: 'instant', sellMode: 'order', salesTaxPct: 8, setupFeePct: 2.5, stationFeePct: 0,
+  buyMode: 'instant', sellMode: 'order', salesTaxPct: 8, setupFeePct: 2.5, stationFeePer100Nutrition: 0,
   prices: [
     mk('T4_ORE', 'Caerleon', 300, 250),
     mk('T6_ORE_LEVEL1@1', 'Bridgewatch', 2000, 1800),
@@ -569,21 +569,24 @@ eq(tCalc.profit, 2000 * 0.92 * 0.975 * 10 - (300 + 5031) * 10, 'transmute calc: 
 eq(tCalc.directBuyTotal, 2500 * 10, 'transmute calc: alternativa comprar direto na cidade de compra');
 assert(tCalc.directBuyTotal < (300 + 5031) * 10, 'transmute calc: comparar transmutar vs comprar direto');
 
-// Taxa da estação (dono do prédio) incide sobre a base de cada passo.
-// Medição in game 06/12/2026: T5→T6 = 1.453 com base 1.250 (+16,24%).
+// Taxa da estação de JOGADOR: o jogo mostra prata/100 nutrição e cobra
+// ceil(nutrição × fee/100) por cima da base do cliente; nutrição ≈ 2,75 ×
+// itemvalue do output. Ponto validado in game 06/12/2026: T5→T6 minério
+// (output T6_ORE, itemvalue 8), fee 920 → 1.250 + ceil(22 × 9,2) = 1.453.
 const tStation = calcTransmute({
   plan: tOne, quantity: 1, buyCity: 'Caerleon', sellCity: 'Bridgewatch',
-  buyMode: 'instant', sellMode: 'instant', salesTaxPct: 0, setupFeePct: 0, stationFeePct: 16.24,
+  buyMode: 'instant', sellMode: 'instant', salesTaxPct: 0, setupFeePct: 0, stationFeePer100Nutrition: 920,
   prices: [mk('T5_ORE', 'Caerleon', 300, 250), mk('T6_ORE', 'Bridgewatch', 1500, 1400)],
 });
 eq(tStation.totalFee, 1250, 'transmute: taxa base do dump segue exposta');
-eq(tStation.totalFeeWithStation, 1250 * 1.1624, 'transmute: taxa da estação multiplica a base (+16,24% ≈ 1.453 medido)');
-eq(tStation.unitCost, 300 + 1250 * 1.1624, 'transmute: custo unitário inclui a taxa da estação');
+eq(tStation.totalFeeWithStation, 1250 + 203, 'transmute: fee 920/100 nutrição = base + ceil(22 × 9,2) = 1.453 medido');
+eq(tStation.unitCost, 300 + 1250 + 203, 'transmute: custo unitário inclui a taxa da estação');
+eq(tStation.stationFeePer100Nutrition, 920, 'transmute: fee informada segue exposta');
 
 // Sem preço vivo no destino: resultado incompleto, nunca lucro silencioso.
 const tMissing = calcTransmute({
   plan: tOne, quantity: 1, buyCity: 'Caerleon', sellCity: 'Bridgewatch',
-  buyMode: 'instant', sellMode: 'instant', salesTaxPct: 0, setupFeePct: 0, stationFeePct: 0,
+  buyMode: 'instant', sellMode: 'instant', salesTaxPct: 0, setupFeePct: 0, stationFeePer100Nutrition: 0,
   prices: [mk('T5_ORE', 'Caerleon', 300, 250)],
 });
 assert(!tMissing.ok && tMissing.reason === 'missing-price' && tMissing.targetMissing, 'transmute: destino sem preço → resultado incompleto, não custo 0');

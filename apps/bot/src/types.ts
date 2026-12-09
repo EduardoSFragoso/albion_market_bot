@@ -223,7 +223,7 @@ export interface TransmuteResult {
   targetId: string;
   quantity: number;
   totalFeeWithStation: number;
-  stationFeePct: number;
+  stationFeePer100Nutrition: number;
   sourceUnitPrice: number;
   sourceMissing: boolean;
   unitCost: number;

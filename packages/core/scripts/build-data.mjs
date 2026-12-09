@@ -422,6 +422,9 @@ for (const j of tl(dump.journalitem)) {
 // A cotação na estação soma a taxa do dono do prédio (configurável, não está no dump):
 // medido in game 06/12/2026: T5→T6 minério 1.453 (base 1.250), T4→T4.1 1.746 (base 1.500).
 const transmute = {};
+// itemvalue de cada recurso que aparece como DESTINO de transmutação — a taxa
+// de estação de JOGADOR cobra por nutrição (≈ 2,75 × itemvalue do output).
+const transmuteItemValue = {};
 for (const it of tl(dump.simpleitem)) {
   const cr = it.craftingrequirements;
   if (!cr) continue;
@@ -432,6 +435,7 @@ for (const it of tl(dump.simpleitem)) {
     const fromId = mkMarketId(input['@uniquename']);
     const toId = mkMarketId(it['@uniquename']);
     (transmute[fromId] ??= {})[toId] = Number(c['@silver'] ?? 0);
+    if (it['@itemvalue'] != null) transmuteItemValue[toId] = Number(it['@itemvalue']);
   }
 }
 
@@ -541,6 +545,7 @@ writeFileSync(path.join(outDir, 'items.json'), JSON.stringify(items));
 writeFileSync(path.join(outDir, 'recipes.json'), JSON.stringify(cleanRecipes));
 writeFileSync(path.join(outDir, 'journals.json'), JSON.stringify(journals));
 writeFileSync(path.join(outDir, 'transmute.json'), JSON.stringify(transmute));
+writeFileSync(path.join(outDir, 'transmute-itemvalue.json'), JSON.stringify(transmuteItemValue));
 writeFileSync(path.join(outDir, 'foundry.json'), JSON.stringify(foundry));
 writeFileSync(path.join(outDir, 'factions.json'), JSON.stringify(factions));
 console.log(`[build-data] items: ${items.length}  recipes: ${Object.keys(cleanRecipes).length}  journals: ${Object.keys(journals).length}  transmute: ${Object.keys(transmute).length} recursos  foundry: ${Object.keys(foundry).length} itens  factions: ${Object.keys(factions).length} itens`);

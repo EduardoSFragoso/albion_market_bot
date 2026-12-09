@@ -105,7 +105,7 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
           text: t(locale, 'transmute.footer', {
             buy: data.buyCity,
             sell: data.sellCity,
-            fee: D(r.stationFeePct, 1),
+            fee: D(r.stationFeePer100Nutrition, 0),
             taxes: t(locale, 'common.baseTaxes', { tax: SALES_TAX_PCT, fee: SETUP_FEE_PCT }),
           }) + regionSuffix(locale, region),
         },

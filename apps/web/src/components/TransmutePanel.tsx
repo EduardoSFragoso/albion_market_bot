@@ -28,7 +28,7 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
   const [toTier, setToTier] = usePersistedState('transmute.toTier', 6);
   const [toEnchant, setToEnchant] = usePersistedState('transmute.toEnchant', 0);
   const [quantity, setQuantity] = usePersistedState('transmute.quantity', 100);
-  const [stationFeePct, setStationFeePct] = usePersistedState('transmute.stationFee', 0);
+  const [stationFee, setStationFee] = usePersistedState('transmute.stationFeeNutrition', 0);
   const [buyCity, setBuyCity] = usePersistedState('transmute.buyCity', 'Caerleon');
   const [sellCity, setSellCity] = usePersistedState('transmute.sellCity', 'Bridgewatch');
   const [buyMode, setBuyMode] = usePersistedState<'instant' | 'order'>('transmute.buyMode', 'instant');
@@ -62,7 +62,7 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
       }
       setData(calcTransmute({
         plan, quantity, buyCity, sellCity: sell, buyMode, sellMode,
-        salesTaxPct: premium ? 4 : 8, setupFeePct: premium ? 1.5 : 2.5, stationFeePct, prices,
+        salesTaxPct: premium ? 4 : 8, setupFeePct: premium ? 1.5 : 2.5, stationFeePer100Nutrition: stationFee, prices,
       }));
     } catch (cause) {
       setError(String((cause as Error)?.message ?? cause));
@@ -113,8 +113,8 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
               onChange={(event) => setQuantity(Math.max(1, Math.min(100000, Number(event.target.value) || 1)))} />
           </label>
           <label><span className={labelClass}>{t(locale, 'transmuteStationFee')}</span>
-            <input className={selectClass} type="number" min={0} max={1000} step={0.5} value={stationFeePct}
-              onChange={(event) => setStationFeePct(Math.max(0, Math.min(1000, Number(event.target.value) || 0)))} />
+            <input className={selectClass} type="number" min={0} max={1000000} step={10} value={stationFee}
+              onChange={(event) => setStationFee(Math.max(0, Math.min(1_000_000, Number(event.target.value) || 0)))} />
           </label>
           <label><span className={labelClass}>{t(locale, 'transmuteBuyIn')}</span>
             <select className={selectClass} value={buyCity} onChange={(event) => setBuyCity(event.target.value)}>
@@ -173,7 +173,7 @@ export default function TransmutePanel({ locale, premium }: { locale: Locale; pr
             <Card
               title={t(locale, 'transmuteUnitCost')}
               value={fmt(data.unitCost)}
-              sub={`${displayName(data.sourceId, locale)} ${data.sourceMissing ? `(${t(locale, 'marketNoBuyPrice')} ${buyCity})` : fmt(data.sourceUnitPrice)} + ${t(locale, 'transmuteFee')} ${fmt(data.totalFeeWithStation)}${stationFeePct > 0 ? ` (${t(locale, 'transmuteFeeBase')} ${fmt(data.totalFee)})` : ''}`}
+              sub={`${displayName(data.sourceId, locale)} ${data.sourceMissing ? `(${t(locale, 'marketNoBuyPrice')} ${buyCity})` : fmt(data.sourceUnitPrice)} + ${t(locale, 'transmuteFee')} ${fmt(data.totalFeeWithStation)}${stationFee > 0 ? ` (${t(locale, 'transmuteFeeBase')} ${fmt(data.totalFee)})` : ''}`}
             />
             <Card title={t(locale, 'transmuteTotalCost')} value={fmt(data.totalCost)} sub={`${data.quantity} × ${displayName(data.targetId, locale)}`} />
             <Card

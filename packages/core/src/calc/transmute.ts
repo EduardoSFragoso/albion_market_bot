@@ -2,17 +2,24 @@
 // at the matching refining station. Base fees come from the game client itself:
 // build-data.mjs extracts every recipe with the TRANSMUTE button into
 // src/data/transmute.json (115 resources, 191 conversions, enchanted stone
-// included). The station's owner-set fee is NOT in the dump — measured in game
-// on 2026-12-06: T5→T6 ore 1,453 over the 1,250 base (+16.24%), T4→T4.1 1,746
-// over 1,500 (+16.4%); the UI takes it as a percentage over the base fee.
+// included). The station's owner-set fee is NOT in the dump — the game shows it
+// as "usage fee per 100 Nutrition"; the UI takes that raw number and this module
+// converts: nutrition ≈ 2.75 × itemvalue of the step's output (hypothesis with
+// one validated point: T5→T6 ore, fee 920/100 → 1.250 + ceil(22 × 9,2) = 1.453).
 // Wiki cross-reference: wiki.albiononline.com/wiki/Transmuting (its T8 .3→.4
 // entry, 784,440, contradicts the client, which says 748,440).
 import type { MarketPrice } from '../types';
 import { unitPrice, livePrice, type PriceMode } from './craft';
 import transmuteJson from '../data/transmute.json';
+import transmuteItemValueJson from '../data/transmute-itemvalue.json';
 
 /** from market id → to market id → base silver fee. */
 const TRANSMUTE_FEES = transmuteJson as unknown as Record<string, Record<string, number>>;
+/** market id → itemvalue (dump attribute; drives the per-step nutrition). */
+const ITEM_VALUE = transmuteItemValueJson as Record<string, number>;
+
+/** Nutrição consumida por transmutação ≈ 2,75 × itemvalue do output (hipótese com 1 ponto validado — handoff 4b). */
+const NUTRITION_PER_ITEMVALUE = 2.75;
 
 export type TransmuteResource = 'fiber' | 'wood' | 'hide' | 'ore' | 'stone';
 
@@ -175,8 +182,8 @@ export interface TransmuteCalcArgs {
   sellMode: PriceMode;
   salesTaxPct: number;
   setupFeePct: number;
-  /** Station owner's fee over each step's base fee, in % (e.g. 16.3). */
-  stationFeePct: number;
+  /** Station usage fee as shown by the game: silver per 100 nutrition (0 = no station fee). */
+  stationFeePer100Nutrition: number;
   prices: MarketPrice[];
 }
 
@@ -189,9 +196,9 @@ export interface TransmuteCalcResult {
   steps: TransmuteStep[];
   /** Base fees from the client, per unit. */
   totalFee: number;
-  /** Fees with the station's percentage applied, per unit. */
+  /** Fees with the station's per-nutrition fee added, per unit. */
   totalFeeWithStation: number;
-  stationFeePct: number;
+  stationFeePer100Nutrition: number;
   /** Purchase price of the source resource (market or 0 when missing). */
   sourceUnitPrice: number;
   sourceMissing: boolean;
@@ -216,15 +223,17 @@ function pickUnit(prices: MarketPrice[], id: string, city: string, mode: PriceMo
 
 /**
  * Economy of a transmutation plan at live market prices. Base fees come from
- * the client; `stationFeePct` approximates the owner-set station fee over the
- * base (measured ~16.3% in game — see module header). The comparison against
+ * the client; the player station adds its own usage fee, shown by the game as
+ * silver per 100 nutrition — per step: ceil(nutrition × fee / 100), with
+ * nutrition ≈ 2.75 × itemvalue of the step's output. The comparison against
  * buying the target directly follows the wiki's own guidance.
  */
 export function calcTransmute(args: TransmuteCalcArgs): TransmuteCalcResult {
   const quantity = Math.floor(args.quantity);
   if (!Number.isFinite(quantity) || quantity < 1) throw new RangeError('invalid transmute quantity');
-  if (!Number.isFinite(args.stationFeePct) || args.stationFeePct < 0 || args.stationFeePct > 1000) {
-    throw new RangeError('invalid station fee percentage');
+  const stationFee = args.stationFeePer100Nutrition ?? 0;
+  if (!Number.isFinite(stationFee) || stationFee < 0 || stationFee > 1_000_000) {
+    throw new RangeError('invalid station fee per 100 nutrition');
   }
   const { plan } = args;
 
@@ -235,8 +244,17 @@ export function calcTransmute(args: TransmuteCalcArgs): TransmuteCalcResult {
   const sourceMissing = sourceUnitPrice <= 0;
   const targetMissing = targetUnitPrice <= 0;
   const missing = sourceMissing || targetMissing;
-  const stationFactor = 1 + args.stationFeePct / 100;
-  const totalFeeWithStation = plan.totalFee * stationFactor;
+  // Fee de estação por passo: o jogo cobra ceil(nutrição × fee/100) por cima da
+  // base do cliente — nutrição vem do itemvalue do OUTPUT do passo (dump).
+  let stationFeeTotal = 0;
+  for (const step of plan.steps) {
+    const itemValue = ITEM_VALUE[step.targetItemId];
+    if (itemValue === undefined) {
+      throw new RangeError(`no itemvalue for ${step.targetItemId} (run npm run build:data)`);
+    }
+    stationFeeTotal += Math.ceil((NUTRITION_PER_ITEMVALUE * itemValue * stationFee) / 100);
+  }
+  const totalFeeWithStation = plan.totalFee + stationFeeTotal;
   const unitCost = sourceUnitPrice + totalFeeWithStation;
   const totalCost = unitCost * quantity;
   // Same net convention as calcJournal/calcCraft: sales tax + order setup fee.
@@ -252,7 +270,7 @@ export function calcTransmute(args: TransmuteCalcArgs): TransmuteCalcResult {
     steps: plan.steps,
     totalFee: plan.totalFee,
     totalFeeWithStation,
-    stationFeePct: args.stationFeePct,
+    stationFeePer100Nutrition: stationFee,
     sourceUnitPrice,
     sourceMissing,
     unitCost,
