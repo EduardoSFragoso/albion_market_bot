@@ -2,7 +2,7 @@
 // Failed assert = hard failure. Run: npx tsx packages/core/test/sanity.ts
 import {
   searchItems, getItem, getRecipe, displayName, expandRecipeTree,
-  calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreCraftItem, bestSellCity,
+  calcBestFlip, calcCraft, calcRefining, rankUniverse, scoreFlipItem, bestSellCity,
   compareEnchants, craftMaterialCost, enchantFamilyIds,
   craftingFamePerItem, fameNeededToTargetMastery, craftsForMasteryTarget, minCraftMasteryLevel,
   resourceReturnRateWithFocus,
@@ -33,10 +33,10 @@ eq(resourceReturnRateWithFocus(0.435), 0.577, 'RRR Caerleon com foco', 0.001);
 eq(craftActionsForQuantity(5, 3), 2, 'lote planeja ações inteiras para a quantidade pedida');
 eq(craftActionsForQuantity(6, 3), 2, 'lote exato não adiciona uma ação desnecessária');
 const when = new Date(Date.now() - 3_600_000).toISOString().slice(0, 19);
-const mk = (item: string, city: string, sell: number, buy: number, stale = false): MarketPrice => {
+const mk = (item: string, city: string, sell: number, buy: number, stale = false, quality = 1): MarketPrice => {
   const d = stale ? '0000' : when; // year 0000 = eternal stale sentinel (~7d old)
   return {
-    item_id: item, city, quality: 1,
+    item_id: item, city, quality,
     sell_price_min: sell, sell_price_min_date: d, sell_price_max: sell,
     buy_price_min: buy, buy_price_min_date: d, buy_price_max: buy, buy_price_max_date: d,
   };
@@ -214,9 +214,11 @@ const flipStale = calcBestFlip({ prices: [
 assert(flipStale === null, 'flip ignora preços velhos (>7d)');
 
 // ---- rank: universe ----
+// flip não exige receita: item não-craftável com mercado entra no universo
 const uni = rankUniverse({ minTier: 4, maxTier: 4, enchants: [0], maxItems: 60 });
 assert(uni.length === 60, 'universe respeita maxItems');
-assert(uni.every((i) => i.tier === 4 && i.ench === 0 && i.craftable === 1), 'universe filtra tier/ench/craftable');
+assert(uni.every((i) => i.tier === 4 && i.ench === 0), 'universe filtra tier/ench');
+assert(uni.some((i) => i.craftable === 0), 'universe de flip inclui item não-craftável');
 const uni2 = rankUniverse({ minTier: 4, maxTier: 4, enchants: [0], maxItems: 60, excludeCategories: ['weapons'] });
 assert(uni2.length === 60 && uni2.every((i) => i.cat !== 'weapons'), 'universe exclui categoria');
 
@@ -236,30 +238,44 @@ assert(rankGroupPredicate([]) === undefined, 'sem grupos = sem predicado (tudo p
 const uniTool = rankUniverse({ minTier: 4, maxTier: 4, enchants: [0], maxItems: 60, matchItem: toolPred });
 assert(uniTool.length > 0 && uniTool.every((i) => i.cat === 'gathering'), 'matchItem restringe o universe ao grupo');
 
-// ---- rank: scoreCraftItem (pure, fictional) ----
-const bag = getItem('T4_BAG@1')!;
-const opt = { buyMode: 'instant' as const, sellCity: 'Black Market', rrr: 0.152, salesTaxPct: 8, setupFeePct: 2.5, requireComplete: true };
-const entry = scoreCraftItem(bag, gRecipe, prices, opt);
-assert(entry !== null, 'scoreCraftItem pontua T4_BAG@1');
-if (entry) {
-  eq(entry.materialCost, matCost, 'rank materialCost alinhado com calcCraft');
-  eq(entry.netPrice, revenue, 'rank netPrice após 8%+2.5%');
-  eq(entry.profit, revenue - matCost, 'rank profit');
-  assert(entry.sellCity === 'Black Market' && entry.salePrice === 11000, 'sellCity Black Market com o lance de 11000');
-  assert(entry.buyCity.includes('Bridgewatch') && entry.buyCity.includes('Caerleon'), 'buyCity resume as cidades');
+// ---- rank: scoreFlipItem (pure, fictional) — flip = instant buy numa cidade, instant sell noutra ----
+// Thetford vende a 10.000 (instant buy); Martlock paga 12.000 (lance, instant sell).
+// Net = 12000 × (1-8%) × (1-2,5%) = 10764 → lucro 764 (7,64%).
+const spear = getItem('T4_2H_SPEAR');
+assert(spear !== undefined, 'T4_2H_SPEAR indexado para o teste de flip');
+const flipPrices = [
+  mk('T4_2H_SPEAR', 'Thetford', 10000, 9000),
+  mk('T4_2H_SPEAR', 'Martlock', 10500, 12000),
+  mk('T4_2H_SPEAR', 'Bridgewatch', 11000, 9500),
+  // q2: Martlock paga uma fortuna, mas ninguém tem oferta de venda em q2 —
+  // se a quality vazar do scan, o lucro fantasma aparece aqui
+  mk('T4_2H_SPEAR', 'Thetford', 0, 500, false, 2),
+  mk('T4_2H_SPEAR', 'Martlock', 0, 999999, false, 2),
+];
+const flipOpt = { quality: 1, sellCity: 'best', salesTaxPct: 8, setupFeePct: 2.5 } as const;
+const flipEntry = spear ? scoreFlipItem(spear, flipPrices, flipOpt) : null;
+assert(flipEntry !== null, 'scoreFlipItem pontua o flip instant→instant');
+if (flipEntry) {
+  // melhor rota: comprar em Thetford (10.000) e vender em Martlock (12.000);
+  // Bridgewatch paga só 9.500 e vender pra Martlock comprando lá é spread negativo
+  eq(flipEntry.buyPrice, 10000, 'flip buyPrice = instant buy de Thetford');
+  eq(flipEntry.salePrice, 12000, 'flip salePrice = melhor lance (Martlock)');
+  eq(flipEntry.netPrice, 10764, 'flip netPrice após 8%+2,5%');
+  eq(flipEntry.profit, 764, 'flip profit');
+  eq(flipEntry.profitPct, 764 / 10000, 'flip profitPct sobre o preço de compra');
+  assert(flipEntry.buyCity === 'Thetford' && flipEntry.sellCity === 'Martlock', 'flip compra em Thetford e vende em Martlock');
   // scannedAt = data do lance exato usado na venda (mk() usa when = now - 1h)
-  assert(entry.scannedAt !== null && Math.abs(Date.now() - entry.scannedAt - 3_600_000) < 300_000, 'scannedAt = data do lance de venda (~1h atrás)');
+  assert(flipEntry.scannedAt !== null && Math.abs(Date.now() - flipEntry.scannedAt - 3_600_000) < 300_000, 'scannedAt = data do lance de venda (~1h atrás)');
 }
-const best = scoreCraftItem(bag, gRecipe, prices, { ...opt, sellCity: 'best' });
-// instant sell = maior LANCE (buy_price_max) vivo; ofertas (sell_price_min) não são venda instantânea
-assert(best !== null && best.sellCity === 'Black Market' && best.salePrice === 11000, 'rank sellCity=best pega o maior lance');
-// parcial: sem preço da rune → requireComplete descarta (não vira lucro gratuito)
-const partial = scoreCraftItem(bag, gRecipe, [prices[0], prices[1], prices[3]], opt);
-assert(partial === null, 'requireComplete descarta item com ingrediente sem preço');
-const partialOk = scoreCraftItem(bag, gRecipe, [prices[0], prices[1], prices[7]], { ...opt, requireComplete: false });
-assert(partialOk !== null && partialOk.missing.includes('T4_RUNE'), 'sem requireComplete marca missing');
-// nada precificado → null
-assert(scoreCraftItem(bag, gRecipe, [prices[3]], opt) === null, 'item sem nenhum ingrediente precificado = null');
+// qualidade filtrada: com quality 2 não há rota (niguém vende em q2) —
+// se q1 vazar, o lance de 999999 em Martlock viraria lucro fantasma
+const flipQ2 = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, quality: 2 }) : null;
+assert(flipQ2 === null, 'scoreFlipItem respeita a quality pedida (q2 sem oferta de venda = null)');
+// cidade fixa: só venda em Martlock
+const flipFixed = spear ? scoreFlipItem(spear, flipPrices, { ...flipOpt, sellCity: 'Martlock' }) : null;
+assert(flipFixed !== null && flipFixed.sellCity === 'Martlock' && flipFixed.buyCity === 'Thetford', 'sellCity fixa restringe o lado da venda');
+// sem preço de venda vivo em lugar nenhum → null
+assert(spear ? scoreFlipItem(spear, [mk('T4_2H_SPEAR', 'Thetford', 10000, 0)], flipOpt) === null : true, 'flip sem lance vivo = null');
 
 // ---- enchant: comprar pronto vs. craftar ----
 // soma por material (RRR por linha) difere de matCost por ~1e-12 → tolerância

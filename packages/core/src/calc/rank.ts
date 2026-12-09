@@ -1,12 +1,11 @@
-// Mass opportunity ranking ("Oportunidades"): score craftable items by craft profit.
-// No new business rules here: price conventions (unitPrice/livePrice), the
-// cheapest-material-city rule (cheapestCityFor) and taxes all live in calc/craft.ts
-// and calc/flip.ts. This module only adds batch specifics: universe selection,
+// Mass opportunity ranking ("Oportunidades"): score market items by FLIP profit —
+// instant buy in one city, instant sell (against the best live bid) in another.
+// No new business rules here: price conventions (unitPrice/livePrice) and taxes
+// live in calc/craft.ts. This module only adds batch specifics: universe selection,
 // chunked price fetching (AODP throttle + Cloudflare subrequest limits) and scoring.
-import type { ItemIndexEntry, MarketPrice, Recipe } from '../types';
-import { ITEMS, RECIPES, recipeOptions } from '../items';
-import { unitPrice, livePrice, type PriceMode } from './craft';
-import { cheapestCityFor, craftMaterialCost } from './flip';
+import type { ItemIndexEntry, MarketPrice } from '../types';
+import { ITEMS } from '../items';
+import { unitPrice, livePrice } from './craft';
 import { fetchPrices, MAIN_CITIES, type AodpServer } from '../api';
 
 export interface RankOptions {
@@ -18,11 +17,9 @@ export interface RankOptions {
   excludeCategories?: string[];
   matchItem?: (item: ItemIndexEntry) => boolean; // predicado extra sobre o item (AND com os filtros acima)
   maxItems?: number; // universe cap in deterministic order (default 1200)
-  requireComplete?: boolean; // skip items with ANY missing ingredient price (default true — prevents unpriced materials looking like free profit)
+  quality?: number; // item quality to scan (1-5, default 1)
   cities?: string[]; // scanned cities (default MAIN_CITIES)
-  buyMode?: PriceMode; // how materials are acquired (default 'instant')
   sellCity?: string | 'best'; // sale target; 'best' = max instant-sell across cities (default 'Black Market')
-  rrr?: number; // default 0.152 (base)
   salesTaxPct?: number; // default 8
   setupFeePct?: number; // default 2.5
   chunkSize?: number; // item ids per price request (default 200)
@@ -39,14 +36,13 @@ export interface RankEntry {
   tier: number;
   ench: number;
   cat: string;
+  buyCity: string;
+  buyPrice: number; // instant buy (sell_price_min) at buyCity
   sellCity: string;
-  buyCity: string; // summary of material sources ('—' when none priced / mixed)
-  materialCost: number; // per unit, cheapest live cities, RRR-adjusted
   salePrice: number; // instant sale (buy_price_max) at sellCity
   netPrice: number; // after taxes
   profit: number; // per unit
-  profitPct: number; // profit / materialCost
-  missing: string[]; // ingredients with no live price
+  profitPct: number; // profit / buyPrice
   scannedAt: number | null; // epoch ms do lance de venda usado (frescor do preço do item)
 }
 
@@ -61,21 +57,19 @@ export function rankComparator(sortBy: RankSortBy = 'profitPct'): (a: RankEntry,
 
 export interface RankResult {
   universeSize: number; // items matching filters, before cap
-  scanned: number; // items scored (had at least one priced ingredient)
-  skippedMissing: number; // items skipped: no ingredient priced at all
+  scanned: number; // items scored
   chunks: number; // price requests made
   entries: RankEntry[];
   paramsOk: {
-    buyMode: PriceMode;
+    quality: number;
     sellCity: string;
-    rrr: number;
     salesTaxPct: number;
     setupFeePct: number;
     cities: string[];
   };
 }
 
-/** Items that can be scored, in deterministic order (tier asc, then id). */
+/** Items that can be scored, in deterministic order (tier asc, then id). Any market item qualifies — flips don't need a recipe. */
 export function rankUniverse(opts: Pick<RankOptions, 'minTier' | 'maxTier' | 'enchants' | 'categories' | 'excludeCategories' | 'matchItem' | 'maxItems'> = {}): ItemIndexEntry[] {
   const minTier = opts.minTier ?? 4;
   const maxTier = opts.maxTier ?? 6;
@@ -84,8 +78,6 @@ export function rankUniverse(opts: Pick<RankOptions, 'minTier' | 'maxTier' | 'en
   const excl = new Set(opts.excludeCategories ?? []);
   const universe = ITEMS.filter(
     (i) =>
-      i.craftable === 1 &&
-      !!RECIPES[i.id] &&
       i.tier >= minTier &&
       i.tier <= maxTier &&
       enchants.has(i.ench) &&
@@ -132,60 +124,49 @@ export function rankGroupPredicate(keys: string[]): ((item: ItemIndexEntry) => b
 }
 
 /**
- * Score ONE item against prices for its output + ingredients (quality 1 rows).
- * Exported pure so tests can feed fictional prices with known results.
+ * Score ONE item against its price rows: best instant-buy city → best instant-sell
+ * city (never the same city — that spread is the tax, not a flip). Exported pure so
+ * tests can feed fictional prices with known results.
  */
-export function scoreCraftItem(
+export function scoreFlipItem(
   item: ItemIndexEntry,
-  recipe: Recipe,
   prices: MarketPrice[],
-  opts: Required<Pick<RankOptions, 'buyMode' | 'sellCity' | 'rrr' | 'salesTaxPct' | 'setupFeePct' | 'requireComplete'>>,
+  opts: Required<Pick<RankOptions, 'quality' | 'sellCity' | 'salesTaxPct' | 'setupFeePct'>>,
 ): RankEntry | null {
-  const rows = prices.filter((p) => p.quality === 1);
-  const material = craftMaterialCost(recipe, rows, { buyMode: opts.buyMode, rrr: opts.rrr });
-  const { cost: materialCost, missing, recipe: selectedRecipe } = material;
-  if (missing.length === selectedRecipe.resources.length) return null; // nothing priced at all
-  if (opts.requireComplete && missing.length) return null;
-
-  // Sale: instant sell (buy_price_max) at sellCity, or best live bid across cities.
-  const outRows = rows.filter((p) => p.item_id === item.id && livePrice(p));
-  let sellCity = opts.sellCity === 'best' ? '' : opts.sellCity;
-  let salePrice = 0;
-  let scannedAt: number | null = null;
-  for (const p of outRows) {
-    if (opts.sellCity !== 'best' && p.city !== opts.sellCity) continue;
-    const u = unitPrice(p, 'instant', 'sell');
-    if (u > salePrice) {
-      salePrice = u;
-      // frescor = data do lance exato usado na venda ('0000' do dump = sentinela velha → null)
-      const parsed = Date.parse(p.buy_price_max_date + 'Z');
-      scannedAt = Number.isFinite(parsed) ? parsed : null;
-      if (opts.sellCity === 'best') sellCity = p.city;
+  const rows = prices.filter((p) => p.item_id === item.id && p.quality === opts.quality && livePrice(p));
+  let best: { buy: MarketPrice; sell: MarketPrice; buyPrice: number; salePrice: number } | null = null;
+  for (const sell of rows) {
+    if (opts.sellCity !== 'best' && sell.city !== opts.sellCity) continue;
+    const salePrice = unitPrice(sell, 'instant', 'sell');
+    if (salePrice <= 0) continue;
+    for (const buy of rows) {
+      if (buy.city === sell.city) continue;
+      const buyPrice = unitPrice(buy, 'instant', 'buy');
+      if (buyPrice <= 0) continue;
+      if (!best || salePrice - buyPrice > best.salePrice - best.buyPrice) best = { buy, sell, buyPrice, salePrice };
     }
   }
-  if (salePrice <= 0 || materialCost <= 0) return null;
+  if (!best) return null;
 
-  const netPrice = salePrice * (1 - opts.salesTaxPct / 100) * (1 - opts.setupFeePct / 100);
-  const profit = netPrice - materialCost;
-  const buyCity = [...new Set(cheapestCityFor(selectedRecipe, rows, opts.buyMode).map((c) => (c.city === '—' ? [] : [c.city])).flat())].join('+') || '—';
-
+  const netPrice = best.salePrice * (1 - opts.salesTaxPct / 100) * (1 - opts.setupFeePct / 100);
+  // frescor = data do lance exato usado na venda ('0000' do dump = sentinela velha → null)
+  const parsed = Date.parse(best.sell.buy_price_max_date + 'Z');
   return {
     itemId: item.id, en: item.en, pt: item.pt,
     tier: item.tier, ench: item.ench, cat: item.cat,
-    sellCity, buyCity,
-    materialCost, salePrice, netPrice,
-    profit,
-    profitPct: profit / materialCost,
-    missing,
-    scannedAt,
+    buyCity: best.buy.city, buyPrice: best.buyPrice,
+    sellCity: best.sell.city, salePrice: best.salePrice,
+    netPrice,
+    profit: netPrice - best.buyPrice,
+    profitPct: (netPrice - best.buyPrice) / best.buyPrice,
+    scannedAt: Number.isFinite(parsed) ? parsed : null,
   };
 }
 
 export async function rankOpportunities(opts: RankOptions): Promise<RankResult> {
   const cities = opts.cities?.length ? opts.cities : [...MAIN_CITIES];
-  const buyMode = opts.buyMode ?? 'instant';
+  const quality = opts.quality ?? 1;
   const sellCity = opts.sellCity ?? 'Black Market';
-  const rrr = opts.rrr ?? 0.152;
   const salesTaxPct = opts.salesTaxPct ?? 8;
   const setupFeePct = opts.setupFeePct ?? 2.5;
   const chunkSize = Math.max(1, opts.chunkSize ?? 200);
@@ -193,14 +174,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
   const topN = Math.max(1, opts.topN ?? 100);
 
   const universe = rankUniverse(opts);
-  const recipeOf = (id: string): Recipe | undefined => RECIPES[id];
-  const ingIds = new Set<string>();
-  for (const item of universe) {
-    for (const option of recipeOptions(recipeOf(item.id)!)) {
-      for (const r of option.resources) ingIds.add(r.id);
-    }
-  }
-  const ids = [...new Set([...universe.map((i) => i.id), ...ingIds])];
+  const ids = universe.map((i) => i.id);
 
   const chunksCount = Math.ceil(ids.length / chunkSize);
   const byId = new Map<string, MarketPrice[]>();
@@ -209,7 +183,7 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
     while (next < chunksCount) {
       const idx = next++;
       const c = ids.slice(idx * chunkSize, (idx + 1) * chunkSize);
-      for (const p of await fetchPrices(opts.server, c, { locations: cities, qualities: [1], ttlMs: opts.ttlMs })) {
+      for (const p of await fetchPrices(opts.server, c, { locations: cities, qualities: [quality], ttlMs: opts.ttlMs })) {
         const arr = byId.get(p.item_id);
         if (arr) arr.push(p);
         else byId.set(p.item_id, [p]);
@@ -219,35 +193,21 @@ export async function rankOpportunities(opts: RankOptions): Promise<RankResult> 
   await Promise.all(Array.from({ length: Math.min(concurrency, chunksCount) }, worker));
 
   const scored: RankEntry[] = [];
-  let skippedMissing = 0;
   for (const item of universe) {
-    const recipe = recipeOf(item.id)!;
-    // scoreCraftItem precisa das linhas de TODOS os ids (output + ingredientes) — não
-    // só do item: cheapestCityFor escolhe a cidade dos ingredientes a partir delas.
-    const rows: MarketPrice[] = [];
-    const push = (id: string): void => {
-      const arr = byId.get(id);
-      if (arr) rows.push(...arr);
-    };
-    push(item.id);
-    for (const option of recipeOptions(recipe)) for (const r of option.resources) push(r.id);
-    const entry = scoreCraftItem(item, recipe, rows, {
-      buyMode, sellCity, rrr, salesTaxPct, setupFeePct,
-      requireComplete: opts.requireComplete !== false,
+    const entry = scoreFlipItem(item, byId.get(item.id) ?? [], {
+      quality, sellCity, salesTaxPct, setupFeePct,
     });
     if (entry) scored.push(entry);
-    else skippedMissing++;
   }
   // 'profit' ranking needs the FULL universe sorted, before the topN slice —
-  // a top-100 by % misses high-absolute-profit items with expensive materials.
+  // a top-100 by % misses high-absolute-profit items with expensive prices.
   scored.sort(rankComparator(opts.sortBy));
 
   return {
     universeSize: universe.length,
-    scanned: scored.length + skippedMissing,
-    skippedMissing,
+    scanned: scored.length,
     chunks: chunksCount,
     entries: scored.slice(0, topN),
-    paramsOk: { buyMode, sellCity, rrr, salesTaxPct, setupFeePct, cities },
+    paramsOk: { quality, sellCity, salesTaxPct, setupFeePct, cities },
   };
 }

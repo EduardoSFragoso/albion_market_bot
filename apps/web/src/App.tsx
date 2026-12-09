@@ -209,10 +209,6 @@ export default function App() {
             <OpportunitiesPanel
               locale={locale}
               premium={premium}
-              onOpen={(entry) => {
-                setItem({ id: entry.itemId, en: entry.en, pt: entry.pt, tier: entry.tier, ench: entry.ench, cat: entry.cat, craftable: 1 });
-                setTab('prices');
-              }}
             />
           )}
           {tab !== 'rank' && tab !== 'islands' && tab !== 'guides' && tab !== 'production' && tab !== 'faction' && !item && (

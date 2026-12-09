@@ -17,8 +17,6 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
     tierMin: String(tierMin),
     tierMax: String(tierMax),
     sellCity: 'Black Market',
-    buyMode: 'instant',
-    rrr: '0.152',
     salesTax: String(SALES_TAX_PCT),
     setupFee: String(SETUP_FEE_PCT),
     topN: '5',
@@ -35,13 +33,13 @@ export async function cmdOportunidades(env: Env, options: InteractionOption[] | 
     };
   }
 
-  // Compacto: top 5, uma linha por item (só nome + lucro) — o detalhado
-  // está no site; aqui o usuário quer o resumo seco.
+  // Compacto: top 5, uma linha por item (rota + lucro) — o detalhado (histórico,
+  // gráfico) está no site; aqui o usuário quer o resumo seco.
   const description = entries
     .map((e, i) => {
       const sinal = e.profit >= 0 ? '+' : '';
       const name = locale === 'en' ? (e.en || e.pt) : (e.pt || e.en);
-      return `**${i + 1}.** ${name.slice(0, 40)}${e.ench ? ` .${e.ench}` : ''} (T${e.tier}) — ${e.profit >= 0 ? '✅' : '❌'} ${sinal}${D(e.profit)} (${D(e.profitPct * 100, 0)}%)`;
+      return `**${i + 1}.** ${name.slice(0, 40)}${e.ench ? ` .${e.ench}` : ''} (T${e.tier}) — ${e.buyCity} → ${e.sellCity}: ${e.profit >= 0 ? '✅' : '❌'} ${sinal}${D(e.profit)} (${D(e.profitPct * 100, 0)}%)`;
     })
     .join('\n');
 

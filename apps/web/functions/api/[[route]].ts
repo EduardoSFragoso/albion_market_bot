@@ -276,8 +276,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
     }
 
     if (path === '/rank') {
-      // Mass scan of the craftable universe. Chunk count is bounded by maxItems + chunkSize:
-      // free Workers/Pages allow ~50 subrequests — maxItems 1200 @ chunk 200 = ~11 chunks, safe.
+      // Mass scan of the market universe (flip: instant buy → instant sell).
+      // Chunk count is bounded by maxItems + chunkSize: free Workers/Pages allow
+      // ~50 subrequests — maxItems 1200 @ chunk 200 = ~6 chunks, safe.
       const tierMin = clamp(num(url.searchParams.get('tierMin'), 4), 1, 8);
       const tierMax = clamp(num(url.searchParams.get('tierMax'), 6), tierMin, 8);
       const enchantParams = parseCommaList(url.searchParams.get('enchants'), 4, (value) => /^[0-3]$/.test(value));
@@ -287,10 +288,9 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       if (groupParams === null) return bad('invalid groups');
       const enchants = enchantParams.map(Number);
       const maxItems = clamp(num(url.searchParams.get('maxItems'), 1200), 1, 1500);
-      const buyMode = url.searchParams.get('buyMode') === 'order' ? 'order' : 'instant';
+      const quality = clamp(num(url.searchParams.get('quality'), 1), 1, 5);
       const sellCity = url.searchParams.get('sellCity') || 'Black Market';
       if (sellCity !== 'best' && !isMainCity(sellCity)) return bad('invalid sell city');
-      const rrr = clamp(num(url.searchParams.get('rrr'), 0.152), 0, 0.6);
       const salesTaxPct = clamp(num(url.searchParams.get('salesTax'), 8), 0, 25);
       const setupFeePct = clamp(num(url.searchParams.get('setupFee'), 2.5), 0, 10);
       const topN = clamp(num(url.searchParams.get('topN'), 100), 1, 250);
@@ -300,7 +300,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         enchants: enchants.length ? enchants : undefined,
         matchItem: rankGroupPredicate(groupParams),
         excludeCategories: ['furniture', 'vanity', 'farming'],
-        maxItems, buyMode, sellCity, rrr, salesTaxPct, setupFeePct, topN, sortBy,
+        maxItems, quality, sellCity, salesTaxPct, setupFeePct, topN, sortBy,
       });
       return json(result);
     }

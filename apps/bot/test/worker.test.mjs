@@ -669,7 +669,7 @@ test('oportunidades responde com nomes de item em inglês quando o idioma salvo 
       return Response.json({
         universeSize: 11244,
         entries: [
-          { itemId: 'T6_BEARPAW_MASTER', en: 'Bear Paws of the Master', pt: 'Patas de Urso do Mestre', tier: 6, ench: 0, materialCost: 10000, salePrice: 20000, netPrice: 17874, profit: 7874, profitPct: 0.68 },
+          { itemId: 'T6_BEARPAW_MASTER', en: 'Bear Paws of the Master', pt: 'Patas de Urso do Mestre', tier: 6, ench: 0, buyCity: 'Thetford', buyPrice: 10000, sellCity: 'Black Market', salePrice: 20000, netPrice: 17874, profit: 7874, profitPct: 0.68 },
         ],
       });
     }
@@ -692,8 +692,9 @@ test('oportunidades responde com nomes de item em inglês quando o idioma salvo 
   assert.equal(ack.type, 5); // deferred
   await new Promise((resolve) => setTimeout(resolve, 20)); // followup via waitUntil
 
-  assert.equal(webhookBody.embeds[0].title, '🔎 Crafting opportunities (Black Market)');
+  assert.equal(webhookBody.embeds[0].title, '🔎 Flip opportunities (Black Market)');
   assert.match(webhookBody.embeds[0].description, /Bear Paws of the Master/);
+  assert.match(webhookBody.embeds[0].description, /Thetford → Black Market/);
   assert.doesNotMatch(webhookBody.embeds[0].description, /Patas de Urso/);
 });
 
