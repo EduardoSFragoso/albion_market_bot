@@ -29,7 +29,8 @@ function priceMs(raw: string | undefined): number | null {
 // o melhor destino de venda com lucro líquido e margem. O card acima destaca a
 // melhor rota geral e o histórico de 14 dias fica por último.
 export default function PricesPanel({ itemId, locale, premium }: Props) {
-  const [quality, setQuality] = usePersistedState('prices.quality', 1);
+  // null = nenhuma qualidade selecionada: a tabela mostra todas.
+  const [quality, setQuality] = usePersistedState<number | null>('prices.quality', null);
   const [prices, setPrices] = useState<MarketPrice[] | null>(null);
   const [err, setErr] = useState('');
   const tax = premium ? 4 : 8;
@@ -47,29 +48,43 @@ export default function PricesPanel({ itemId, locale, premium }: Props) {
   if (err) return <p className="py-6 text-center text-sm text-red-600">{t(locale, 'error')}: {err}</p>;
   if (!prices) return <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'loading')}</p>;
 
-  const rows = prices.filter((p) => p.quality === quality && (p.sell_price_min > 0 || p.buy_price_max > 0));
-  if (!rows.length) return <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'noData')}</p>;
+  // quality === null = nenhuma selecionada: mostra todas as qualidades.
+  const live = prices.filter((p) => (quality === null || p.quality === quality) && (p.sell_price_min > 0 || p.buy_price_max > 0));
+  if (!live.length) return <p className="py-6 text-center text-sm text-zinc-500">{t(locale, 'noData')}</p>;
+  const showQualityColumn = quality === null;
+  const rows = showQualityColumn
+    ? [...live].sort((a, b) => a.city.localeCompare(b.city) || a.quality - b.quality)
+    : live;
 
   const netFactor = (1 - tax / 100) * (1 - fee / 100);
-  const byCity = new Map(rows.map((p) => [p.city, p]));
 
   // Melhor flip saindo de cada cidade (compra no instant da cidade, vende no
-  // buy order do destino) e a melhor rota geral entre todas.
+  // buy order do destino) e a melhor rota geral — sempre DENTRO da mesma
+  // qualidade (comprar q1 e vender q3 não é flip do mesmo item).
   const flips = new Map<string, Flip>();
   let best: { buyCity: string; flip: Flip } | null = null;
-  for (const [buyCity, bp] of byCity) {
-    if (bp.sell_price_min <= 0) continue;
-    let cityBest: Flip | null = null;
-    for (const [sellCity, sp] of byCity) {
-      if (sellCity === buyCity || sp.buy_price_max <= 0) continue;
-      const profit = sp.buy_price_max * netFactor - bp.sell_price_min;
-      if (!cityBest || profit > cityBest.profit) {
-        cityBest = { buyPrice: bp.sell_price_min, sellCity, sellPrice: sp.buy_price_max, profit, pct: profit / bp.sell_price_min };
+  const byQuality = new Map<number, MarketPrice[]>();
+  for (const p of rows) {
+    const group = byQuality.get(p.quality);
+    if (group) group.push(p);
+    else byQuality.set(p.quality, [p]);
+  }
+  for (const group of byQuality.values()) {
+    const byCity = new Map(group.map((p) => [p.city, p]));
+    for (const [buyCity, bp] of byCity) {
+      if (bp.sell_price_min <= 0) continue;
+      let cityBest: Flip | null = null;
+      for (const [sellCity, sp] of byCity) {
+        if (sellCity === buyCity || sp.buy_price_max <= 0) continue;
+        const profit = sp.buy_price_max * netFactor - bp.sell_price_min;
+        if (!cityBest || profit > cityBest.profit) {
+          cityBest = { buyPrice: bp.sell_price_min, sellCity, sellPrice: sp.buy_price_max, profit, pct: profit / bp.sell_price_min };
+        }
       }
-    }
-    if (cityBest) {
-      flips.set(buyCity, cityBest);
-      if (!best || cityBest.profit > best.flip.profit) best = { buyCity, flip: cityBest };
+      if (cityBest) {
+        flips.set(`${buyCity}@${group[0].quality}`, cityBest);
+        if (!best || cityBest.profit > best.flip.profit) best = { buyCity, flip: cityBest };
+      }
     }
   }
 
@@ -83,7 +98,8 @@ export default function PricesPanel({ itemId, locale, premium }: Props) {
         {[1, 2, 3, 4, 5].map((q) => (
           <button
             key={q}
-            onClick={() => setQuality(q)}
+            onClick={() => setQuality(quality === q ? null : q)}
+            aria-pressed={quality === q}
             className={`h-7 w-7 rounded-md text-xs font-semibold ring-1 transition ${
               quality === q
                 ? premium
@@ -120,6 +136,7 @@ export default function PricesPanel({ itemId, locale, premium }: Props) {
           <thead>
             <tr className="border-b border-zinc-200 bg-zinc-50 text-left text-xs uppercase tracking-wide text-zinc-500 dark:border-zinc-800 dark:bg-zinc-900/60 dark:text-zinc-400">
               <th className="w-[22%] px-4 py-2.5">{t(locale, 'city')}</th>
+              {showQualityColumn && <th className="w-[8%] px-4 py-2.5 text-right">{t(locale, 'quality')}</th>}
               <th className="w-[16%] px-4 py-2.5 text-right">{t(locale, 'sellInstant')} 💸</th>
               <th className="w-[16%] px-4 py-2.5 text-right">{t(locale, 'buyOrder')} 📈</th>
               <th className="w-[30%] px-4 py-2.5 text-right">{t(locale, 'bestFlip')}</th>
@@ -128,7 +145,7 @@ export default function PricesPanel({ itemId, locale, premium }: Props) {
           </thead>
           <tbody>
             {rows.map((p) => {
-              const flip = flips.get(p.city);
+              const flip = flips.get(`${p.city}@${p.quality}`);
               const scanRaw = p.sell_price_min > 0 ? p.sell_price_min_date : p.buy_price_max_date;
               const scanMs = priceMs(scanRaw);
               return (
@@ -136,6 +153,9 @@ export default function PricesPanel({ itemId, locale, premium }: Props) {
                   <td className="whitespace-nowrap px-4 py-2.5 font-medium text-zinc-800 dark:text-zinc-200">
                     {p.city === 'Black Market' ? '🛒 ' : ''}{p.city}
                   </td>
+                  {showQualityColumn && (
+                    <td className="px-4 py-2.5 text-right tabular-nums text-zinc-500 dark:text-zinc-400">{p.quality}</td>
+                  )}
                   <td className={`whitespace-nowrap px-4 py-2.5 text-right tabular-nums ${p.sell_price_min === bestBuy && p.sell_price_min > 0 ? 'font-semibold text-emerald-600 dark:text-emerald-400' : 'text-zinc-700 dark:text-zinc-300'}`}>
                     {p.sell_price_min > 0 ? fmt(p.sell_price_min) : <span className="text-zinc-400">—</span>}
                   </td>
