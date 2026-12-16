@@ -14,3 +14,8 @@ updates:
     open-pull-requests-limit: 1
     schedule:
       interval: weekly
+    groups:
+      # todas as actions juntas — o CodeQL exige que init/analyze usem a MESMA
+      # versão; updates separados quebram o workflow (visto em #94)
+      github-actions:
+        patterns: ["*"]
