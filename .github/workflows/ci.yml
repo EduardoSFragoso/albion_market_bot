@@ -48,6 +48,9 @@ jobs:
       - name: Build do Worker limitador (dry-run)
         run: npm run build:api-limiter
 
+      - name: Build do Worker do bot (dry-run)
+        run: npm run build:bot
+
       - name: Build do site (o que o Pages publica)
         run: npm run build:web
 
