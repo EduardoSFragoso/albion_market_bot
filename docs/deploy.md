@@ -12,14 +12,34 @@ bot + `npm run bot:register`, pela nova descrição do `/config`; o PR seguinte,
 do rodapé de região + best buy city, exigiu site + bot + `bot:register` de
 novo — choices novas no `/craft`.)
 
-## 1. Atualizar o repositório
+## 1. Site e bot publicam separadamente
+
+- O **site** (Pages, inclui as `functions/` da API) publica sozinho a cada
+  merge na `main` — integração Git, nada a fazer.
+- O **bot** e o **api-limiter** são Workers e só publicam com `npm run deploy`
+  em `apps/bot` e `apps/api-limiter`, respectivamente.
+- Sempre que um PR mudar `apps/bot` **ou o contrato de resposta de `/api/*`**,
+  publicar o bot logo após o merge: o bot consome a API publicada, e versões
+  desencontradas quebram comandos. Caso real: em 2026-12-16 o `/transmutar` em
+  produção mostrava "Station fee NaN%" — o bot publicado em 07/12 lia
+  `stationFeePct` e a API publicada em 09/12 passou a devolver
+  `stationFeePer100Nutrition`.
+- Ver a versão publicada do bot e reverter:
+
+  ```
+  cd apps/bot
+  npx wrangler deployments list
+  npx wrangler rollback <id-da-versão>   # id vem da saída do comando acima
+  ```
+
+## 2. Atualizar o repositório
 
 ```
 git checkout main
 git pull
 ```
 
-## 2. Registrar os comandos do bot no Discord
+## 3. Registrar os comandos do bot no Discord
 
 **Rodar sempre que um PR mudar `apps/bot/scripts/register-commands.mjs`**
 (comando novo, opção nova, descrição). O PUT substitui a lista inteira — os
@@ -39,7 +59,7 @@ npm run bot:register
   produção (`apps/bot`: `npx wrangler secret put DISCORD_BOT_TOKEN`) — o
   followup do `/oportunidades` usa o token do Worker.
 
-## 3. Site + API (Cloudflare Pages) — automático
+## 4. Site + API (Cloudflare Pages) — automático
 
 **Nada a fazer**: PRs que tocam `apps/web/` (funções da API ou interface) sobem
 sozinhos quando o merge entra na `main`. Acompanhar o build no dashboard
@@ -57,7 +77,7 @@ cd apps/web
 npx wrangler pages deploy dist
 ```
 
-## 4. Bot (Worker)
+## 5. Bot (Worker)
 
 **Rodar sempre que um PR tocar `apps/bot/src/`**:
 
@@ -71,7 +91,7 @@ npm run deploy
 - O que o Worker usa do Discord é a assinatura Ed25519 (public key, já em
   `wrangler.toml`) e o token para o followup do `/oportunidades` (secret).
 
-### 4a. KV do painel de configurações (uma vez só)
+### 5a. KV do painel de configurações (uma vez só)
 
 O `/config` salva o idioma E a região de mercado por usuário em Workers KV. O
 binding `USER_SETTINGS` é opcional — sem ele o bot funciona e usa o idioma do
@@ -87,7 +107,7 @@ O comando imprime o `id` do namespace criado: descomente o bloco
 `[[kv_namespaces]]` no fim de `apps/bot/wrangler.toml` e preencha o id. Depois
 faça `npm run deploy` de novo (o binding entra junto do worker).
 
-## 5. Rate limiter (Worker interno)
+## 6. Rate limiter (Worker interno)
 
 Só quando um PR tocar `apps/api-limiter/` (raro):
 
@@ -96,7 +116,7 @@ cd apps/api-limiter
 npm run deploy
 ```
 
-## 6. Verificação pós-deploy
+## 7. Verificação pós-deploy
 
 - Healthcheck da API: `curl https://albion-market-web.pages.dev/api/`
 - Logs ao vivo do bot: `cd apps/bot && npx wrangler tail --format pretty`

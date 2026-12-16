@@ -15,7 +15,7 @@ serve de guia de bootstrap; não repita passos de criação em uma instalação 
 2. Não colar segredo em lugar nenhum — nem em issue, nem em descrição.
 
 ```bash
-cd "/c/Users/Eduardo F/Documents/Projects/albion_market_bot"
+# na raiz do repositório
 git remote add origin git@github.com:SEU-USUARIO/albion_market_bot.git   # ou https
 git push -u origin main
 ```
