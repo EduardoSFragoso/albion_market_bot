@@ -86,7 +86,7 @@ Meta do projeto: **custo total R$ 0**. Mapeamento recurso → limite → uso rea
 | AODP | serviço gratuito da comunidade (não é Cloudflare) | gzip + cache + chunking + throttle handling **já implementados** — ser bom cidadão é requisito, não bônus | — |
 | Discord | gratuito (global commands, interactions, Ed25519) | 2–3 subrequests por comando | ampla |
 
-- **Nada pagável está no plano:** sem KV/D1/R2/Queues/Cron. Favoritos e alertas (excluídos do escopo) seriam os primeiros a exigir estado persistido.
+- **Estado persistido:** um único binding KV (`USER_SETTINGS`, no worker do bot) guarda as preferências por usuário do `/config` — idioma (`lang:<userId>`) e região de mercado (`region:<userId>`). O binding é opcional no código (`apps/bot/src/settings.ts`): sem ele o bot funciona e cai no idioma do Discord e na região `west` de cada um. Nada mais usa estado pagável (D1/R2/Queues/Cron). Favoritos e alertas (excluídos do escopo) seriam os primeiros a exigir mais estado persistido.
 - **Plano de fuga:** se um dia passar de 100k req/dia (só se o site viralizar), o Workers Paid é US$ 5/mês — nenhuma mudança de código necessária.
 - Cuidado único: **builds são por conta** — se empurrar muita coisa de uma vez, agrupar commits (cada push dispara um build).
 
