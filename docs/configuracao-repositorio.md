@@ -152,7 +152,9 @@ NOMES. Os segredos existem apenas no Environment `production`; a CI comum
 
 **Rotação do `CLOUDFLARE_API_TOKEN`:** o token atual não tem validade configurada.
 Revisar a cada 12 meses (ou imediatamente se houver suspeita de vazamento):
-revogar em Cloudflare → My Profile → API Tokens (Roll/Delete) e criar token novo
-com a mesma permissão (Workers Edit, sem criar/apagar Workers), atualizando o
+revogar e criar o token novo no painel de tokens de CONTA da Cloudflare
+(**Manage Account → Account API tokens** — a mesma página onde o token foi
+criado; o rótulo exato do menu pode variar conforme a versão do dashboard),
+com a mesma permissão (Workers Edit, sem criar/apagar Workers), e atualizar o
 valor do segredo no Environment `production`. O deploy manual com `wrangler`
 usa as credenciais locais de quem executa e não depende desse token.
