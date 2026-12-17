@@ -1,0 +1,179 @@
+name: Deploy Workers
+
+# Deploy automático dos Workers (bot e api-limiter) depois do merge em main.
+# O Pages publica sozinho pela integração Git; os Workers dependem deste
+# workflow, que só publica depois da aprovação do dono no Environment
+# "production" (revisor obrigatório, só a branch main). A detecção de quais
+# Workers mudaram é feita pelo script scripts/ci/changed-workers.mjs — sem
+# paths no gatilho e sem actions de terceiros. O registro de comandos do
+# Discord (`npm run register`) continua MANUAL: precisa do token do bot, que
+# não existe no GitHub (ver docs/deploy.md).
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      worker:
+        description: 'Qual Worker publicar'
+        type: choice
+        options:
+          - bot
+          - api-limiter
+          - both
+        required: true
+        default: both
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-workers
+  cancel-in-progress: false
+
+jobs:
+  changes:
+    # Sem environment e sem segredos: só detecta o que mudou.
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      bot: ${{ steps.publish.outputs.bot }}
+      limiter: ${{ steps.publish.outputs.limiter }}
+      register_changed: ${{ steps.publish.outputs.register_changed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Detectar Workers afetados (push)
+        if: github.event_name == 'push'
+        env:
+          BEFORE: ${{ github.event.before }}
+          SHA: ${{ github.sha }}
+        run: node scripts/ci/changed-workers.mjs > "$RUNNER_TEMP/changed.env"
+      - name: Publicar saídas
+        id: publish
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          DISPATCH_WORKER: ${{ inputs.worker }}
+        run: |
+          if [[ "$EVENT_NAME" == "workflow_dispatch" ]]; then
+            case "$DISPATCH_WORKER" in
+              bot) BOT=true; LIMITER=false ;;
+              api-limiter) BOT=false; LIMITER=true ;;
+              both) BOT=true; LIMITER=true ;;
+            esac
+            REGISTER=false
+          else
+            BOT=$(grep -oP '^bot=\K.*' "$RUNNER_TEMP/changed.env")
+            LIMITER=$(grep -oP '^limiter=\K.*' "$RUNNER_TEMP/changed.env")
+            REGISTER=$(grep -oP '^register_changed=\K.*' "$RUNNER_TEMP/changed.env")
+          fi
+          {
+            echo "bot=$BOT"
+            echo "limiter=$LIMITER"
+            echo "register_changed=$REGISTER"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### Deploy Workers"
+            if [[ "$BOT" == true && "$LIMITER" == true ]]; then
+              echo "Workers a publicar: bot e api-limiter"
+            elif [[ "$BOT" == true ]]; then
+              echo "Workers a publicar: bot"
+            elif [[ "$LIMITER" == true ]]; then
+              echo "Workers a publicar: api-limiter"
+            else
+              echo "Nenhum Worker afetado; nada a publicar."
+            fi
+            if [[ "$REGISTER" == true ]]; then
+              echo "apps/bot/scripts/register-commands.mjs mudou: rode \`npm run register\` manualmente depois do deploy"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy-limiter:
+    needs: changes
+    if: needs.changes.outputs.limiter == 'true' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Testes do rate limiter da API
+        run: npm run test:api-rate-limit
+      - name: Build do Worker limitador (dry-run)
+        run: npm run build:api-limiter
+      - name: Calcular COMMIT_SHORT
+        run: echo "COMMIT_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Deploy do api-limiter
+        # Segredos só no env DESTE passo — nunca em install, teste ou build.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: cd apps/api-limiter && npx wrangler deploy --message "git ${COMMIT_SHORT}"
+      - name: Smoke test do limitador
+        if: vars.SITE_URL != ''
+        env:
+          SITE_URL: ${{ vars.SITE_URL }}
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' --fail --max-time 20 "${SITE_URL}/api/search?q=T4_BAG") || code=000
+          if [[ "$code" != "200" ]]; then
+            echo "GET ${SITE_URL}/api/search?q=T4_BAG respondeu $code (esperado 200)"
+            exit 1
+          fi
+          echo "Smoke test ok: GET /api/search?q=T4_BAG => 200"
+      - name: Smoke test pulado
+        if: vars.SITE_URL == ''
+        run: echo "smoke test pulado (defina a variável SITE_URL no Environment)"
+
+  deploy-bot:
+    needs: [changes, deploy-limiter]
+    if: ${{ !cancelled() && needs.changes.outputs.bot == 'true' && github.ref == 'refs/heads/main' && needs.deploy-limiter.result != 'failure' }}
+    runs-on: ubuntu-latest
+    environment: production
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install
+        run: npm ci
+      - name: Testes do bot (assinatura e replay)
+        run: npm run test:bot
+      - name: Testes de contrato real do bot (Function + registro)
+        run: npm run test:bot-contract
+      - name: Build do Worker do bot (dry-run)
+        run: npm run build:bot
+      - name: Calcular COMMIT_SHORT
+        run: echo "COMMIT_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Deploy do bot
+        # Segredos só no env DESTE passo — nunca em install, teste ou build.
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: cd apps/bot && npx wrangler deploy --message "git ${COMMIT_SHORT}"
+      - name: Smoke test do bot
+        if: vars.BOT_URL != ''
+        env:
+          BOT_URL: ${{ vars.BOT_URL }}
+        run: |
+          body=$(curl -s --fail --max-time 20 "$BOT_URL")
+          if [[ "$body" != *"albion-market-bot online"* ]]; then
+            echo "Smoke test falhou: corpo inesperado de $BOT_URL"
+            exit 1
+          fi
+          echo "Smoke test ok: bot online"
+      - name: Smoke test pulado
+        if: vars.BOT_URL == ''
+        run: echo "smoke test pulado (defina a variável BOT_URL no Environment)"
