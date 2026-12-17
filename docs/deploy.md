@@ -87,8 +87,7 @@ npx wrangler pages deploy dist
 `*.md`) dispara o workflow **Deploy Workers** (`.github/workflows/deploy-workers.yml`),
 que roda os testes e o build de dry-run do bot e **só publica depois da
 aprovação do dono no Environment `production`** — um clique no run do GitHub
-Actions. A ordem é sempre **limitador antes do bot**. Alternativa manual (e
-obrigatória na primeira execução, ver abaixo):
+Actions. A ordem é sempre **limitador antes do bot**. Alternativa manual:
 
 ```
 cd apps/bot
@@ -154,10 +153,41 @@ versão publicada com o commit.
 
 ### 6b. Primeira execução (validar token e permissões)
 
-Antes de confiar no gatilho automático, disparar o workflow à mão:
-Actions → Deploy Workers → Run workflow (`workflow_dispatch`) →
-`api-limiter`, aprovar no Environment, conferir; repetir com `bot`. Assim o
-token e as permissões do Environment são validados sem pressa de merge.
+**A primeira execução é sempre por `workflow_dispatch`** — nunca por merge:
+Actions → Deploy Workers → Run workflow → `api-limiter`, aprovar no
+Environment, conferir; repetir com `bot`. Assim o token e as permissões do
+Environment são validados sem pressa de merge. O deploy manual com
+`npm run deploy` (seções 5 e 6) é só a alternativa geral para qualquer outra
+situação — não é exigido na primeira execução.
+
+### 6c. Limitações conhecidas do deploy automático
+
+**Concorrência do GitHub Actions** (doc oficial "Control the concurrency of
+workflows and jobs", https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/control-workflow-concurrency,
+consultada em 2026-12-17): "Any existing pending job or workflow in the same
+concurrency group ... will be canceled and the new queued job or workflow will
+take its place" e "Ordering is not guaranteed". Duas consequências para o
+grupo `deploy-workers`:
+
+1. **Run antigo aprovado tarde**: se dois merges tocarem os Workers em
+   sequência, o run do primeiro pode ficar pendente na fila e, quando
+   aprovado tarde, publicar código mais velho por cima do novo (a ordem de
+   execução não é garantida).
+2. **Run pendente substituído**: o run pendente que der lugar ao novo é
+   cancelado, e cada run só enxerga o diff BEFORE..SHA do próprio push —
+   então a mudança daquele push não chega a ser publicada por ninguém.
+
+**A guarda de run obsoleto** (passo "Guarda de run obsoleto" nos dois jobs de
+deploy, `scripts/ci/assert-main-tip.mjs`) fecha a primeira lacuna: antes de
+publicar, compara o commit disparado com `git ls-remote origin refs/heads/main`
+e recusa o deploy (fail-closed) se a main avançou. Quando a guarda recusar,
+publicar o estado atual: Actions → Deploy Workers → Run workflow → **both**
+(publica limitador e depois bot, sem segredos em risco — é o mesmo caminho
+aprovado do Environment).
+
+**Recomendação operacional**: antes de mergear outro PR que toque os Workers,
+aprovar ou rejeitar o run pendente de `Deploy Workers` — assim a fila de
+concorrência nunca acumula runs cuja ordem fique ambígua.
 
 ## 7. Verificação pós-deploy
 
