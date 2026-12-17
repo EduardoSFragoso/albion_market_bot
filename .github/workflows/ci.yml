@@ -59,6 +59,8 @@ jobs:
 
       - name: Bot — script de registro compila
         run: node --check apps/bot/scripts/register-commands.mjs
+      - name: Testes dos scripts de CI
+        run: npm run test:ci-scripts
 
   desktop-client-windows:
     runs-on: windows-latest
