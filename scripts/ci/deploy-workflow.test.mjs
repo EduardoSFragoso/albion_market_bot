@@ -198,6 +198,31 @@ test('condição do deploy-bot: bot=true, main e limitador sem falha', () => {
 	assert.match(ifLine, /needs\.deploy-limiter\.result != 'failure'/);
 });
 
+test('guarda de run obsoleto: existe, vem antes do deploy, sem segredos e usa assert-main-tip.mjs', () => {
+	for (const job of ['deploy-limiter', 'deploy-bot']) {
+		const jobSteps = steps(jobBlock(job));
+		const guard = jobSteps.filter((s) => s[0]?.includes('Guarda de run obsoleto'));
+		assert.equal(guard.length, 1, `guarda existe exatamente 1x (${job})`);
+		const deploys = jobSteps.filter((s) => /^ {6}- name: Deploy do/.test(s[0]));
+		assert.equal(deploys.length, 1, `um passo de deploy (${job})`);
+		assert.ok(
+			jobSteps.indexOf(guard[0]) === jobSteps.indexOf(deploys[0]) - 1,
+			`guarda IMEDIATAMENTE antes do deploy (${job})`,
+		);
+		assert.ok(
+			guard[0].some((l) => l.includes('assert-main-tip.mjs')),
+			`guarda roda assert-main-tip.mjs (${job})`,
+		);
+		assert.ok(
+			guard[0].some((l) => l.trim() === 'EXPECTED_SHA: ${{ github.sha }}'),
+			`guarda recebe EXPECTED_SHA via env (${job})`,
+		);
+		for (const line of guard[0]) {
+			assert.doesNotMatch(line, /CLOUDFLARE_/, `guarda sem segredos (${job})`);
+		}
+	}
+});
+
 test('segredos só existem nos env: dos passos de deploy dos dois jobs (nunca no workflow inteiro)', () => {
 	// Faixas de linha dos dois jobs de deploy (qualquer outra linha com
 	// CLOUDFLARE_ — env do workflow, do job changes, comentário — falha aqui).
