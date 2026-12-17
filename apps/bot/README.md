@@ -25,13 +25,16 @@ Ele **não** embute os dados do jogo: todas as consultas passam pela API do site
 
 ## 2. Configurar o Worker
 
-`DISCORD_PUBLIC_KEY` e `DISCORD_APPLICATION_ID` são identificadores públicos e
-ficam em `[vars]` no `wrangler.toml` (ou em `apps/bot/.dev.vars` no desenvolvimento).
-O único segredo é `DISCORD_BOT_TOKEN`:
+O Worker **não tem nenhum segredo em runtime**: o código não lê
+`DISCORD_BOT_TOKEN`. `DISCORD_PUBLIC_KEY` e `DISCORD_APPLICATION_ID` são
+identificadores públicos e ficam em `[vars]` no `wrangler.toml` (ou em
+`apps/bot/.dev.vars` no desenvolvimento). O `DISCORD_BOT_TOKEN` só é usado
+por `scripts/register-commands.mjs`, na máquina de quem registra os comandos —
+em `apps/bot/.dev.vars`, copiado de `.dev.vars.example`, ou na variável de
+ambiente:
 
 ```bash
 cp .dev.vars.example .dev.vars   # rode dentro de apps/bot; arquivo local ignorado pelo Git
-npx wrangler secret put DISCORD_BOT_TOKEN
 ```
 
 > **SITE_URL** deve apontar para o deploy do site no Cloudflare Pages
