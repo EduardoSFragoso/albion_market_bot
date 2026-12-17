@@ -3,6 +3,7 @@ package photon
 import (
 	"bytes"
 	"encoding/binary"
+	"log"
 )
 
 const (
@@ -107,7 +108,18 @@ func NewPhotonParser(
 // (e.g. due to NIC/driver receive coalescing on some users' machines), so this
 // scans for packet boundaries using the peerId/challenge identity shared by
 // every packet in the payload and processes each one in turn.
+//
+// Um panic em qualquer ponto do processamento (inclusive nos callbacks
+// OnResponse/OnEvent) é recuperado e registrado: a captura continua vivo e o
+// parser fica pronto para o próximo pacote. É a segunda camada de defesa — os
+// fatais do runtime (OOM, stack overflow) não são pegos por recover; quem os
+// evita são os limites do deserializador.
 func (p *PhotonParser) ReceivePacket(payload []byte) bool {
+	defer func() {
+		if r := recover(); r != nil {
+			log.Printf("photon: panic recuperado em ReceivePacket, pacote descartado: %v", r)
+		}
+	}()
 	if len(payload) < photonHeaderLength {
 		return false
 	}
