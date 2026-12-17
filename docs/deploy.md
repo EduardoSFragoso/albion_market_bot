@@ -92,15 +92,15 @@ npm run deploy
 - O que o Worker usa do Discord é a assinatura Ed25519 (public key e
   application id, já em `wrangler.toml`); o followup do `/oportunidades`
   monta a URL do webhook com o `application_id` e o `interaction_token` da
-  própria interação — nenhum token de bot em produção.
+  própria interação — o código do Worker não lê token de bot.
 
 ### 5a. KV do painel de configurações (uma vez só)
 
 O `/config` salva o idioma E a região de mercado por usuário em Workers KV. O
 binding `USER_SETTINGS` é opcional — sem ele o bot funciona e usa o idioma do
 Discord / região `west` de cada um, mas a escolha não persiste. **O bloco
-`[[kv_namespaces]]` já está ativo em `apps/bot/wrangler.toml`** (e o binding
-já existe em produção). O comando abaixo só é necessário numa conta nova —
+`[[kv_namespaces]]` está declarado em `apps/bot/wrangler.toml`.** O comando
+abaixo só é necessário numa conta nova —
 nele, o `id` do namespace criado substitui o atual no bloco
 `[[kv_namespaces]]`. Depois faça `npm run deploy` de novo (o binding entra
 junto do worker):
