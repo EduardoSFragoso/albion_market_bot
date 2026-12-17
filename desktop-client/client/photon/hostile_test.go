@@ -315,6 +315,12 @@ func fuzzSeeds() [][]byte {
 		hostileWire(typeObjectArray, 50000000, []byte{1, 2, 3, 4}),
 		hostileWire(0x40|typeBoolean, 0xFFFFFFFF, []byte{0xDD, 0x01}),
 		deepNestingWire(100), // acima do limite de profundidade (64)
+		// amplificação por aninhamento (cenário T1 do orçamento de alocação):
+		// 60 níveis com contagem 1.000.000 + 1 MiB de enchimento; sem
+		// orçamento, amplifica ~916x a entrada
+		ampWire(60, 1000000, 1<<20),
+		// o mesmo cenário embrulhado como evento, para o FuzzReceivePacket
+		eventPacket(ampWire(60, 1000000, 1<<20)),
 		// truncamentos
 		{1, 0x40 | typeShort, 3, 0x39, 0x30},
 		{0, 0, 0},
