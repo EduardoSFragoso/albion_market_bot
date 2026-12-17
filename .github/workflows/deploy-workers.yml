@@ -112,6 +112,13 @@ jobs:
         run: npm run build:api-limiter
       - name: Calcular COMMIT_SHORT
         run: echo "COMMIT_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Guarda de run obsoleto
+        # Fail-closed: recusa publicar se o commit disparado deixou de ser a
+        # ponta da main (run antigo aprovado tarde na fila de concorrência).
+        # Sem segredos: só consulta o remoto.
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node scripts/ci/assert-main-tip.mjs
       - name: Deploy do api-limiter
         # Segredos só no env DESTE passo — nunca em install, teste ou build.
         env:
@@ -157,6 +164,13 @@ jobs:
         run: npm run build:bot
       - name: Calcular COMMIT_SHORT
         run: echo "COMMIT_SHORT=${GITHUB_SHA::7}" >> "$GITHUB_ENV"
+      - name: Guarda de run obsoleto
+        # Fail-closed: recusa publicar se o commit disparado deixou de ser a
+        # ponta da main (run antigo aprovado tarde na fila de concorrência).
+        # Sem segredos: só consulta o remoto.
+        env:
+          EXPECTED_SHA: ${{ github.sha }}
+        run: node scripts/ci/assert-main-tip.mjs
       - name: Deploy do bot
         # Segredos só no env DESTE passo — nunca em install, teste ou build.
         env:
