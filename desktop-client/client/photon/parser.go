@@ -419,7 +419,8 @@ func (p *PhotonParser) dispatchResponse(data []byte) {
 		}
 	}
 
-	params := readParameterTable(buf, 0)
+	budget := buf.Len()
+	params := readParameterTable(buf, 0, &budget)
 	if p.OnResponse != nil {
 		p.OnResponse(opCode, returnCode, debugMsg, params)
 	}
