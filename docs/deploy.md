@@ -52,12 +52,13 @@ npm run bot:register
 
 - Lê `DISCORD_BOT_TOKEN` e `DISCORD_APPLICATION_ID` de `apps/bot/.dev.vars`
   (ou do ambiente). O arquivo não existe por padrão (é gitignored); criá-lo a
-  partir de `apps/bot/.dev.vars.example` quando preciso.
+  partir de `apps/bot/.dev.vars.example` quando preciso. Esse token só é usado
+  **aqui, na máquina de quem registra os comandos** — nada em `apps/bot/src`
+  o referencia (o segredo do Worker não inclui token de bot).
 - **Cache do cliente do Discord:** os comandos são globais e o cliente pode
   demorar (até ~1h) para mostrar a lista nova. `Ctrl+R` no Discord acelera.
-- Se o token foi RESETADO no Developer Portal, atualizar também o secret em
-  produção (`apps/bot`: `npx wrangler secret put DISCORD_BOT_TOKEN`) — o
-  followup do `/oportunidades` usa o token do Worker.
+- Se o token for RESETADO no Developer Portal, basta rodar este registro de
+  novo com o token novo (env ou `apps/bot/.dev.vars`); nada em produção muda.
 
 ## 4. Site + API (Cloudflare Pages) — automático
 
@@ -88,24 +89,26 @@ npm run deploy
 
 - O bot é HTTP puro (sem gateway): ele nunca aparece "online" no Discord —
   isso é normal e não indica nada.
-- O que o Worker usa do Discord é a assinatura Ed25519 (public key, já em
-  `wrangler.toml`) e o token para o followup do `/oportunidades` (secret).
+- O que o Worker usa do Discord é a assinatura Ed25519 (public key e
+  application id, já em `wrangler.toml`); o followup do `/oportunidades`
+  monta a URL do webhook com o `application_id` e o `interaction_token` da
+  própria interação — nenhum token de bot em produção.
 
 ### 5a. KV do painel de configurações (uma vez só)
 
 O `/config` salva o idioma E a região de mercado por usuário em Workers KV. O
 binding `USER_SETTINGS` é opcional — sem ele o bot funciona e usa o idioma do
-Discord / região `west` de cada um, mas a escolha não persiste. Para ativar
-(uma única vez):
+Discord / região `west` de cada um, mas a escolha não persiste. **O bloco
+`[[kv_namespaces]]` já está ativo em `apps/bot/wrangler.toml`** (e o binding
+já existe em produção). O comando abaixo só é necessário numa conta nova —
+nele, o `id` do namespace criado substitui o atual no bloco
+`[[kv_namespaces]]`. Depois faça `npm run deploy` de novo (o binding entra
+junto do worker):
 
 ```
 cd apps/bot
 npx wrangler kv namespace create USER_SETTINGS
 ```
-
-O comando imprime o `id` do namespace criado: descomente o bloco
-`[[kv_namespaces]]` no fim de `apps/bot/wrangler.toml` e preencha o id. Depois
-faça `npm run deploy` de novo (o binding entra junto do worker).
 
 ## 6. Rate limiter (Worker interno)
 
