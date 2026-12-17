@@ -45,6 +45,9 @@ jobs:
       - name: Testes do rate limiter da API
         run: npm run test:api-rate-limit
 
+      - name: Testes de contrato real do bot (Function + registro)
+        run: npm run test:bot-contract
+
       - name: Build do Worker limitador (dry-run)
         run: npm run build:api-limiter
 
