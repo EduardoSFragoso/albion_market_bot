@@ -75,10 +75,15 @@ async function runTransmutar(t, options) {
         }),
         env: { AODP_SERVER: 'west', API_LIMITER: { fetch: async () => new Response(null, { status: 204 }) } },
       });
-      lastTransmuteResponse = path.includes('/api/transmute') ? await res.json() : lastTransmuteResponse;
-      return new Response(JSON.stringify(lastTransmuteResponse), {
+      // Toda /api/* recebe o corpo e o status REAIS da Function — o JSON do
+      // /api/transmute é guardado à parte só para as asserções de custo.
+      const text = await res.text();
+      if (path.includes('/api/transmute')) {
+        lastTransmuteResponse = JSON.parse(text);
+      }
+      return new Response(text, {
         status: res.status,
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': res.headers.get('content-type') ?? 'application/json' },
       });
     }
     realRequestLeak = url;
@@ -116,6 +121,16 @@ test('transmutar com taxa_estacao 500 contra a Function real: rodapé 500/100, c
   const costWithoutFee = withoutFee.lastTransmuteResponse.result.totalCost;
   assert.ok(costWithFee > costWithoutFee,
     `a taxa entra no cálculo: com 500 (${costWithFee}) > sem taxa (${costWithoutFee})`);
+
+  // O /api/search REAL (mesmo contrato da Function) resolveu o nome do item:
+  // o título mostra "Minério de Titânio" (entry que a Function devolve para
+  // T5_ORE), não o id cru — prova que o bot consumiu o array results.
+  for (const run of [withFee, withoutFee]) {
+    assert.match(run.message.data.embeds[0].title, /Minério de Titânio/,
+      `nome resolvido via /api/search no título (recebido: ${run.message.data.embeds[0].title})`);
+    assert.ok(run.siteCalls.some((u) => u.pathname.endsWith('/api/search') && u.searchParams.get('q') === 'T5_ORE'),
+      'o bot consultou /api/search para resolver o nome');
+  }
 });
 
 test('transmutar com taxa_estacao 1000000: valores grandes sem notação científica nem NaN', async (t) => {
