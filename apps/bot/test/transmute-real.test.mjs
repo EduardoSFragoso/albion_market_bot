@@ -59,9 +59,11 @@ async function runTransmutar(t, options) {
   let realRequestLeak = null;
   globalThis.fetch = async (input, init) => {
     const url = String(input instanceof Request ? input.url : input);
-    if (url.includes('albion-online-data.com')) {
-      const u = new URL(url);
-      const ids = u.pathname.split('/prices/')[1].split('?')[0].split(',');
+    const parsed = new URL(url);
+    const isAodp = ['west.albion-online-data.com', 'east.albion-online-data.com', 'europe.albion-online-data.com']
+      .includes(parsed.hostname);
+    if (isAodp) {
+      const ids = parsed.pathname.split('/prices/')[1].split('?')[0].split(',');
       return Response.json(aodpPrices(ids));
     }
     if (url.startsWith('https://site.example/api/')) {
