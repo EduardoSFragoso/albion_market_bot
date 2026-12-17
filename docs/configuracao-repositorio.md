@@ -122,7 +122,37 @@ naquela conta Cloudflare.
 
 O bot é independente do Pages: faça deploy de `apps/bot` com `npx wrangler deploy`.
 `DISCORD_PUBLIC_KEY`, `DISCORD_APPLICATION_ID` e `SITE_URL` são vars públicas do Worker;
-somente `DISCORD_BOT_TOKEN` deve ser configurado com `wrangler secret put`.
+o código do Worker não lê token de bot — o `DISCORD_BOT_TOKEN` só é usado por
+`apps/bot/scripts/register-commands.mjs`, na máquina de quem registra os comandos
+(ver [deploy.md](deploy.md), seção 3).
 
 Alterações de conta, secrets reais e deploy seguem a autorização explícita definida em
 `AGENTS.md`; não copie valores secretos para o repositório ou para o chat.
+
+## 8. Environment `production` (deploy automático dos Workers)
+
+O workflow `.github/workflows/deploy-workers.yml` publica os Workers (bot e
+api-limiter) depois da aprovação do dono no Environment **`production`**,
+configurado FORA do repositório (GitHub → Settings → Environments). Estado
+atual, para reconstruir em outra conta:
+
+| Item | Configuração |
+|---|---|
+| Nome | `production` |
+| Required reviewers | o dono (obrigatório; **Prevent self-review desmarcado**, pois há um único revisor e ele aprova os próprios merges) |
+| Deployment branches | só `main` pode publicar |
+| Administradores podem pular a proteção | **não** (sem bypass) |
+| Segredo `CLOUDFLARE_API_TOKEN` | *secret* de Environment; permissão **Workers Edit** na conta, sem permissão de criar ou apagar Workers |
+| Segredo `CLOUDFLARE_ACCOUNT_ID` | *secret* de Environment |
+| Variáveis opcionais `BOT_URL` / `SITE_URL` | *variables* de Environment; habilitam os smoke tests pós-deploy (seção 5 e 6 de [deploy.md](deploy.md)) |
+
+Nenhum valor de segredo ou ID de conta entra no repositório — aqui valem só os
+NOMES. Os segredos existem apenas no Environment `production`; a CI comum
+(`ci.yml`) continua sem segredos.
+
+**Rotação do `CLOUDFLARE_API_TOKEN`:** o token atual não tem validade configurada.
+Revisar a cada 12 meses (ou imediatamente se houver suspeita de vazamento):
+revogar em Cloudflare → My Profile → API Tokens (Roll/Delete) e criar token novo
+com a mesma permissão (Workers Edit, sem criar/apagar Workers), atualizando o
+valor do segredo no Environment `production`. O deploy manual com `wrangler`
+usa as credenciais locais de quem executa e não depende desse token.
