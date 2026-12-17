@@ -60,11 +60,37 @@ const (
 // deserializeParameterTable parses a Protocol18 parameter table from raw bytes.
 // Wire format: compressed-varint count | (key | typeCode | value)*
 func deserializeParameterTable(data []byte) map[byte]interface{} {
-	return readParameterTable(bytes.NewBuffer(data))
+	return readParameterTable(bytes.NewBuffer(data), 0)
 }
 
-func readParameterTable(buf *bytes.Buffer) map[byte]interface{} {
-	count := int(readCount(buf))
+// maxDeserializeDepth limita a recursão do deserializador. Pacotes malformados
+// podem declarar aninhamento arbitrário (array de arrays de arrays...); sem o
+// limite, o estoque de pilha estoura com "fatal error: stack overflow", que
+// não é recuperável por recover. A profundidade máxima observada nos fixtures
+// reais e nos testes de caracterização é ~5 (evento → operação aninhada →
+// tabela → valor); 64 dá folga de mais de 10x para dados legítimos.
+const maxDeserializeDepth = 64
+
+// Comportamento com dado malformado (contagem maior que os bytes restantes,
+// profundidade acima do limite): nunca alocar mais que min(contagem, bytes
+// restantes) elementos, nunca dar panic, nunca recursar além do limite, e
+// devolver o que já foi decodificado — o mesmo tratamento do laço de
+// readParameterTable para dados truncados. Dados válidos não mudam de
+// resultado (garantido pelos testes de caracterização).
+
+// saneElementCount valida uma contagem lida do pacote contra os bytes
+// restantes: cada elemento ocupa no mínimo 1 byte, logo contagem maior que os
+// bytes restantes é malformada. Devolve min(contagem, restantes) para limitar
+// a alocação (um count de 0xFFFFFFFF não pode virar um make de 4 GiB).
+func saneElementCount(buf *bytes.Buffer, count uint32) int {
+	if remaining := buf.Len(); int64(count) > int64(remaining) {
+		return remaining
+	}
+	return int(count)
+}
+
+func readParameterTable(buf *bytes.Buffer, depth int) map[byte]interface{} {
+	count := saneElementCount(buf, readCount(buf))
 	params := make(map[byte]interface{}, count)
 	for i := 0; i < count && buf.Len() > 0; i++ {
 		key, err := buf.ReadByte()
@@ -75,13 +101,20 @@ func readParameterTable(buf *bytes.Buffer) map[byte]interface{} {
 		if err != nil {
 			break
 		}
-		params[key] = deserialize(buf, tc)
+		params[key] = deserializeDepth(buf, tc, depth+1)
 	}
 	return params
 }
 
 // deserialize decodes a single Protocol18 value given its type code.
 func deserialize(buf *bytes.Buffer, tc byte) interface{} {
+	return deserializeDepth(buf, tc, 0)
+}
+
+func deserializeDepth(buf *bytes.Buffer, tc byte, depth int) interface{} {
+	if depth > maxDeserializeDepth {
+		return nil // malformado: aninhamento além do limite
+	}
 	if tc >= customTypeSlimBase {
 		return deserializeCustom(buf, tc)
 	}
@@ -129,17 +162,17 @@ func deserialize(buf *bytes.Buffer, tc byte) interface{} {
 	case typeCustom:
 		return deserializeCustom(buf, 0)
 	case typeDictionary:
-		return deserializeDictionary(buf)
+		return deserializeDictionary(buf, depth)
 	case typeHashtable:
-		return deserializeHashtable(buf)
+		return deserializeHashtable(buf, depth)
 	case typeObjectArray:
-		return deserializeObjectArray(buf)
+		return deserializeObjectArray(buf, depth)
 	case typeOperationRequest:
-		return deserializeOperationRequestInner(buf)
+		return deserializeOperationRequestInner(buf, depth)
 	case typeOperationResp:
-		return deserializeOperationResponseInner(buf)
+		return deserializeOperationResponseInner(buf, depth)
 	case typeEventData:
-		return deserializeEventDataInner(buf)
+		return deserializeEventDataInner(buf, depth)
 	case typeBoolFalse:
 		return false
 	case typeBoolTrue:
@@ -157,10 +190,10 @@ func deserialize(buf *bytes.Buffer, tc byte) interface{} {
 	case typeByteZero:
 		return byte(0)
 	case typeArray:
-		return deserializeNestedArray(buf)
+		return deserializeNestedArray(buf, depth)
 	default:
 		if tc&typeArray == typeArray {
-			return deserializeTypedArray(buf, tc&^typeArray)
+			return deserializeTypedArray(buf, tc&^typeArray, depth)
 		}
 		return fmt.Sprintf("ERROR - unknown type 0x%02X", tc)
 	}
@@ -168,10 +201,15 @@ func deserialize(buf *bytes.Buffer, tc byte) interface{} {
 
 // deserializeTypedArray decodes a typed array where all elements share the same type.
 // Wire: compressed-count | element*
-func deserializeTypedArray(buf *bytes.Buffer, elemType byte) interface{} {
-	size := int(readCount(buf))
-	switch elemType {
-	case typeBoolean:
+func deserializeTypedArray(buf *bytes.Buffer, elemType byte, depth int) interface{} {
+	declared := readCount(buf)
+	if elemType == typeBoolean {
+		// bools são empacotados em bits: 8 elementos por byte, logo a regra
+		// de contagem é própria (contagem <= 8x os bytes restantes).
+		size := int(declared)
+		if remaining := buf.Len(); size > remaining*8 {
+			size = remaining * 8 // malformado: mais bits declarados que bytes disponíveis
+		}
 		result := make([]bool, size)
 		packedBytes := (size + 7) / 8
 		packed := make([]byte, packedBytes)
@@ -180,6 +218,9 @@ func deserializeTypedArray(buf *bytes.Buffer, elemType byte) interface{} {
 			result[i] = (packed[i/8] & (1 << uint(i%8))) != 0
 		}
 		return result
+	}
+	size := saneElementCount(buf, declared)
+	switch elemType {
 	case typeByte:
 		data := make([]byte, size)
 		buf.Read(data)
@@ -219,13 +260,13 @@ func deserializeTypedArray(buf *bytes.Buffer, elemType byte) interface{} {
 	case typeDictionary:
 		result := make([]interface{}, size)
 		for i := range result {
-			result[i] = deserializeDictionary(buf)
+			result[i] = deserializeDictionary(buf, depth)
 		}
 		return result
 	case typeHashtable:
 		result := make([]interface{}, size)
 		for i := range result {
-			result[i] = deserializeHashtable(buf)
+			result[i] = deserializeHashtable(buf, depth)
 		}
 		return result
 	case typeCompressedInt:
@@ -243,7 +284,7 @@ func deserializeTypedArray(buf *bytes.Buffer, elemType byte) interface{} {
 	default:
 		result := make([]interface{}, size)
 		for i := range result {
-			result[i] = deserialize(buf, elemType)
+			result[i] = deserializeDepth(buf, elemType, depth+1)
 		}
 		return result
 	}
@@ -251,30 +292,30 @@ func deserializeTypedArray(buf *bytes.Buffer, elemType byte) interface{} {
 
 // deserializeNestedArray decodes a bare array (0x40) whose elements share one type.
 // Wire: compressed-count | typeCode | element*
-func deserializeNestedArray(buf *bytes.Buffer) interface{} {
-	size := int(readCount(buf))
+func deserializeNestedArray(buf *bytes.Buffer, depth int) interface{} {
+	size := saneElementCount(buf, readCount(buf))
 	tc, err := buf.ReadByte()
 	if err != nil {
 		return nil
 	}
 	result := make([]interface{}, size)
 	for i := range result {
-		result[i] = deserialize(buf, tc)
+		result[i] = deserializeDepth(buf, tc, depth+1)
 	}
 	return result
 }
 
 // deserializeObjectArray decodes an array where each element carries its own type byte.
 // Wire: compressed-count | (typeCode | value)*
-func deserializeObjectArray(buf *bytes.Buffer) interface{} {
-	size := int(readCount(buf))
+func deserializeObjectArray(buf *bytes.Buffer, depth int) interface{} {
+	size := saneElementCount(buf, readCount(buf))
 	result := make([]interface{}, size)
 	for i := range result {
 		tc, err := buf.ReadByte()
 		if err != nil {
 			break
 		}
-		result[i] = deserialize(buf, tc)
+		result[i] = deserializeDepth(buf, tc, depth+1)
 	}
 	return result
 }
@@ -282,10 +323,10 @@ func deserializeObjectArray(buf *bytes.Buffer) interface{} {
 // deserializeDictionary decodes a Protocol18 Dictionary.
 // Wire: keyTypeCode | valueTypeCode | compressed-count | (key | value)*
 // typeCode == 0 means each entry carries its own type byte.
-func deserializeDictionary(buf *bytes.Buffer) map[interface{}]interface{} {
+func deserializeDictionary(buf *bytes.Buffer, depth int) map[interface{}]interface{} {
 	keyTC, _ := buf.ReadByte()
 	valTC, _ := buf.ReadByte()
-	count := int(readCount(buf))
+	count := saneElementCount(buf, readCount(buf))
 	out := make(map[interface{}]interface{}, count)
 	for i := 0; i < count && buf.Len() > 0; i++ {
 		var kt byte
@@ -300,8 +341,8 @@ func deserializeDictionary(buf *bytes.Buffer) map[interface{}]interface{} {
 		} else {
 			vt = valTC
 		}
-		key := deserialize(buf, kt)
-		val := deserialize(buf, vt)
+		key := deserializeDepth(buf, kt, depth+1)
+		val := deserializeDepth(buf, vt, depth+1)
 		if isComparable(key) {
 			out[key] = val
 		} else {
@@ -312,8 +353,8 @@ func deserializeDictionary(buf *bytes.Buffer) map[interface{}]interface{} {
 }
 
 // deserializeHashtable decodes a Protocol18 Hashtable (same wire format as Dictionary).
-func deserializeHashtable(buf *bytes.Buffer) map[interface{}]interface{} {
-	return deserializeDictionary(buf)
+func deserializeHashtable(buf *bytes.Buffer, depth int) map[interface{}]interface{} {
+	return deserializeDictionary(buf, depth)
 }
 
 // deserializeCustom handles both regular (typeCustom=19) and slim (>=0x80) custom types.
@@ -344,13 +385,13 @@ func deserializeCustomPayload(buf *bytes.Buffer, customID byte, isSlim bool) int
 }
 
 // Nested operation types (24, 25, 26) — return as generic maps.
-func deserializeOperationRequestInner(buf *bytes.Buffer) interface{} {
+func deserializeOperationRequestInner(buf *bytes.Buffer, depth int) interface{} {
 	opCode, _ := buf.ReadByte()
-	params := readParameterTable(buf)
+	params := readParameterTable(buf, depth)
 	return map[string]interface{}{"operationCode": opCode, "parameters": params}
 }
 
-func deserializeOperationResponseInner(buf *bytes.Buffer) interface{} {
+func deserializeOperationResponseInner(buf *bytes.Buffer, depth int) interface{} {
 	if buf.Len() < 3 {
 		return nil
 	}
@@ -359,11 +400,11 @@ func deserializeOperationResponseInner(buf *bytes.Buffer) interface{} {
 	debugMsg := ""
 	if buf.Len() > 0 {
 		tc, _ := buf.ReadByte()
-		if v, ok := deserialize(buf, tc).(string); ok {
+		if v, ok := deserializeDepth(buf, tc, depth+1).(string); ok {
 			debugMsg = v
 		}
 	}
-	params := readParameterTable(buf)
+	params := readParameterTable(buf, depth)
 	return map[string]interface{}{
 		"operationCode": opCode,
 		"returnCode":    returnCode,
@@ -372,9 +413,9 @@ func deserializeOperationResponseInner(buf *bytes.Buffer) interface{} {
 	}
 }
 
-func deserializeEventDataInner(buf *bytes.Buffer) interface{} {
+func deserializeEventDataInner(buf *bytes.Buffer, depth int) interface{} {
 	code, _ := buf.ReadByte()
-	params := readParameterTable(buf)
+	params := readParameterTable(buf, depth)
 	return map[string]interface{}{"code": code, "parameters": params}
 }
 
