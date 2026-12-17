@@ -427,18 +427,18 @@ test('diarios compara rodar o job vs vender o journal cheio', async (t) => {
   assert.match(message.data.embeds[0].footer.text, /Venda em Martlock/);
 });
 
-test('transmutar compara transmutar vs comprar o destino pronto', async (t) => {
-  const previousFetch = globalThis.fetch;
-  const calls = [];
-  globalThis.fetch = async (input) => {
-    const url = new URL(String(input));
+// Mock do /api/transmute no contrato REAL da Function (a API devolve
+// stationFeePer100Nutrition — nunca stationFeePct, campo morto de 2026-12-16).
+function mockTransmuteApi(calls) {
+  return async (input) => {
+    const url = new URL(String(input instanceof Request ? input.url : input));
     calls.push(url);
     if (url.pathname.endsWith('/api/transmute')) {
       return Response.json({
         server: 'west', buyCity: 'Caerleon', sellCity: 'Bridgewatch',
         result: {
           ok: true, sourceId: 'T5_ORE', targetId: 'T6_ORE', quantity: 100,
-          totalFeeWithStation: 125000, stationFeePct: 0,
+          totalFeeWithStation: 125000, stationFeePer100Nutrition: Number(url.searchParams.get('stationFee') ?? 0),
           sourceUnitPrice: 1000, sourceMissing: false,
           unitCost: 2250, totalCost: 225000,
           targetUnitPrice: 2500, targetMissing: false,
@@ -452,6 +452,12 @@ test('transmutar compara transmutar vs comprar o destino pronto', async (t) => {
     }
     throw new Error('unexpected API request');
   };
+}
+
+test('transmutar compara transmutar vs comprar o destino pronto', async (t) => {
+  const previousFetch = globalThis.fetch;
+  const calls = [];
+  globalThis.fetch = mockTransmuteApi(calls);
   t.after(() => { globalThis.fetch = previousFetch; });
 
   const response = await worker.fetch(signedRequest(undefined, {
@@ -465,6 +471,33 @@ test('transmutar compara transmutar vs comprar o destino pronto', async (t) => {
   assert.match(message.data.embeds[0].title, /Minério/);
   assert.match(message.data.embeds[0].fields[0].value, /5\.000/);
   assert.match(message.data.embeds[0].fields.at(-1).value, /mais barato/);
+});
+
+test('transmutar envia taxa_estacao à API com clamp 0–1.000.000', async (t) => {
+  const cases = [
+    { opts: [{ name: 'taxa_estacao', type: 4, value: 500 }], expected: '500' },
+    { opts: [], expected: null },
+    { opts: [{ name: 'taxa_estacao', type: 4, value: 1000000 }], expected: '1000000' },
+    { opts: [{ name: 'taxa_estacao', type: 4, value: 5000000 }], expected: '1000000' },
+  ];
+  for (const { opts, expected } of cases) {
+    const previousFetch = globalThis.fetch;
+    const calls = [];
+    globalThis.fetch = mockTransmuteApi(calls);
+    t.after(() => { globalThis.fetch = previousFetch; });
+
+    const response = await worker.fetch(signedRequest(undefined, {
+      type: 2, data: { id: 'c-transm-fee', name: 'transmutar', options: opts },
+    }), env, ctx);
+    assert.equal((await response.json()).type, 4);
+    if (expected === null) {
+      assert.equal(calls[0].searchParams.has('stationFee'), false,
+        `stationFee não deveria ir à API (caso ${JSON.stringify(opts)})`);
+    } else {
+      assert.equal(calls[0].searchParams.get('stationFee'), expected,
+        `stationFee na URL (caso ${JSON.stringify(opts)})`);
+    }
+  }
 });
 
 test('fundicao mostra a rota mais barata e compara com comprar pronto', async (t) => {
