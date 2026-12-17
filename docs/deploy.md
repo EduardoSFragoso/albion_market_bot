@@ -3,10 +3,13 @@
 Passos para subir uma atualização depois de um merge na `main`. **O site
 (Cloudflare Pages) tem deploy automático**: o projeto é Git-connected ao repo e
 cada merge na `main` dispara build + publish sozinho (root `apps/web`, build
-com `--prefix ../..`, output `dist`; as `functions/` vão junto). O que fica
-manual: registrar comandos do bot, deploy do Worker do bot e do rate limiter.
+com `--prefix ../..`, output `dist`; as `functions/` vão junto). **Os Workers
+(bot e api-limiter) também têm deploy automático por GitHub Actions**, com
+aprovação manual do dono no Environment `production` (seções 5 e 6). O que fica
+manual: registrar comandos do bot e a primeira execução do workflow de deploy.
 Bot e site são independentes, mas **a ordem importa quando os dois mudaram**:
-esperar o deploy do site terminar antes de atualizar o bot, porque ele consome
+o workflow publica o limitador antes do bot; quando só o site mudou, esperar o
+deploy do site terminar antes de atualizar o bot à mão, porque ele consome
 a API do site em produção. (O PR da multi-região, por exemplo, exigiu site +
 bot + `npm run bot:register`, pela nova descrição do `/config`; o PR seguinte,
 do rodapé de região + best buy city, exigiu site + bot + `bot:register` de
@@ -80,13 +83,25 @@ npx wrangler pages deploy dist
 
 ## 5. Bot (Worker)
 
-**Rodar sempre que um PR tocar `apps/bot/src/`**:
+**Automático desde 2026-12**: um merge na `main` que tocar `apps/bot/` (exceto
+`*.md`) dispara o workflow **Deploy Workers** (`.github/workflows/deploy-workers.yml`),
+que roda os testes e o build de dry-run do bot e **só publica depois da
+aprovação do dono no Environment `production`** — um clique no run do GitHub
+Actions. A ordem é sempre **limitador antes do bot**. Alternativa manual (e
+obrigatória na primeira execução, ver abaixo):
 
 ```
 cd apps/bot
 npm run deploy
 ```
 
+- O registro de comandos do Discord (`npm run bot:register`, seção 3) continua
+  **manual e fora do GitHub**: o token do bot não existe como segredo do
+  Actions. Se `apps/bot/scripts/register-commands.mjs` mudou, o job `changes`
+  do workflow avisa no resumo do run para rodar o registro depois do deploy.
+- Smoke test opcional: com a variável `BOT_URL` definida no Environment
+  `production`, o workflow confere que a URL responde com o corpo
+  `albion-market-bot online`. Sem a variável, o passo é pulado.
 - O bot é HTTP puro (sem gateway): ele nunca aparece "online" no Discord —
   isso é normal e não indica nada.
 - O que o Worker usa do Discord é a assinatura Ed25519 (public key e
@@ -112,12 +127,37 @@ npx wrangler kv namespace create USER_SETTINGS
 
 ## 6. Rate limiter (Worker interno)
 
-Só quando um PR tocar `apps/api-limiter/` (raro):
+**Automático desde 2026-12**: o mesmo workflow **Deploy Workers** publica o
+limitador quando um merge na `main` tocar `apps/api-limiter/` (exceto `*.md`),
+com testes e build de dry-run antes e aprovação no Environment `production`.
+Alternativa manual:
 
 ```
 cd apps/api-limiter
 npm run deploy
 ```
+
+Smoke test opcional: com `SITE_URL` definida no Environment, o workflow confere
+que `GET ${SITE_URL}/api/search?q=T4_BAG` responde 200 (o limitador não tem
+endpoint público próprio).
+
+### 6a. Ver e reverter versões publicadas
+
+```
+cd apps/bot            # ou apps/api-limiter
+npx wrangler deployments list
+npx wrangler rollback <id-da-versão>   # id copiado da saída acima; nunca inventar
+```
+
+O workflow marca cada versão com `--message "git <sha curto>"` para casar a
+versão publicada com o commit.
+
+### 6b. Primeira execução (validar token e permissões)
+
+Antes de confiar no gatilho automático, disparar o workflow à mão:
+Actions → Deploy Workers → Run workflow (`workflow_dispatch`) →
+`api-limiter`, aprovar no Environment, conferir; repetir com `bot`. Assim o
+token e as permissões do Environment são validados sem pressa de merge.
 
 ## 7. Verificação pós-deploy
 
