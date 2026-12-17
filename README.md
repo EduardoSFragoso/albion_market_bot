@@ -98,15 +98,17 @@ na `main`: `cd apps/web && npm run build && npx wrangler pages deploy dist`.)
    - Anote **Application ID** e **Public Key**.
    - Bot → **Reset Token** e copie o token.
    - *Instalação / bot*: sem intents necessários (só interações).
-2. Configure os segredos e regsitre os comandos:
+2. Configure o token e registre os comandos:
 
 ```bash
 cd apps/bot
-npx wrangler secret put DISCORD_BOT_TOKEN
 # .dev.vars local (não vai pro git): DISCORD_BOT_TOKEN=..., DISCORD_PUBLIC_KEY=..., DISCORD_APPLICATION_ID=..., SITE_URL=https://<seu-site>.pages.dev
-npm run register          # registra os 9 comandos do bot no Discord
+npm run register          # registra os comandos do bot no Discord (usa DISCORD_BOT_TOKEN de .dev.vars/env, só nesta máquina)
 npm run deploy            # npx wrangler deploy
 ```
+
+   O token do bot é usado **apenas** pelo `register-commands.mjs`, na máquina
+   de quem registra os comandos — o código do Worker não o lê.
 
 3. No Developer Portal → General Information, cole o **Public Key** (conferir com o do wrangler.toml) e:
    - **Interactions Endpoint URL**: `https://albion-market-bot.<seu-subdominio>.workers.dev`
