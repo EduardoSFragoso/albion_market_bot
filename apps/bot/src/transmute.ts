@@ -6,15 +6,20 @@ import { t, labelFor, RESOURCE_LABELS, regionSuffix } from './i18n.ts';
 import { ApiError, siteApi, nameResolver } from './site-api.ts';
 
 // Transmutação de recursos: caminho mais barato por Dijkstra (mesma regra da
-// aba Transmutação do site), taxa da estação do dono em % por cima da base.
+// aba Transmutação do site); a taxa da estação do dono (prata/100 nutrição)
+// vem como opção do Discord e só viaja à API quando > 0.
 
 export async function cmdTransmutar(env: Env, options: InteractionOption[] | undefined, locale: Locale, region: AodpRegion): Promise<MessageData> {
   const D = DF(locale);
   const resource = pick(options, 'recurso') ?? 'ore';
   const fromTier = clampInt(numOpt(options, 'tier_de'), 4, 8, 5);
   const toTier = clampInt(numOpt(options, 'tier_para'), 4, 8, 6);
-  // Opções de nicho (encantamento, quantidade, taxa da estação, cidade de
-  // compra) ficam no site; aqui os defaults da API resolvem.
+  // Opções de nicho (encantamento, quantidade, cidade de compra) ficam no
+  // site; aqui os defaults da API resolvem. A taxa da estação é a exceção:
+  // prata/100 nutrição (o número que o jogo mostra), com o mesmo clamp 0–1M
+  // da API. Ausente/0 não entra nos params — o caso padrão mantém a mesma
+  // chave de cache de hoje.
+  const stationFee = clampInt(numOpt(options, 'taxa_estacao'), 0, 1_000_000, 0);
   const sellCityParam = pick(options, 'cidade_venda') ?? 'best';
   const risky = pick(options, 'incluir_risco') === 'true';
 
@@ -26,6 +31,7 @@ export async function cmdTransmutar(env: Env, options: InteractionOption[] | und
       toTier: String(toTier),
       sellCity: sellCityParam,
       server: region,
+      ...(stationFee > 0 ? { stationFee: String(stationFee) } : {}),
       // risky vale para as duas eleições (compra e venda)
       ...(risky ? { risky: '1' } : {}),
     }, locale);
