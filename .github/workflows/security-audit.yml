@@ -36,6 +36,9 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: desktop-client/go.mod
+          # Go aqui só instala o actionlint: sem cache (go.mod não está na raiz,
+          # o cache padrão do setup-go falharia com "Dependencies file not found")
+          cache: false
       - name: actionlint
         run: |
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.7
@@ -43,7 +46,12 @@ jobs:
       - name: zizmor
         run: |
           pip install --require-hashes -r scripts/ci/zizmor-requirements.txt
-          zizmor --offline .github/workflows
+          # Falha do job = achado NOVO. Achados pré-existentes ficam na baseline
+          # versionada (scripts/ci/zizmor-baseline.json) e continuam visíveis.
+          # `|| true` no zizmor é seguro: a decisão é do zizmor-check.py, e JSON
+          # inválido (crash do zizmor) também falha o job.
+          zizmor --offline --format=json .github/workflows > /tmp/zizmor-current.json || true
+          python3 scripts/ci/zizmor-check.py /tmp/zizmor-current.json scripts/ci/zizmor-baseline.json
 
   dependency-audit:
     if: github.event_name != 'pull_request'
@@ -78,6 +86,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version-file: desktop-client/go.mod
+          cache-dependency-path: desktop-client/go.sum
       - name: govulncheck
         run: |
           go install golang.org/x/vuln/cmd/govulncheck@v1.1.4
