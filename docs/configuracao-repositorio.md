@@ -82,10 +82,24 @@ nomes porque são checks obrigatórios no ruleset.
 
 ## 4. Dependabot
 
-`.github/dependabot.yml` com dois ecossistemas:
+`.github/dependabot.yml` com quatro entradas:
 
-- `npm` — diretório `/` (workspaces pegam os manifests dos pacotes)
-- `github-actions` — diretório `/`
+- `npm` — diretório `/` (workspaces pegam os manifests dos pacotes); limite 5
+- `npm` — diretório `/desktop-client/frontend` (package-lock.json próprio, independente da raiz); limite 5
+- `gomod` — diretório `/desktop-client`; limite 5
+- `github-actions` — diretório `/`; limite 1, todas as actions agrupadas em um único PR (o CodeQL exige que init/analyze usem a MESMA versão — updates separados quebram o workflow, visto em #94)
+
+As entradas de dependências agrupam minor/patch em um PR (`groups.minor-and-patch`); major vira PR individual. O `open-pull-requests-limit` conta só atualizações de versão: as de **segurança** têm limite próprio fixo do Dependabot (10 PRs abertos) e não são afetadas por esse número (doc: "Dependabot options reference", docs.github.com).
+
+### Workflow "Security audit" (`.github/workflows/security-audit.yml`)
+
+Informativo — **não** é check obrigatório do ruleset e não faz parte do job `check` do ci.yml; falha aqui não bloqueia merge. Dispara em: PR que toque `.github/workflows/**` ou `.github/dependabot.yml` (roda actionlint + zizmor), schedule semanal (segunda, 06:17 UTC) e `workflow_dispatch` (roda tudo, inclusive os audits de dependências). O que roda:
+
+- `workflows-lint` — actionlint + zizmor (`--offline`) em todos os workflows, em todo disparo.
+- `dependency-audit` — `npm audit --audit-level=high` na raiz e em `desktop-client/frontend`; só em schedule/dispatch.
+- `go-vulncheck` — govulncheck fixado em `desktop-client` (Windows); só em schedule/dispatch.
+
+**Quando falhar:** abrir issue ou registrar no handoff, investigar o achado e consertar em PR próprio (como os achados pré-existentes de zizmor, listados no handoff). **Para torná-lo obrigatório:** adicionar os jobs como checks obrigatórios no ruleset da branch principal (seção 2) — antes disso, procure o resultado na aba Actions → "Security audit".
 
 ## 5. Projeto, issues e colaboradores
 
