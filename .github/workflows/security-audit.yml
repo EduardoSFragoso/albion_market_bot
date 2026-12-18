@@ -46,11 +46,13 @@ jobs:
       - name: zizmor
         run: |
           pip install --require-hashes -r scripts/ci/zizmor-requirements.txt
-          # Falha do job = achado NOVO. Achados pré-existentes ficam na baseline
-          # versionada (scripts/ci/zizmor-baseline.json) e continuam visíveis.
-          # `|| true` no zizmor é seguro: a decisão é do zizmor-check.py, e JSON
+          # `|| true` é seguro: a decisão de falha é do passo seguinte, e JSON
           # inválido (crash do zizmor) também falha o job.
           zizmor --offline --format=json .github/workflows > /tmp/zizmor-current.json || true
+      - name: zizmor (comparação com a baseline)
+        run: |
+          # Falha do job = achado NOVO. Achados pré-existentes ficam na baseline
+          # versionada (scripts/ci/zizmor-baseline.json) e continuam visíveis.
           python3 scripts/ci/zizmor-check.py /tmp/zizmor-current.json scripts/ci/zizmor-baseline.json
 
   dependency-audit:

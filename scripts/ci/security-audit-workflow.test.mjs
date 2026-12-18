@@ -95,6 +95,35 @@ function jobBlock(name) {
 	return config.slice(start, end);
 }
 
+// Mesma divisão, mas no texto BRUTO (com commentaires e indentação de passos),
+// para asserções de ordem e de conteúdo de passo.
+function rawJobBlock(name) {
+	const start = lines.findIndex((l) => l === `  ${name}:`);
+	assert.notEqual(start, -1, `job ${name} ausente`);
+	let end = lines.length;
+	for (let i = start + 1; i < lines.length; i++) {
+		if (/^  \w[\w-]*:$/.test(lines[i])) {
+			end = i;
+			break;
+		}
+	}
+	return lines.slice(start, end);
+}
+
+function rawSteps(block) {
+	const steps = [];
+	let current = null;
+	for (const line of block) {
+		if (/^      - /.test(line)) {
+			current = [line];
+			steps.push(current);
+		} else if (current) {
+			current.push(line);
+		}
+	}
+	return steps.map((s) => s.join('\n'));
+}
+
 for (const job of ['dependency-audit', 'go-vulncheck']) {
 	test(`job ${job} não roda em pull_request`, () => {
 		const block = jobBlock(job);
@@ -144,5 +173,50 @@ test('zizmor compara com a baseline versionada (falha só em achado novo)', () =
 	assert.ok(
 		existsSync(join(ROOT, 'scripts', 'ci', 'zizmor-baseline.json')),
 		'scripts/ci/zizmor-baseline.json ausente',
+	);
+});
+
+test('workflows-lint: passo zizmor-check.py vem DEPOIS do passo zizmor, com os dois arquivos esperados', () => {
+	const steps = rawSteps(rawJobBlock('workflows-lint'));
+	const zIdx = steps.findIndex((s) => s.includes('zizmor --offline'));
+	const cIdx = steps.findIndex((s) => s.includes('zizmor-check.py'));
+	assert.notEqual(zIdx, -1, 'passo que roda o zizmor ausente');
+	assert.notEqual(cIdx, -1, 'passo que roda o zizmor-check.py ausente');
+	assert.ok(cIdx > zIdx, 'zizmor-check.py deve rodar DEPOIS do passo zizmor');
+	assert.ok(steps[cIdx].includes('/tmp/zizmor-current.json'), 'check sem o JSON corrente');
+	assert.ok(steps[cIdx].includes('scripts/ci/zizmor-baseline.json'), 'check sem a baseline');
+});
+
+test('dependency-audit: dois passos npm audit (raiz + frontend), ambos --audit-level=high, npm ci antes de cada um', () => {
+	const steps = rawSteps(rawJobBlock('dependency-audit')).filter((s) => s.includes('npm audit'));
+	assert.equal(steps.length, 2, `esperava 2 passos de npm audit, achou ${steps.length}`);
+	const frontend = steps.filter((s) => s.includes('working-directory: desktop-client/frontend'));
+	const root = steps.filter((s) => !s.includes('working-directory: desktop-client/frontend'));
+	assert.equal(frontend.length, 1, 'falta o npm audit do frontend do desktop');
+	assert.equal(root.length, 1, 'falta o npm audit da raiz');
+	for (const s of steps) {
+		assert.ok(s.includes('npm audit --audit-level=high'), 'npm audit sem --audit-level=high');
+		assert.ok(
+			s.indexOf('npm ci') !== -1 && s.indexOf('npm ci') < s.indexOf('npm audit'),
+			'npm ci deve preceder o npm audit no mesmo passo',
+		);
+	}
+});
+
+test('todo checkout dos três jobs usa persist-credentials: false', () => {
+	for (const job of ['workflows-lint', 'dependency-audit', 'go-vulncheck']) {
+		const checkouts = rawSteps(rawJobBlock(job)).filter((s) => s.includes('uses: actions/checkout@'));
+		assert.equal(checkouts.length, 1, `${job} deve ter exatamente 1 checkout`);
+		assert.ok(
+			checkouts[0].includes('persist-credentials: false'),
+			`${job}: checkout sem persist-credentials: false`,
+		);
+	}
+});
+
+test('go-vulncheck usa go-version-file apontando para desktop-client/go.mod', () => {
+	assert.ok(
+		rawJobBlock('go-vulncheck').some((s) => s.includes('go-version-file: desktop-client/go.mod')),
+		'go-vulncheck sem go-version-file: desktop-client/go.mod',
 	);
 });
