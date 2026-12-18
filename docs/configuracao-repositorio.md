@@ -101,6 +101,13 @@ Informativo — **não** é check obrigatório do ruleset e não faz parte do jo
 
 **Quando falhar:** abrir issue ou registrar no handoff, investigar o achado e consertar em PR próprio (como os achados pré-existentes de zizmor, listados no handoff). **Para torná-lo obrigatório:** adicionar os jobs como checks obrigatórios no ruleset da branch principal (seção 2) — antes disso, procure o resultado na aba Actions → "Security audit".
 
+**Baseline do zizmor:** o passo `zizmor (comparação com a baseline)` do workflow compara os achados com `scripts/ci/zizmor-baseline.json` — a baseline casa achados por **regra + arquivo + linha**. Consequência: editar um workflow **acima** de um achado conhecido desloca a linha e faz o job falhar até a baseline ser regenerada. Regenerar é legítimo **só no MESMO PR que moveu a linha**, e o diff da baseline precisa ficar visível na revisão; um achado novo nunca entra na baseline sem revisão. Comando exato para regenerar (o mesmo usado para criar a baseline):
+
+```sh
+zizmor --offline --format=json .github/workflows > /tmp/z.json || true
+python3 scripts/ci/zizmor-check.py --write-baseline /tmp/z.json scripts/ci/zizmor-baseline.json
+```
+
 ## 5. Projeto, issues e colaboradores
 
 - **Issues/labels:** usar para ideias e bugs (ex.: label `api`, `bot`, `site`, `rank`). O agente usa issues para planejar mudanças multi-arquivo quando pedido.
