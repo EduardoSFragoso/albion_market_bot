@@ -1,8 +1,32 @@
 version: 2
 updates:
+  # raiz (workspaces packages/* e apps/*). O limite conta só atualizações de
+  # VERSÃO: as de SEGURANÇA têm limite próprio fixo do Dependabot (10 PRs
+  # abertos) e não são afetadas por este número (doc: Dependabot options
+  # reference, docs.github.com).
   - package-ecosystem: npm
     directory: /
-    open-pull-requests-limit: 1
+    open-pull-requests-limit: 5
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # frontend próprio do app desktop: package-lock.json independente da raiz
+  - package-ecosystem: npm
+    directory: /desktop-client/frontend
+    open-pull-requests-limit: 5
+    schedule:
+      interval: weekly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+
+  # módulos Go do app desktop: minor/patch juntos em um PR
+  - package-ecosystem: gomod
+    directory: /desktop-client
+    open-pull-requests-limit: 5
     schedule:
       interval: weekly
     groups:
