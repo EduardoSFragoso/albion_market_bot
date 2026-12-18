@@ -8,7 +8,7 @@
 
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -132,4 +132,17 @@ test('actionlint, zizmor e govulncheck fixados, sem @latest nem @main', () => {
 
 test('zizmor roda em modo offline', () => {
 	assert.match(raw, /zizmor --offline/, 'zizmor sem --offline (faria rede)');
+});
+
+test('zizmor compara com a baseline versionada (falha só em achado novo)', () => {
+	assert.match(raw, /zizmor --offline --format=json/, 'zizmor deve emitir JSON para o check');
+	assert.match(raw, /zizmor-check\.py/, 'passo sem o script de comparação com a baseline');
+	assert.ok(
+		existsSync(join(ROOT, 'scripts', 'ci', 'zizmor-check.py')),
+		'scripts/ci/zizmor-check.py ausente',
+	);
+	assert.ok(
+		existsSync(join(ROOT, 'scripts', 'ci', 'zizmor-baseline.json')),
+		'scripts/ci/zizmor-baseline.json ausente',
+	);
 });
