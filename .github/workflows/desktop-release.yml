@@ -6,7 +6,7 @@ name: Desktop release
 #             (sem cache, sem credencial persistida, SEM permissão de escrita);
 #   publish → só com aprovação no Environment `release`: confere o SHA-256 do
 #             ZIP baixado, gera atestado de procedência e cria o release.
-# Ensaio: workflow_dispatch com publish=false executa prepare+build e para.
+# Ensaio: workflow_dispatch com modo=ensaio executa prepare+build+verify e para.
 # A tag é criada pelo `gh release create --target` (tag LEVE, não anotada) —
 # eventos criados com o GITHUB_TOKEN não disparam outros workflows.
 
@@ -20,11 +20,14 @@ on:
         description: 'Versão sem prefixo, por exemplo 0.1.1'
         required: true
         type: string
-      publish:
-        description: 'false = só compila e valida (ensaio, sem release)'
+      modo:
+        description: 'ensaio = só compila e valida, NÃO cria release; publicar = cria o release (pede aprovação no Environment release)'
         required: true
-        default: false
-        type: boolean
+        default: ensaio
+        type: choice
+        options:
+          - ensaio
+          - publicar
 
 permissions:
   contents: read
@@ -56,6 +59,17 @@ jobs:
           SHA: ${{ github.sha }}
           VERSION_INPUT: ${{ inputs.version }}
         run: node scripts/ci/resolve-release-tag.mjs
+      - name: Registrar modo e versão no resumo
+        env:
+          MODO: ${{ inputs.modo }}
+          VERSION: ${{ steps.resolve.outputs.version }}
+        run: |
+          if [ "$MODO" = "publicar" ]; then
+            echo "Modo: publicar — o release será criado após a aprovação" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Modo: ensaio — nenhum release será criado" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          echo "Versão: $VERSION" >> "$GITHUB_STEP_SUMMARY"
 
   build:
     name: Compilar app desktop
@@ -131,7 +145,7 @@ jobs:
 
   verify-artifacts:
     name: Verificar artefatos
-    # Roda SEMPRE (push de tag e dispatch, inclusive publish=false): no ensaio,
+    # Roda SEMPRE (push de tag e dispatch, inclusive modo=ensaio): no ensaio,
     # baixa o artifact do build e confere o checksum — sem environment, sem
     # segredos, sem permissão de escrita.
     needs: build
@@ -152,8 +166,8 @@ jobs:
   publish:
     name: Publicar release
     needs: [prepare, build, verify-artifacts]
-    # push de tag publica sempre; no dispatch, só com publish=true (ensaio para).
-    if: ${{ github.event_name == 'push' || inputs.publish == true }}
+    # push de tag publica sempre; no dispatch, só com modo=publicar (ensaio para).
+    if: ${{ github.event_name == 'push' || inputs.modo == 'publicar' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     # A aprovação no Environment `release` (revisor obrigatório = dono) acontece
