@@ -1,12 +1,5 @@
 [
  "artipacked|.github/workflows/ci.yml|16",
  "artipacked|.github/workflows/ci.yml|67",
- "artipacked|.github/workflows/codeql.yml|31",
- "artipacked|.github/workflows/desktop-release.yml|20",
- "cache-poisoning|.github/workflows/desktop-release.yml|2",
- "cache-poisoning|.github/workflows/desktop-release.yml|79",
- "cache-poisoning|.github/workflows/desktop-release.yml|80",
- "cache-poisoning|.github/workflows/desktop-release.yml|83",
- "cache-poisoning|.github/workflows/desktop-release.yml|86",
- "cache-poisoning|.github/workflows/desktop-release.yml|87"
+ "artipacked|.github/workflows/codeql.yml|31"
 ]
