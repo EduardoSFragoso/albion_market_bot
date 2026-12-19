@@ -97,3 +97,36 @@ test('github-actions continua agrupado em um único PR (patterns *)', () => {
 		'agrupamento único das actions sumiu (o CodeQL exige init/analyze na mesma versão — visto em #94)',
 	);
 });
+
+test('Wails ignorado nas entradas gomod e npm do frontend (atualização deliberada)', () => {
+	const gomod = findByEcosystemAndDir('gomod', '/desktop-client')[0];
+	const frontend = findByEcosystemAndDir('npm', '/desktop-client/frontend')[0];
+	assert.ok(gomod, 'entrada gomod ausente');
+	assert.ok(frontend, 'entrada npm do frontend ausente');
+	assert.ok(
+		gomod.lines.some((l) => l.includes('dependency-name:') && l.includes('github.com/wailsapp/wails/v3')),
+		'gomod sem ignore de github.com/wailsapp/wails/v3',
+	);
+	assert.ok(
+		frontend.lines.some((l) => l.includes('dependency-name:') && l.includes('@wailsio/runtime')),
+		'frontend sem ignore de @wailsio/runtime',
+	);
+});
+
+test('nenhuma OUTRA dependência está ignorada; a entrada npm da raiz não ignora typescript', () => {
+	const ignored = [];
+	for (const entry of entries) {
+		for (const l of entry.lines) {
+			const m = l.match(/dependency-name:\s*["']?([^"'\s]+)["']?/);
+			if (m) ignored.push({ eco: entry.ecosystem, dir: entryField(entry, 'directory'), name: m[1] });
+		}
+	}
+	assert.deepEqual(
+		ignored.map((i) => i.name).sort(),
+		['@wailsio/runtime', 'github.com/wailsapp/wails/v3'].sort(),
+		`apenas os dois do Wails podem ser ignorados: ${JSON.stringify(ignored)}`,
+	);
+	const root = findByEcosystemAndDir('npm', '/')[0];
+	assert.ok(root, 'entrada npm da raiz ausente');
+	assert.ok(!root.lines.some((l) => l.includes('typescript')), 'a entrada npm da raiz não pode ignorar typescript');
+});

@@ -22,6 +22,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Wails: JS e Go precisam subir juntos e testados no app; atualizar por PR deliberado
+      - dependency-name: "@wailsio/runtime"
 
   # módulos Go do app desktop: minor/patch juntos em um PR
   - package-ecosystem: gomod
@@ -32,6 +35,9 @@ updates:
     groups:
       minor-and-patch:
         update-types: [minor, patch]
+    ignore:
+      # Wails: JS e Go precisam subir juntos e testados no app; atualizar por PR deliberado
+      - dependency-name: "github.com/wailsapp/wails/v3"
 
   - package-ecosystem: github-actions
     directory: /
