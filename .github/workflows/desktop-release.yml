@@ -5,7 +5,7 @@ name: Desktop release
 #   build   → compila e gera ZIP + SHA256SUMS, enviando como artifact
 #             (sem cache, sem credencial persistida, SEM permissão de escrita);
 #   publish → só com aprovação no Environment `release`: confere o SHA-256 do
-#             ZIP baixado, genera atestado de procedência e cria o release.
+#             ZIP baixado, gera atestado de procedência e cria o release.
 # Ensaio: workflow_dispatch com publish=false executa prepare+build e para.
 # A tag é criada pelo `gh release create --target` (tag LEVE, não anotada) —
 # eventos criados com o GITHUB_TOKEN não disparam outros workflows.
@@ -35,6 +35,7 @@ concurrency:
 
 jobs:
   prepare:
+    name: Preparar release
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -57,6 +58,7 @@ jobs:
         run: node scripts/ci/resolve-release-tag.mjs
 
   build:
+    name: Compilar app desktop
     needs: prepare
     runs-on: windows-latest
     timeout-minutes: 30
@@ -128,6 +130,7 @@ jobs:
           retention-days: 7
 
   verify-artifacts:
+    name: Verificar artefatos
     # Roda SEMPRE (push de tag e dispatch, inclusive publish=false): no ensaio,
     # baixa o artifact do build e confere o checksum — sem environment, sem
     # segredos, sem permissão de escrita.
@@ -147,6 +150,7 @@ jobs:
         run: sha256sum -c SHA256SUMS.txt
 
   publish:
+    name: Publicar release
     needs: [prepare, build, verify-artifacts]
     # push de tag publica sempre; no dispatch, só com publish=true (ensaio para).
     if: ${{ github.event_name == 'push' || inputs.publish == true }}
@@ -156,10 +160,9 @@ jobs:
     # ANTES deste job. O dono cria o Environment ANTES do merge deste workflow.
     environment: release
     permissions:
-      contents: write
-      # SOMENTE este job: atestado de procedência do ZIP (item opcional do PR).
-      id-token: write
-      attestations: write
+      contents: write # criar a release no GitHub (exclusivo deste job)
+      id-token: write # atestar a procedência do ZIP (exclusivo deste job)
+      attestations: write # atestar a procedência do ZIP (exclusivo deste job)
     steps:
       - name: Download release artifacts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
