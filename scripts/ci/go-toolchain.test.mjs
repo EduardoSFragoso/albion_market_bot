@@ -50,12 +50,21 @@ test('(b) não existe linha toolchain mais antiga que go', () => {
 });
 
 test('(c) todo setup-go dos workflows usa go-version-file: desktop-client/go.mod; nenhum go-version: fixo', () => {
+	// Linhas de comentário YAML são REMOVIDAS antes das asserções (o repo não
+	// tem parser YAML nas dependências): uma chave que só aparece comentada
+	// (# go-version-file: ...) NÃO conta como configurada — o setup-go ficaria
+	// sem a chave e o Go cairia no default do runner.
+	const semComentarios = (text) =>
+		text
+			.split('\n')
+			.filter((l) => l.trim() && !l.trim().startsWith('#'))
+			.join('\n');
 	const dir = join(ROOT, '.github', 'workflows');
 	const files = readdirSync(dir).filter((f) => f.endsWith('.yml') || f.endsWith('.yaml'));
 	assert.ok(files.length > 0, 'nenhum workflow encontrado');
 	let setupGoCount = 0;
 	for (const file of files) {
-		const text = read(join('.github', 'workflows', file));
+		const text = semComentarios(read(join('.github', 'workflows', file)));
 		assert.ok(
 			!/(^|\n)\s+go-version:/.test(text),
 			`${file} tem go-version: fixo (deve usar go-version-file)`,
@@ -67,7 +76,7 @@ test('(c) todo setup-go dos workflows usa go-version-file: desktop-client/go.mod
 			setupGoCount++;
 			assert.ok(
 				step.includes('go-version-file: desktop-client/go.mod'),
-				`${file}: setup-go sem go-version-file: desktop-client/go.mod`,
+				`${file}: setup-go sem go-version-file: desktop-client/go.mod (chave comentada não conta)`,
 			);
 		}
 	}
