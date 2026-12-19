@@ -127,8 +127,27 @@ jobs:
             ${{ runner.temp }}/SHA256SUMS.txt
           retention-days: 7
 
+  verify-artifacts:
+    # Roda SEMPRE (push de tag e dispatch, inclusive publish=false): no ensaio,
+    # baixa o artifact do build e confere o checksum — sem environment, sem
+    # segredos, sem permissão de escrita.
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Download release artifacts
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: desktop-release
+          path: release
+      - name: Conferir SHA-256 do ZIP baixado
+        working-directory: release
+        run: sha256sum -c SHA256SUMS.txt
+
   publish:
-    needs: [prepare, build]
+    needs: [prepare, build, verify-artifacts]
     # push de tag publica sempre; no dispatch, só com publish=true (ensaio para).
     if: ${{ github.event_name == 'push' || inputs.publish == true }}
     runs-on: ubuntu-latest
