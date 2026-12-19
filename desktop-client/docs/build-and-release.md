@@ -38,39 +38,73 @@ executável é compilado sem ser iniciado.
 
 ## Publicar uma versão
 
-Depois que as mudanças estiverem em `main`, inicie **Actions → Desktop release →
-Run workflow**, escolha `main` e informe a versão sem prefixo, como `1.2.3`. O
-workflow cria a tag `desktop-v1.2.3`, compila o frontend, gera o executável com
-esse número e publica a release.
+O workflow **Desktop release** está dividido em três jobs:
 
-Também é possível iniciar o mesmo workflow no PowerShell com GitHub CLI (`gh`)
-instalado e autenticado:
+1. **prepare** (Ubuntu): resolve e valida a tag/versão e confirma que o commit
+   está mergeado em `main`. Não cria tag nem publica nada.
+2. **build** (Windows): compila o frontend e o app, gera o ZIP com
+   `SHA256SUMS.txt` e envia os dois como artifact (retenção de 7 dias). Este job
+   **não tem cache** (npm nem Go) e **não tem permissão de escrita** nem
+   credencial persistida.
+3. **publish** (Ubuntu): exige aprovação no Environment `release` (revisor
+   obrigatório = dono). Baixa o artifact, **reconfere o SHA-256 do ZIP baixado**
+   (`sha256sum -c SHA256SUMS.txt`, falha se divergir), gera o **atestado de
+   procedência** do ZIP e só então cria a release com
+   `gh release create --target`.
+
+### Ensaio e release real
+
+- **Ensaio (sem publicar):** Actions → Desktop release → Run workflow, branch
+  `main`, informe a versão e deixe **publish = false**. Os jobs prepare+build
+  rodam e o workflow termina sem criar release.
+- **Release real:** o mesmo dispatch com **publish = true** (a aprovação no
+  Environment `release` é exigida antes do job publish), ou o push da tag
+  `desktop-vX.Y.Z`, que publica diretamente.
 
 ```powershell
-gh workflow run desktop-release.yml --ref main -f version=1.2.3
+# ensaio: compila e valida, sem release
+gh workflow run desktop-release.yml --ref main -f version=1.2.3 -f publish=false
+# release real: precisa de publish=true e da aprovação no Environment
+gh workflow run desktop-release.yml --ref main -f version=1.2.3 -f publish=true
 ```
 
-Se preferir, o disparo por tag continua disponível:
+Disparo por tag continua disponível (aceita tag leve ou anotada):
 
 ```powershell
-git tag -a desktop-v1.2.3 -m "Albion Market Archive v1.2.3"
+git tag desktop-v1.2.3
 git push origin desktop-v1.2.3
 ```
 
-Em qualquer caminho, o workflow verifica que o commit já está em `main` e
-publica a release com estes dois arquivos:
+**Diferença da forma antiga:** a tag criada pelo `gh release create --target`
+no dispatch é **leve** (não anotada), ao contrário do `git tag -a` de antes.
+Eventos criados com o `GITHUB_TOKEN` não disparam outros workflows.
+
+A release publica estes dois arquivos:
 
 - `albion-market-archive-windows-x64.zip` — contém a pasta `AlbionMarketArchive`,
   o `.exe` e um README curto para uso portátil
 - `SHA256SUMS.txt`
 
-O checksum é calculado a partir do ZIP. O workflow também confere que o ZIP
-contém a pasta, o executável e o README, e extrai o recurso para verificar que o
-ícone foi embutido. Não executa o app, não publica em Cloudflare e não habilita
-atualização automática. Se a compilação falhar antes de criar a release, corrija
-a causa e reexecute o workflow com a mesma versão e o mesmo commit. A tag só é
-reutilizada quando ainda aponta para esse commit. Uma release já criada não é
-sobrescrita; publique uma nova versão se precisar substituir os arquivos.
+O workflow confere que o ZIP contém a pasta, o executável e o README (o ícone é
+embutido e validado pelo `build-windows.ps1`). Para verificar o checksum
+localmente depois de baixar os anexos da release:
+
+```powershell
+Get-FileHash .\albion-market-archive-windows-x64.zip -Algorithm SHA256
+# compare o hash com o conteúdo de SHA256SUMS.txt
+```
+
+O **atestado de procedência** do ZIP pode ser verificado com:
+
+```powershell
+gh attestation verify albion-market-archive-windows-x64.zip --repo <dono>/<repo>
+```
+
+Se a compilação falhar antes de criar a release, corrija a causa e reexecute o
+workflow com a mesma versão e o mesmo commit. No dispatch, a tag só é
+reutilizada quando já aponta para esse commit; se existir em outro commit, o
+prepare recusa. Uma release já criada não é sobrescrita; publique uma nova
+versão se precisar substituir os arquivos.
 
 O app grava `albiondata-client.log` ao lado do executável e mantém até 10 cópias
 antigas. O arquivo é texto simples e pode ser aberto por um editor de texto.

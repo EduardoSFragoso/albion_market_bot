@@ -179,3 +179,29 @@ criado; o rótulo exato do menu pode variar conforme a versão do dashboard),
 com a mesma permissão (Workers Edit, sem criar/apagar Workers), e atualizar o
 valor do segredo no Environment `production`. O deploy manual com `wrangler`
 usa as credenciais locais de quem executa e não depende desse token.
+
+## 9. Environment `release` (release do app desktop)
+
+O workflow `.github/workflows/desktop-release.yml` tem o job `publish`
+vinculado ao Environment **`release`**, criado FORA do repositório (GitHub →
+Settings → Environments) **ANTES do merge** que introduz o workflow em três
+jobs — se o Environment não existir, o GitHub o cria sem proteção. Configuração
+alvo, para reconstruir em outra conta (somente NOMES, sem valores):
+
+| Item | Configuração |
+|---|---|
+| Nome | `release` |
+| Required reviewers | o dono (obrigatório) |
+| Deployment branches and tags | **Selected branches and tags**: branch `main` e tags no padrão `desktop-v*` (regras individuais por Branch/Tag, com name pattern) |
+| Administradores podem pular a proteção | **não** (sem bypass) |
+| Segredos de Environment | nenhum necessário — o publish usa apenas `github.token` |
+
+O job `publish` só roda com `contents: write`; `prepare` e `build` rodam com
+`contents: read`, sem cache e sem credencial persistida. O ensaio é um
+`workflow_dispatch` com `publish=false` (compila e valida, sem publicar); o
+release real exige `publish=true` e a aprovação do dono.
+
+**Ruleset de tags `desktop-v*` (recomendado):** configurar no ruleset de tags
+(bloquear **apagar** e **atualizar** tags `desktop-v*`, permitindo a **criação**
+apenas ao dono), para que tags de release não sejam reescritas ou removidas.
+A tag criada pelo `gh release create --target` é **leve** (não anotada).
