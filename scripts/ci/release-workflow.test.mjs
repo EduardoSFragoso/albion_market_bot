@@ -170,3 +170,28 @@ test('baseline do zizmor não tem nenhuma entrada de desktop-release.yml', () =>
 	const bad = baseline.filter((e) => e.includes('desktop-release.yml'));
 	assert.deepEqual(bad, [], `baseline ainda lista desktop-release.yml: ${bad.join('; ')}`);
 });
+
+test('job verify-artifacts: sem environment, contents: read, confere o checksum', () => {
+	const verify = jobBlock('verify-artifacts');
+	const text = verify.join('\n');
+	assert.ok(!text.includes('environment:'), 'verify-artifacts não pode ter environment');
+	assert.ok(!text.includes('secrets.'), 'verify-artifacts não pode ter secrets.');
+	assert.ok(text.includes('contents: read'), 'verify-artifacts precisa de contents: read');
+	assert.ok(!text.includes('contents: write'), 'verify-artifacts não pode ter contents: write');
+	assert.ok(stepsOf(verify).some((s) => s.includes('sha256sum -c SHA256SUMS.txt')), 'verify-artifacts deve rodar sha256sum -c');
+	assert.ok(stepsOf(verify).some((s) => s.includes('uses: actions/download-artifact@')), 'verify-artifacts deve baixar o artifact');
+});
+
+test('publish inclui verify-artifacts em needs e mantém a própria conferência', () => {
+	assert.ok(
+		publish.join('\n').includes('needs: [prepare, build, verify-artifacts]'),
+		'publish precisa de needs: [prepare, build, verify-artifacts]',
+	);
+	assert.ok(stepsOf(publish).some((s) => s.includes('sha256sum -c SHA256SUMS.txt')), 'publish mantém a própria conferência');
+});
+
+test('verify-artifacts não depende de inputs.publish (roda sempre, inclusive no ensaio)', () => {
+	const verify = jobBlock('verify-artifacts');
+	assert.ok(!verify.some((l) => l.trim().startsWith('if:')), 'verify-artifacts não pode ter if: (deve rodar sempre)');
+	assert.ok(!verify.join('\n').includes('inputs.publish'), 'verify-artifacts não pode depender de inputs.publish');
+});
