@@ -133,19 +133,26 @@ test('nenhum run: interpola ${{ github.event ou ${{ inputs', () => {
 	}
 });
 
-test('input publish é boolean com default false', () => {
-	const idx = lines.findIndex((l) => l === '      publish:');
-	assert.notEqual(idx, -1, 'input publish ausente');
-	const block = lines.slice(idx, idx + 5).join('\n');
-	assert.match(block, /type: boolean/);
-	assert.match(block, /default: false/);
+test('input modo é choice com default ensaio e opções exatamente [ensaio, publicar]', () => {
+	const idx = lines.findIndex((l) => l === '      modo:');
+	assert.notEqual(idx, -1, 'input modo ausente');
+	const block = lines.slice(idx, idx + 9).join('\n');
+	assert.match(block, /type: choice/);
+	assert.match(block, /default: ensaio/);
+	const options = [...block.matchAll(/^          - (\w+)$/gm)].map((m) => m[1]);
+	assert.deepEqual(options, ['ensaio', 'publicar'], 'opções devem ser exatamente [ensaio, publicar], nessa ordem');
 });
 
-test('publish só roda com push de tag ou publish == true', () => {
+test('NÃO existe mais input publish (boolean)', () => {
+	assert.ok(!lines.includes('      publish:'), 'input publish boolean ainda presente');
+});
+
+test('publish só roda com push de tag ou inputs.modo == publicar (igualdade exata)', () => {
 	const ifLine = publish.find((l) => l.trim().startsWith('if:'));
 	assert.ok(ifLine, 'publish sem if:');
 	assert.ok(ifLine.includes("github.event_name == 'push'"), 'if deve incluir push de tag');
-	assert.ok(ifLine.includes('inputs.publish == true'), 'if deve exigir publish == true no dispatch');
+	assert.ok(ifLine.includes("inputs.modo == 'publicar'"), 'if deve exigir igualdade exata com publicar');
+	assert.ok(!ifLine.includes('!='), 'if não pode usar != (ex.: != ensaio)');
 });
 
 test('concurrency existe sem cancelamento em progresso', () => {
@@ -190,8 +197,8 @@ test('publish inclui verify-artifacts em needs e mantém a própria conferência
 	assert.ok(stepsOf(publish).some((s) => s.includes('sha256sum -c SHA256SUMS.txt')), 'publish mantém a própria conferência');
 });
 
-test('verify-artifacts não depende de inputs.publish (roda sempre, inclusive no ensaio)', () => {
+test('verify-artifacts não depende do modo (roda sempre, inclusive no ensaio)', () => {
 	const verify = jobBlock('verify-artifacts');
 	assert.ok(!verify.some((l) => l.trim().startsWith('if:')), 'verify-artifacts não pode ter if: (deve rodar sempre)');
-	assert.ok(!verify.join('\n').includes('inputs.publish'), 'verify-artifacts não pode depender de inputs.publish');
+	assert.ok(!verify.join('\n').includes('inputs.modo'), 'verify-artifacts não pode depender de inputs.modo');
 });
