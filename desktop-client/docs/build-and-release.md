@@ -58,20 +58,20 @@ O workflow **Desktop release** está dividido em três jobs:
 ### Ensaio e release real
 
 - **Ensaio (sem publicar):** Actions → Desktop release → Run workflow, branch
-  `main`, informe a versão e deixe **publish = false**. Os jobs
+  `main`, informe a versão e deixe **modo = ensaio** (o padrão). Os jobs
   prepare+build+**verify-artifacts** rodam: o ensaio **baixa o artifact e
   confere o checksum**, mas **NÃO exercita a criação do release nem o
-  atestado** — só o release real (publish=true ou push de tag) faz isso. O
+  atestado** — só o release real (modo=publicar ou push de tag) faz isso. O
   workflow termina sem criar release.
-- **Release real:** o mesmo dispatch com **publish = true** (a aprovação no
+- **Release real:** o mesmo dispatch com **modo = publicar** (a aprovação no
   Environment `release` é exigida antes do job publish), ou o push da tag
   `desktop-vX.Y.Z`, que publica diretamente.
 
 ```powershell
 # ensaio: compila e valida, sem release
-gh workflow run desktop-release.yml --ref main -f version=1.2.3 -f publish=false
-# release real: precisa de publish=true e da aprovação no Environment
-gh workflow run desktop-release.yml --ref main -f version=1.2.3 -f publish=true
+gh workflow run desktop-release.yml --ref main -f version=1.2.3 -f modo=ensaio
+# release real: precisa de modo=publicar e da aprovação no Environment
+gh workflow run desktop-release.yml --ref main -f version=1.2.3 -f modo=publicar
 ```
 
 Disparo por tag continua disponível (aceita tag leve ou anotada):
