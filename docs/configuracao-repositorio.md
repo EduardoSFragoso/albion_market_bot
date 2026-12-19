@@ -198,8 +198,8 @@ alvo, para reconstruir em outra conta (somente NOMES, sem valores):
 
 O job `publish` só roda com `contents: write`; `prepare` e `build` rodam com
 `contents: read`, sem cache e sem credencial persistida. O ensaio é um
-`workflow_dispatch` com `publish=false` (compila e valida, sem publicar); o
-release real exige `publish=true` e a aprovação do dono.
+`workflow_dispatch` com `modo=ensaio` (compila, valida e confere o checksum,
+sem publicar); o release real exige `modo=publicar` e a aprovação do dono.
 
 **Ruleset de tags `desktop-v*` (recomendado):** configurar no ruleset de tags
 (bloquear **apagar** e **atualizar** tags `desktop-v*`, permitindo a **criação**
