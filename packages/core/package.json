@@ -11,8 +11,5 @@
   },
   "scripts": {
     "build": "node scripts/build-data.mjs"
-  },
-  "devDependencies": {
-    "typescript": "^5.6.0"
   }
 }
