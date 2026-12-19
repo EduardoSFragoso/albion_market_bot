@@ -46,7 +46,10 @@ O workflow **Desktop release** está dividido em três jobs:
    `SHA256SUMS.txt` e envia os dois como artifact (retenção de 7 dias). Este job
    **não tem cache** (npm nem Go) e **não tem permissão de escrita** nem
    credencial persistida.
-3. **publish** (Ubuntu): exige aprovação no Environment `release` (revisor
+3. **verify-artifacts** (Ubuntu): roda **sempre** (push de tag e dispatch,
+   inclusive no ensaio), baixa o artifact e **confere o SHA-256 do ZIP**
+   (`sha256sum -c SHA256SUMS.txt`). Sem Environment, sem segredos, só leitura.
+4. **publish** (Ubuntu): exige aprovação no Environment `release` (revisor
    obrigatório = dono). Baixa o artifact, **reconfere o SHA-256 do ZIP baixado**
    (`sha256sum -c SHA256SUMS.txt`, falha se divergir), gera o **atestado de
    procedência** do ZIP e só então cria a release com
@@ -55,8 +58,11 @@ O workflow **Desktop release** está dividido em três jobs:
 ### Ensaio e release real
 
 - **Ensaio (sem publicar):** Actions → Desktop release → Run workflow, branch
-  `main`, informe a versão e deixe **publish = false**. Os jobs prepare+build
-  rodam e o workflow termina sem criar release.
+  `main`, informe a versão e deixe **publish = false**. Os jobs
+  prepare+build+**verify-artifacts** rodam: o ensaio **baixa o artifact e
+  confere o checksum**, mas **NÃO exercita a criação do release nem o
+  atestado** — só o release real (publish=true ou push de tag) faz isso. O
+  workflow termina sem criar release.
 - **Release real:** o mesmo dispatch com **publish = true** (a aprovação no
   Environment `release` é exigida antes do job publish), ou o push da tag
   `desktop-vX.Y.Z`, que publica diretamente.
