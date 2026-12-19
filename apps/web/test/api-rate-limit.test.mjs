@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import ts from 'typescript';
+import { stripTypeScriptTypes } from 'node:module';
 
 const routePath = process.env.API_ROUTE_UNDER_TEST
   ? process.env.API_ROUTE_UNDER_TEST
@@ -52,9 +52,10 @@ const coreUrl = `data:text/javascript;base64,${Buffer.from(coreStub).toString('b
 const routeSource = (await readFile(routePath, 'utf8'))
   .replace("from '@albion/core';", `from '${coreUrl}';`)
   .replace("from '../../api-validation';", `from '${validationUrl}';`);
-const compiledRoute = ts.transpileModule(routeSource, {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
+// TypeScript 7 não expõe mais ts.ModuleKind/ts.transpileModule; os arquivos
+// usados aqui só têm sintaxe de tipos apagáveis, então node:module faz o
+// trabalho nativo (mode 'strip' — a única mode disponível a partir do Node 26).
+const compiledRoute = stripTypeScriptTypes(routeSource, { mode: 'strip' });
 const routeUrl = `data:text/javascript;base64,${Buffer.from(compiledRoute).toString('base64')}`;
 globalThis.__aodpCalls = 0;
 const { onRequest } = await import(routeUrl);
