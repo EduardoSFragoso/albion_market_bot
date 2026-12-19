@@ -45,7 +45,7 @@ ZIP antes de extrair.
 
 - Go 1.27.5 ou superior — a versão mínima é a diretiva `go` de `go.mod`,
   que é a que a CI e o release usam (setup-go com `go-version-file`).
-- Node.js 22 ou superior e npm.
+- Node.js 24 ou superior e npm (a mesma versão da CI; ver engines na raiz).
 - WebView2 Runtime.
 - Npcap instalado em modo compatível com WinPcap para captura de pacotes.
 

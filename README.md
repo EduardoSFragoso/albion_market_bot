@@ -94,7 +94,9 @@ O limite inicial é de 60 unidades por minuto por IP; `/api/rank` consome 10. O 
 
 1. Suba o repositório pro GitHub.
 2. No dash do Cloudflare: **Workers & Pages → Create → Pages → Connect to Git**.
-3. Root directory: `apps/web`; build command: `npm install --prefix ../.. && npm run build:web --prefix ../..`; output directory: `dist` (Node 20+).
+3. Root directory: `apps/web`; build command: `npm install --prefix ../.. && npm run build:web --prefix ../..`; output directory: `dist` (Node 24, como na CI).
+
+**Nota sobre o Node do Pages:** a versão do Node do projeto de Pages é configurada NO PAINEL do Cloudflare (Settings → Variables and Secrets, variável `NODE_VERSION`) ou por `.nvmrc`/`.node-version` na raiz — este repo NÃO fixa esses arquivos. O default do build system v3 é Node 22.23.4 (doc: Cloudflare Pages → Build image). O `engines` do package.json (`>=24`) alinha com a CI e **só gera aviso do npm** (EBADENGINE): não altera o build do Pages e não falha sem engine-strict. Conferir o Node do projeto no painel antes de mudar dependências que exijam Node novo.
 4. Pronto — as functions em `apps/web/functions` vão junto automaticamente.
 
 Antes de ativar a nova versão das Pages, publique o Worker interno uma vez:

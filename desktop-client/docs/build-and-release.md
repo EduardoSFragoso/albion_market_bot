@@ -8,7 +8,7 @@ release. O app não publica nem instala atualizações por conta própria.
 ## Gerar o executável no Windows
 
 Pré-requisitos: Go 1.27.5+ (a versão mínima é a diretiva `go` de `go.mod`,
-usada pela CI e pelo release via `go-version-file`), Node.js 22+, npm, CLI Wails v3 compatível, WebView2
+usada pela CI e pelo release via `go-version-file`), Node.js 24+, npm, CLI Wails v3 compatível, WebView2
 Runtime e Npcap em modo compatível com WinPcap. Na raiz do monorepo, gere os
 dados de itens se quiser nomes localizados; essa etapa requer rede:
 
