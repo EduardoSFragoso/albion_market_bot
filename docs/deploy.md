@@ -71,6 +71,14 @@ sozinhos quando o merge entra na `main`. Acompanhar o build no dashboard
 depois: `https://albion-market-web.pages.dev/api/` deve listar todos os
 endpoints vigentes.
 
+- **Node do build fixado por arquivo**: o painel do projeto não gerencia
+  variáveis de ambiente (aparece "gerenciado via wrangler.toml; só segredos no
+  dashboard"), então o Node do build do Pages é fixado pelos arquivos
+  `.node-version` (na raiz e em `apps/web/`) com `24`, alinhados com o
+  `engines` da raiz e com a CI. Doc: Cloudflare Pages → Build image
+  (https://developers.cloudflare.com/pages/configuration/build-image/). Segundo
+  essa doc em 2026-11-28, o default do build v3 é Node 22.23.4 — não é fato
+  permanente; o log do build do preview prova qual versão foi lida.
 - O aviso "chunks larger than 1600 kB" do Vite é esperado (índices de itens
   gerados são pesados) e não impede nada.
 - **Fallback de emergência** (Git integration fora do ar, rollback pontual):
