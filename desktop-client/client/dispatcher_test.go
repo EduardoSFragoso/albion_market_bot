@@ -1,8 +1,12 @@
 package client
 
 import (
+	"bytes"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"runtime"
+	"strings"
 	"sync"
 	"testing"
 
@@ -10,6 +14,7 @@ import (
 	"github.com/ao-data/albiondata-client/internal/marketarchive"
 	"github.com/ao-data/albiondata-client/internal/preferences"
 	"github.com/ao-data/albiondata-client/lib"
+	"github.com/sirupsen/logrus"
 )
 
 func TestPublicUploadCategoriesAreAllSentByDefault(t *testing.T) {
@@ -208,5 +213,173 @@ func TestSendMsgToPublicUploaders_ArchivesMarketOrders(t *testing.T) {
 	}
 	if result.Total != 1 || len(result.Orders) != 1 {
 		t.Fatalf("local archive contains %d matches, want 1", result.Total)
+	}
+}
+
+func resetUploaderCacheForTest(t *testing.T) {
+	t.Helper()
+	uploaderCacheMu.Lock()
+	previous := uploaderCache
+	uploaderCache = make(map[string]uploader)
+	uploaderCacheMu.Unlock()
+	t.Cleanup(func() {
+		uploaderCacheMu.Lock()
+		uploaderCache = previous
+		uploaderCacheMu.Unlock()
+	})
+}
+
+func uploaderCacheContainsExact(target string) bool {
+	uploaderCacheMu.Lock()
+	defer uploaderCacheMu.Unlock()
+	_, ok := uploaderCache[target]
+	return ok
+}
+
+func uploaderCacheContainsAnyForm(target string) bool {
+	uploaderCacheMu.Lock()
+	defer uploaderCacheMu.Unlock()
+	if _, ok := uploaderCache[target]; ok {
+		return true
+	}
+	_, ok := uploaderCache[strings.TrimSpace(target)]
+	return ok
+}
+
+func closeUploaderForTest(u uploader) {
+	if nats, ok := u.(*natsUploader); ok && nats.nc != nil {
+		nats.nc.Close()
+	}
+}
+
+func TestCreateUploadersTargetTable(t *testing.T) {
+	resetUploaderCacheForTest(t)
+	previousProcs := runtime.GOMAXPROCS(0)
+	t.Cleanup(func() { runtime.GOMAXPROCS(previousProcs) })
+
+	tests := []struct {
+		name   string
+		target string
+		want   string
+	}{
+		{name: "empty", target: "", want: ""},
+		{name: "spaces", target: "  ", want: ""},
+		{name: "noop lowercase", target: "noop", want: ""},
+		{name: "noop uppercase", target: "NOOP", want: ""},
+		{name: "spaced pow target", target: " https+pow://x.example ", want: "pow"},
+		{name: "default pow target", target: "https+pow://albion-online-data.com", want: "pow"},
+		{name: "http pow target", target: "http+pow://h:1", want: "pow"},
+		{name: "https target", target: "https://h", want: "http"},
+		{name: "http target", target: "http://h", want: "http"},
+		{name: "https scheme only", target: "https://", want: "http"},
+		{name: "nats target", target: "nats://127.0.0.1:1", want: "nats"},
+		{name: "nats short host", target: "nats://x", want: "nats"},
+		{name: "short invalid", target: "abc", want: ""},
+		{name: "pow without scheme separator", target: "http+pow", want: ""},
+		{name: "pow with incomplete scheme", target: "https+pow:", want: ""},
+		{name: "http without scheme separator", target: "http", want: ""},
+		{name: "nats without scheme separator", target: "nats", want: ""},
+		{name: "tls is not an accepted ingest scheme", target: "tls://h", want: ""},
+		{name: "ftp is invalid", target: "ftp://h", want: ""},
+		{name: "long invalid target", target: strings.Repeat("x", 100000), want: ""},
+	}
+
+	for _, tt := range tests {
+		tt := tt
+		t.Run(tt.name, func(t *testing.T) {
+			var got []uploader
+			var recovered any
+			func() {
+				defer func() { recovered = recover() }()
+				got = createUploaders([]string{tt.target})
+			}()
+			if recovered != nil {
+				t.Fatalf("createUploaders panicked for %q: %v", tt.target, recovered)
+			}
+			t.Cleanup(func() {
+				for _, u := range got {
+					closeUploaderForTest(u)
+				}
+			})
+
+			if tt.want == "" {
+				if len(got) != 0 {
+					t.Fatalf("createUploaders returned %d uploaders for invalid target %q, want 0", len(got), tt.target)
+				}
+				if uploaderCacheContainsAnyForm(tt.target) {
+					t.Fatalf("invalid target %q was cached", tt.target)
+				}
+				return
+			}
+
+			if len(got) != 1 {
+				t.Fatalf("createUploaders returned %d uploaders for %q, want 1", len(got), tt.target)
+			}
+			switch tt.want {
+			case "pow":
+				if _, ok := got[0].(*httpUploaderPow); !ok {
+					t.Fatalf("uploader type = %T, want *httpUploaderPow", got[0])
+				}
+			case "http":
+				if _, ok := got[0].(*httpUploader); !ok {
+					t.Fatalf("uploader type = %T, want *httpUploader", got[0])
+				}
+			case "nats":
+				if _, ok := got[0].(*natsUploader); !ok {
+					t.Fatalf("uploader type = %T, want *natsUploader", got[0])
+				}
+			}
+
+			key := strings.TrimSpace(tt.target)
+			if !uploaderCacheContainsExact(key) {
+				t.Fatalf("valid target %q was not cached under its trimmed key %q", tt.target, key)
+			}
+			if key != tt.target && uploaderCacheContainsExact(tt.target) {
+				t.Fatalf("valid target was cached under the untrimmed key %q", tt.target)
+			}
+			again := createUploaders([]string{tt.target})
+			if len(again) != 1 || again[0] != got[0] {
+				t.Fatal("createUploaders did not reuse the cached uploader for the same trimmed target")
+			}
+		})
+	}
+}
+
+func TestCreateUploadersNoopLogsWithoutUploader(t *testing.T) {
+	resetUploaderCacheForTest(t)
+	logger := logrus.StandardLogger()
+	previousOutput := logger.Out
+	previousLevel := logger.Level
+	var output bytes.Buffer
+	logger.SetOutput(&output)
+	logger.SetLevel(logrus.InfoLevel)
+	t.Cleanup(func() {
+		logger.SetOutput(previousOutput)
+		logger.SetLevel(previousLevel)
+	})
+
+	if got := createUploaders([]string{"noop"}); len(got) != 0 {
+		t.Fatalf("noop created %d uploaders, want 0", len(got))
+	}
+	if !strings.Contains(output.String(), "disabled (noop)") {
+		t.Fatalf("noop did not emit the informative log: %s", output.String())
+	}
+}
+
+func TestCreateUploadersPowSchemePrecedence(t *testing.T) {
+	data, err := os.ReadFile("dispatcher.go")
+	if err != nil {
+		t.Fatalf("read dispatcher.go: %v", err)
+	}
+	contents := string(data)
+	for _, pair := range [][2]string{{"https+pow://", "https://"}, {"http+pow://", "http://"}} {
+		powCase := strings.Index(contents, `strings.HasPrefix(target, "`+pair[0]+`")`)
+		httpCase := strings.Index(contents, `strings.HasPrefix(target, "`+pair[1]+`")`)
+		if powCase < 0 || httpCase < 0 {
+			t.Fatalf("could not find the %s and %s cases in dispatcher.go", pair[0], pair[1])
+		}
+		if powCase > httpCase {
+			t.Fatalf("%s must be tested before %s", pair[0], pair[1])
+		}
 	}
 }
