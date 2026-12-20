@@ -1,0 +1,17 @@
+# Cabeçalhos de segurança dos assets estáticos do site (copiado para dist/_headers
+# pelo build; NÃO se aplicam a Pages Functions — as respostas da API levam os
+# cabeçalhos pelo código da Function).
+# A CSP está em MODO DE OBSERVAÇÃO (Content-Security-Policy-Report-Only): não
+# bloqueia nada. O dono confere o Console do navegador no preview e, depois,
+# promove para Content-Security-Policy em um PR seguinte.
+# O sha256 é do script inline de index.html com quebras de linha LF (como o git
+# storja e o Pages serve; no Windows o checkout vira CRLF — o teste normaliza
+# para LF antes de hashear). Se o script inline mudar, recalcular o hash aqui.
+/*
+  Content-Security-Policy-Report-Only: default-src 'none'; script-src 'self' 'sha256-ur8Y2kqwGqltBeArmgHTvoNqES3euG6Vtpz2TO62feg='; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: https://render.albiononline.com; font-src 'self'; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'; frame-ancestors 'none'
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
+  Strict-Transport-Security: max-age=31536000
+  Cross-Origin-Opener-Policy: same-origin
