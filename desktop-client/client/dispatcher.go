@@ -84,11 +84,12 @@ func createUploaders(targets []string) []uploader {
 
 	var uploaders []uploader
 	for _, target := range targets {
+		target = strings.TrimSpace(target)
 		if target == "" {
 			continue
 		}
-		if len(target) < 4 {
-			log.Infof("Got an ingest target that was less than 4 characters, not a valid ingest target: %v", target)
+		if strings.EqualFold(target, "noop") {
+			log.Infof("Ingest target %q is disabled (noop)", target)
 			continue
 		}
 
@@ -98,14 +99,15 @@ func createUploaders(targets []string) []uploader {
 		}
 
 		var u uploader
-		if target[0:8] == "http+pow" || target[0:9] == "https+pow" {
+		switch {
+		case strings.HasPrefix(target, "https+pow://"), strings.HasPrefix(target, "http+pow://"):
 			u = newHTTPUploaderPow(target)
-		} else if target[0:4] == "http" || target[0:5] == "https" {
+		case strings.HasPrefix(target, "https://"), strings.HasPrefix(target, "http://"):
 			u = newHTTPUploader(target)
-		} else if target[0:4] == "nats" {
+		case strings.HasPrefix(target, "nats://"):
 			u = newNATSUploader(target)
-		} else {
-			log.Infof("An invalid ingest target was specified: %v", target)
+		default:
+			log.Infof("An invalid ingest target was specified (length %d)", len(target))
 			continue
 		}
 
