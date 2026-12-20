@@ -1,0 +1,109 @@
+// Testes de segurança sobre o ARTEFATO REAL do build: apps/web/dist/_headers
+// e o script inline de dist/index.html.
+//
+// O teste usa o dist existente ou RODA `npm run build:web` se ele não existir
+// (timeout de 60 s; o build leva ~4 s). O hash do script inline é calculado
+// sobre o conteúdo EXATO extraído do dist, NORMALIZANDO CRLF→LF: o git storja
+// index.html com LF e o Pages (Linux) serve LF; no Windows o checkout vira
+// CRLF, e hashear sem normalizar daria um hash diferente do que o Pages serve.
+// Se o script inline mudar (ou aparecer outro), o teste FALHA com a mensagem
+// "atualize o hash na CSP".
+
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { readFileSync, existsSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
+const DIST = join(ROOT, 'apps', 'web', 'dist');
+
+if (!existsSync(join(DIST, 'index.html'))) {
+	const build = spawnSync('npm', ['run', 'build:web', '--silent'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
+	assert.equal(build.status, 0, `build:web falhou: ${build.stderr}`);
+}
+
+const headersText = readFileSync(join(DIST, '_headers'), 'utf8').replace(/\r\n/g, '\n');
+const html = readFileSync(join(DIST, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
+
+// Regras: blocos não indentados (URL/padrão) seguidos de linhas indentadas
+// "  Nome: valor". Comentário (#) é ignorado.
+const rules = [];
+let current = null;
+for (const line of headersText.split('\n')) {
+	if (!line.trim() || line.trim().startsWith('#')) continue;
+	if (/^\S/.test(line)) {
+		current = { pattern: line.trim(), headers: {} };
+		rules.push(current);
+	} else {
+		const m = line.match(/^\s+([A-Za-z-]+):\s*(.*)$/);
+		if (m && current) current.headers[m[1]] = m[2];
+	}
+}
+
+const rule = rules.find((r) => r.pattern === '/*');
+const H = rule?.headers ?? {};
+
+test('_headers existe no dist, tem a regra /*, <= 100 regras e linhas < 2000 chars', () => {
+	assert.ok(rule, '_headers sem a regra /*');
+	assert.ok(rules.length <= 100, `máximo de 100 regras (doc do Cloudflare): ${rules.length}`);
+	for (const line of headersText.split('\n')) {
+		assert.ok(line.length < 2000, `linha com ${line.length} chars (limite: 2000)`);
+	}
+});
+
+test('CSP está em Report-Only (e NÃO existe a versão que bloqueia)', () => {
+	const csp = H['Content-Security-Policy-Report-Only'];
+	assert.ok(csp, 'falta Content-Security-Policy-Report-Only');
+	assert.equal(H['Content-Security-Policy'], undefined, 'NÃO pode existir Content-Security-Policy bloqueante ainda');
+	for (const directive of [
+		"default-src 'none'",
+		"style-src 'self'",
+		"style-src-attr 'unsafe-inline'",
+		"img-src 'self' data: https://render.albiononline.com",
+		"font-src 'self'",
+		"connect-src 'self'",
+		"manifest-src 'self'",
+		"base-uri 'none'",
+		"form-action 'none'",
+		"object-src 'none'",
+		"frame-ancestors 'none'",
+	]) {
+		assert.ok(csp.includes(directive), `CSP sem a directiva: ${directive}`);
+	}
+	assert.ok(!csp.includes('unsafe-eval'), 'CSP não pode ter unsafe-eval');
+	const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] ?? '';
+	assert.ok(!scriptSrc.includes('unsafe-inline'), 'script-src não pode ter unsafe-inline');
+	assert.ok(!csp.match(/connect-src\s+\*/), 'connect-src não pode ser *');
+});
+
+test('hash sha256 do script inline do dist/index.html está em script-src', () => {
+	const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+	assert.equal(inlineScripts.length, 1, `esperava 1 script inline, achou ${inlineScripts.length}`);
+	const hash = createHash('sha256').update(inlineScripts[0]).digest('base64');
+	const csp = H['Content-Security-Policy-Report-Only'] ?? '';
+	assert.ok(
+		csp.includes(`'sha256-${hash}'`),
+		`atualize o hash na CSP: esperado 'sha256-${hash}' no script-src`,
+	);
+});
+
+test('demais cabeçalhos com valores exatos', () => {
+	assert.equal(H['X-Frame-Options'], 'DENY');
+	assert.equal(H['X-Content-Type-Options'], 'nosniff');
+	assert.equal(H['Referrer-Policy'], 'strict-origin-when-cross-origin');
+	assert.equal(
+		H['Permissions-Policy'],
+		'camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()',
+	);
+	assert.equal(H['Cross-Origin-Opener-Policy'], 'same-origin');
+	// HSTS: max-age apenas — SEM includeSubDomains e SEM preload
+	const hsts = H['Strict-Transport-Security'] ?? '';
+	assert.equal(hsts, 'max-age=31536000');
+	assert.ok(!hsts.includes('includeSubDomains') && !hsts.includes('preload'), 'HSTS sem includeSubDomains/preload');
+	// COEP/CORP propositalmente AUSENTES (podem quebrar as imagens externas)
+	assert.equal(H['Cross-Origin-Embedder-Policy'], undefined);
+	assert.equal(H['Cross-Origin-Resource-Policy'], undefined);
+});
