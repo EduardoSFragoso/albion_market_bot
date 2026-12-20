@@ -41,6 +41,14 @@ mantém até 10 cópias antigas. Versões publicadas em Releases do GitHub inclu
 um ZIP com uma pasta própria e o `.exe`, além de `SHA256SUMS.txt` para validar o
 ZIP antes de extrair.
 
+## Alvos de ingestão
+
+Os destinos de envio aceitos são `https+pow://`, `http+pow://`, `https://`,
+`http://` e `nats://`. O valor `noop` (em qualquer combinação de maiúsculas)
+desliga o envio para aquele alvo. Espaços ao redor do endereço são removidos;
+alvos sem `://` ou com outro esquema são ignorados com uma mensagem de log e não
+criam um uploader.
+
 ## Requisitos no Windows
 
 - Go 1.27.5 ou superior — a versão mínima é a diretiva `go` de `go.mod`,
