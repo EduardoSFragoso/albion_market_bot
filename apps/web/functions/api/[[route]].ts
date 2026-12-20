@@ -63,6 +63,16 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
   const url = new URL(request.url);
   const path = url.pathname.replace(/^\/api/, '') || '/';
 
+  // Cabeçalhos de segurança em TODAS as respostas da API: o _headers do Pages
+  // NÃO se aplica a Pages Functions (doc do Cloudflare), então vão aqui, num
+  // único objeto Espalhado no json() e no gateError() — nenhuma resposta (200,
+  // 400, 404, 429, 502, 503) fica de fora. Não adiciona CORS novo.
+  const securityHeaders = {
+    'x-content-type-options': 'nosniff',
+    'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
+    'referrer-policy': 'no-referrer',
+    'cross-origin-resource-policy': 'same-origin',
+  };
   const json = (data: unknown, status = 200) =>
     new Response(JSON.stringify(data), {
       status,
@@ -70,6 +80,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         'content-type': 'application/json; charset=utf-8',
         'access-control-allow-origin': '*',
         'cache-control': 'public, s-maxage=60, stale-while-revalidate=300',
+        ...securityHeaders,
       },
     });
   const bad = (msg: string, status = 400) => json({ error: msg }, status);
@@ -87,6 +98,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
         'access-control-allow-origin': '*',
         'cache-control': 'no-store',
         ...(status === 429 ? { 'retry-after': '60' } : {}),
+        ...securityHeaders,
       },
     });
 
