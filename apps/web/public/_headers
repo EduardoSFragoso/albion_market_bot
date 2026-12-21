@@ -1,9 +1,9 @@
 # Cabeçalhos de segurança dos assets estáticos do site (copiado para dist/_headers
 # pelo build; NÃO se aplicam a Pages Functions — as respostas da API levam os
 # cabeçalhos pelo código da Function).
-# A CSP está em MODO DE OBSERVAÇÃO (Content-Security-Policy-Report-Only): não
-# bloqueia nada. O dono confere o Console do navegador no preview e, depois,
-# promove para Content-Security-Policy em um PR seguinte.
+# A CSP bloqueia recursos fora da allowlist (Content-Security-Policy). O dono
+# deve conferir o Console do navegador no preview antes do merge; a reversão
+# para observação está documentada em docs/cabecalhos-de-seguranca.md.
 # O sha256 é do script inline de index.html com quebras de linha LF (como o git
 # storja e o Pages serve; no Windows o checkout vira CRLF — o teste normaliza
 # para LF antes de hashear). Se o script inline mudar, recalcular o hash aqui.
