@@ -34,8 +34,11 @@ O app pessoal e seu fluxo de desenvolvimento estão descritos em
 as ordens de mercado observadas durante o jogo e continua enviando os mesmos
 lotes ao AODP; a interface pode ser alternada entre português e inglês.
 Versões do app são publicadas pelo workflow **Desktop release** do GitHub Actions,
-iniciado pela interface do GitHub ou pelo comando `gh` no PowerShell. A release
-inclui um ZIP portátil com checksum SHA-256; o app não se atualiza sozinho.
+com os jobs prepare, build, verify-artifacts e publish e aprovação no Environment
+`release`. O `workflow_dispatch` aceita `modo=ensaio` (somente compila e valida) ou
+`modo=publicar` (publica após a aprovação); um push de tag `desktop-v*` também
+publica. O ZIP portátil leva checksum SHA-256 e atestado de procedência; o app
+não se atualiza sozinho.
 
 ## Como funciona
 
@@ -54,7 +57,8 @@ npm run dev:web      # interface Vite em http://localhost:5173 (sem Pages Functi
 Para usar a API junto com o site, siga também a seção abaixo “Para testar a API localmente junto do site”;
 ela inicia o Worker limitador e as Pages Functions locais.
 
-Para validar as mudanças localmente (Node 24, como na CI):
+O TypeScript é único na raiz da monorepo (`7.0.2`); os workspaces consomem a
+mesma versão. Para validar as mudanças localmente (Node 24, como na CI):
 
 ```bash
 npm run typecheck
@@ -94,9 +98,9 @@ O limite inicial é de 60 unidades por minuto por IP; `/api/rank` consome 10. O 
 
 1. Suba o repositório pro GitHub.
 2. No dash do Cloudflare: **Workers & Pages → Create → Pages → Connect to Git**.
-3. Root directory: `apps/web`; build command: `npm install --prefix ../.. && npm run build:web --prefix ../..`; output directory: `dist` (Node 24, como na CI).
+3. Root directory: `apps/web`; build command: `npm ci --prefix ../.. && npm run build:web --prefix ../..`; output directory: `dist` (Node 24, como na CI).
 
-**Nota sobre o Node do Pages:** a versão do Node do projeto de Pages é configurada NO PAINEL do Cloudflare (Settings → Variables and Secrets, variável `NODE_VERSION`) ou por `.nvmrc`/`.node-version` na raiz — este repo NÃO fixa esses arquivos. O default do build system v3 é Node 22.23.4 (doc: Cloudflare Pages → Build image). O `engines` do package.json (`>=24`) alinha com a CI e **só gera aviso do npm** (EBADENGINE): não altera o build do Pages e não falha sem engine-strict. Conferir o Node do projeto no painel antes de mudar dependências que exijam Node novo.
+**Nota sobre o Node do Pages:** o repositório fixa Node 24 no `engines.node` (`>=24`), nos arquivos `.node-version` da raiz e de `apps/web/` e no `setup-node` da CI. O build v3 não lê `engines`; como o painel deste projeto não gerencia variáveis, os arquivos `.node-version` são o canal de fixação. O `engines` só gera aviso do npm e não substitui o arquivo. Conferir o log do preview para confirmar o patch efetivamente usado no build.
 4. Pronto — as functions em `apps/web/functions` vão junto automaticamente.
 
 Antes de ativar a nova versão das Pages, publique o Worker interno uma vez:
@@ -127,9 +131,26 @@ npm run deploy            # npx wrangler deploy
 3. No Developer Portal → General Information, cole o **Public Key** (conferir com o do wrangler.toml) e:
    - **Interactions Endpoint URL**: `https://albion-market-bot.<seu-subdominio>.workers.dev`
 
+O deploy dos Workers é automático por GitHub Actions quando há push na `main`
+que afete `apps/bot` ou `apps/api-limiter`: o workflow **Deploy Workers** usa o
+Environment `production` com aprovação do dono, na ordem limitador → bot. O
+registro dos comandos continua manual, com o token somente na máquina de quem
+registra.
+
 Para subir uma atualização depois de um merge (register, Pages, Worker, rate limiter e verificação), siga o **[runbook de deploy](docs/deploy.md)**.
 
 Depois disso o bot responde `/preco T4_BAG`, `/craft item:T5_CLOTH`, `/lucro item:T6_MAIN_SWORD`, `/encantamento item:T4_BAG`, `/oportunidades tier_min:4 tier_max:5`, `/diarios tipo:ore tier:4`, `/transmutar recurso:ore tier_de:5 tier_para:6`, `/fundicao item:T4_RUNE_BENEFACTOR`, `/faccao` etc.
+
+## Auditorias e segurança
+
+- O workflow **Security audit** roda actionlint, zizmor, npm audit e govulncheck;
+  é informativo e não substitui os checks obrigatórios da CI.
+- O Dependabot cobre npm da raiz, npm do frontend do desktop, gomod e GitHub
+  Actions; atualizações do Wails são deliberadas e devem ser testadas no app.
+- O site usa cabeçalhos de segurança e CSP bloqueante; a API envia nosniff, CSP
+  restritiva e os demais cabeçalhos. Veja [docs/cabecalhos-de-seguranca.md](docs/cabecalhos-de-seguranca.md).
+- O fechamento da auditoria de dezembro está em
+  [docs/auditoria-2026-12.md](docs/auditoria-2026-12.md).
 
 ## Limitações conhecidas
 
