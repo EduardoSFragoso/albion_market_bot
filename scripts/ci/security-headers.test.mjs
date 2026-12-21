@@ -3,8 +3,9 @@
 //
 // O teste SEMPRE apaga e reconstrói o dist com `npm run build:web` antes de ler
 // os artefatos (timeout de 60 s; o build leva ~5 s), nunca depende de um dist
-// pré-existente. O hash do script inline é calculado
-// sobre o conteúdo EXATO extraído do dist, NORMALIZANDO CRLF→LF: o git storja
+// pré-existente. A análise de tags/atributos fica em html-csp-check.mjs; o hash
+// do script inline é calculado sobre o conteúdo EXATO extraído do dist,
+// NORMALIZANDO CRLF→LF: o git storja
 // index.html com LF e o Pages (Linux) serve LF; no Windows o checkout vira
 // CRLF, e hashear sem normalizar daria um hash diferente do que o Pages serve.
 // Se o script inline mudar (ou aparecer outro), o teste FALHA com a mensagem
@@ -14,9 +15,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { readFileSync, rmSync } from 'node:fs';
-import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { analyzeHtml, sha256Base64 } from './html-csp-check.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = join(ROOT, 'apps', 'web', 'dist');
@@ -93,11 +94,16 @@ test('report-only aparece só no nome da CSP e as duas versões não coexistem',
 	assert.equal(H['Content-Security-Policy'], undefined, 'NÃO pode existir a versão bloqueante');
 });
 
-test('hash sha256 do script inline do dist/index.html está em script-src', () => {
-	const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
-	assert.equal(inlineScripts.length, 1, `esperava 1 script inline, achou ${inlineScripts.length}`);
-	const hash = createHash('sha256').update(inlineScripts[0]).digest('base64');
+test('index.html real é aceito e o hash do script inline está em script-src', () => {
 	const csp = H['Content-Security-Policy-Report-Only'] ?? '';
+	const analysis = analyzeHtml(html, csp);
+	assert.deepEqual(
+		analysis.issues,
+		[],
+		`index.html real foi rejeitado: ${analysis.issues.map((issue) => issue.message).join('; ')}`,
+	);
+	assert.equal(analysis.inlineScripts.length, 1);
+	const hash = sha256Base64(analysis.inlineScripts[0].content);
 	assert.ok(
 		csp.includes(`'sha256-${hash}'`),
 		`atualize o hash na CSP: esperado 'sha256-${hash}' no script-src`,
