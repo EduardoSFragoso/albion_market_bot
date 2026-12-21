@@ -1,8 +1,9 @@
 // Testes de segurança sobre o ARTEFATO REAL do build: apps/web/dist/_headers
 // e o script inline de dist/index.html.
 //
-// O teste usa o dist existente ou RODA `npm run build:web` se ele não existir
-// (timeout de 60 s; o build leva ~4 s). O hash do script inline é calculado
+// O teste SEMPRE apaga e reconstrói o dist com `npm run build:web` antes de ler
+// os artefatos (timeout de 60 s; o build leva ~5 s), nunca depende de um dist
+// pré-existente. O hash do script inline é calculado
 // sobre o conteúdo EXATO extraído do dist, NORMALIZANDO CRLF→LF: o git storja
 // index.html com LF e o Pages (Linux) serve LF; no Windows o checkout vira
 // CRLF, e hashear sem normalizar daria um hash diferente do que o Pages serve.
@@ -12,18 +13,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, rmSync } from 'node:fs';
 import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const DIST = join(ROOT, 'apps', 'web', 'dist');
+const buildOptions = { cwd: ROOT, encoding: 'utf8', timeout: 60_000 };
 
-if (!existsSync(join(DIST, 'index.html'))) {
-	const build = spawnSync('npm', ['run', 'build:web', '--silent'], { cwd: ROOT, encoding: 'utf8', timeout: 60_000 });
-	assert.equal(build.status, 0, `build:web falhou: ${build.stderr}`);
-}
+rmSync(DIST, { recursive: true, force: true });
+const build = process.platform === 'win32'
+	? spawnSync('cmd.exe', ['/d', '/s', '/c', 'npm', 'run', 'build:web', '--silent'], buildOptions)
+	: spawnSync('npm', ['run', 'build:web', '--silent'], buildOptions);
+assert.equal(build.status, 0, `build:web falhou: ${build.stderr || build.error}`);
 
 const headersText = readFileSync(join(DIST, '_headers'), 'utf8').replace(/\r\n/g, '\n');
 const html = readFileSync(join(DIST, 'index.html'), 'utf8').replace(/\r\n/g, '\n');
@@ -77,6 +80,17 @@ test('CSP está em Report-Only (e NÃO existe a versão que bloqueia)', () => {
 	const scriptSrc = csp.match(/script-src ([^;]+)/)?.[1] ?? '';
 	assert.ok(!scriptSrc.includes('unsafe-inline'), 'script-src não pode ter unsafe-inline');
 	assert.ok(!csp.match(/connect-src\s+\*/), 'connect-src não pode ser *');
+});
+
+test('report-only aparece só no nome da CSP e as duas versões não coexistem', () => {
+	const cspLines = headersText
+		.split('\n')
+		.filter((line) => /^\s+Content-Security-Policy/i.test(line));
+	assert.equal(cspLines.length, 1, 'deve existir uma única versão da CSP');
+	assert.ok(cspLines[0].startsWith('  Content-Security-Policy-Report-Only:'), 'a versão deve ser Report-Only');
+	const value = cspLines[0].slice(cspLines[0].indexOf(':') + 1);
+	assert.ok(!value.toLowerCase().includes('report-only'), 'report-only não pode aparecer no valor da diretiva');
+	assert.equal(H['Content-Security-Policy'], undefined, 'NÃO pode existir a versão bloqueante');
 });
 
 test('hash sha256 do script inline do dist/index.html está em script-src', () => {
