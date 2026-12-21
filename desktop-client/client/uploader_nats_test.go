@@ -335,3 +335,63 @@ func TestGoModUsesNATSGo(t *testing.T) {
 		t.Error("go.mod go directive changed from 1.27.5")
 	}
 }
+
+var natsCredentialTargets = []struct {
+	name   string
+	prefix string
+}{
+	{name: "password", prefix: "nats://user:password@"},
+	{name: "token", prefix: "nats://token@"},
+}
+
+func assertNATSLogRedacted(t *testing.T, output, wantTarget string) {
+	t.Helper()
+	for _, secret := range []string{"user", "password", "token"} {
+		if strings.Contains(output, secret) {
+			t.Fatalf("log exposes NATS userinfo %q: %s", secret, output)
+		}
+	}
+	if !strings.Contains(output, wantTarget) {
+		t.Fatalf("log does not contain redacted target %q: %s", wantTarget, output)
+	}
+}
+
+func TestNATSUploaderRedactsCredentialsInConnectError(t *testing.T) {
+	for _, tt := range natsCredentialTargets {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := captureNATSLogs(t)
+			u := newNATSUploader(tt.prefix + "%")
+			if u == nil {
+				t.Fatal("newNATSUploader returned nil for a malformed URL")
+			}
+			t.Cleanup(func() { closeUploaderForTest(u) })
+			assertNATSLogRedacted(t, logs.String(), "<invalid NATS URL>")
+		})
+	}
+}
+
+func TestNATSUploaderRedactsCredentialsWhenConnectionIsNil(t *testing.T) {
+	for _, tt := range natsCredentialTargets {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := captureNATSLogs(t)
+			u := &natsUploader{url: tt.prefix + "127.0.0.1:4222"}
+			u.sendToIngest([]byte("x"), "nilConnection.topic", nil, "")
+			assertNATSLogRedacted(t, logs.String(), "nats://127.0.0.1:4222")
+		})
+	}
+}
+
+func TestNATSUploaderRedactsCredentialsInPublishError(t *testing.T) {
+	for _, tt := range natsCredentialTargets {
+		t.Run(tt.name, func(t *testing.T) {
+			server := newFakeNATSServer(t, "", 1024)
+			u := newNATSUploader("nats://" + server.addr).(*natsUploader)
+			u.url = tt.prefix + server.addr
+			t.Cleanup(func() { closeUploaderForTest(u) })
+			logs := captureNATSLogs(t)
+
+			u.sendToIngest(bytes.Repeat([]byte("x"), 2*1024*1024), "redacted.topic", nil, "")
+			assertNATSLogRedacted(t, logs.String(), "nats://"+server.addr)
+		})
+	}
+}
