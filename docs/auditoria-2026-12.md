@@ -1,0 +1,44 @@
+# Auditoria do albion_market_bot (dezembro de 2026)
+
+Escopo: monorepo com packages/core, apps/web (Pages), apps/bot e apps/api-limiter (Workers), desktop-client (Go/Wails) e a CI. Método: um auditor leu o código, rodou o que o ambiente permitiu e fez mutação em cópia descartável de cada PR; outra IA implementou. Tudo o que está escrito nos docs anteriores foi tratado como alegação a verificar.
+
+## Resolvido (por severidade, com o PR)
+
+Média
+- Parser Photon do desktop: um pacote de 34 bytes alocava cerca de 1,9 GiB, contagem enorme dava falta de memória e aninhamento de 8 MB dava estouro de pilha; depois do primeiro conserto ainda havia amplificação de cerca de 916 vezes por aninhamento. Resolvido com limite de contagem por bytes restantes, limite de profundidade, orçamento total de alocação (cerca de 16 vezes a entrada) e recover. PR #99.
+- Build do desktop com Go 1.25.0 (o go.mod): 42 vulnerabilidades da biblioteca padrão alcançadas pelo código (achadas pelo govulncheck do Security audit). go.mod passou para 1.27.5; o executável do release desktop-v0.1.4 embute go1.27.5 (confirmado com `go version -m` no binário publicado). PR #107.
+- Release do desktop: um job com escrita e credencial persistida fazia o build; cache envenenável no setup-node e setup-go; ninguém barrava a publicação. Resolvido com os jobs prepare, build, verify-artifacts e publish, sem cache, Environment release com revisor obrigatório, verificação de SHA-256, atestado de procedência e ruleset de tags desktop-v* ativo com bloqueio de apagar/atualizar. PRs #110, #111.
+- Bot do Discord em produção defasado em relação à API (o /transmutar mostrava "Station fee NaN%"), e os testes do bot usavam um mock do contrato antigo. Corrigido com republicação do bot, teste de contrato contra a Pages Function real e deploy automático dos Workers com aprovação. PRs #98, #100.
+- Segredo DISCORD_BOT_TOKEN guardado no Worker sem nenhum uso no código: removido; docs e README deixaram de mandar recriá-lo no Worker. O token continua apenas no registro local dos comandos. PRs #97, #98 e ação do dono.
+- Uploaders do desktop: alvos de ingestão de 4 a 8 caracteres (inclusive o `noop` documentado) davam panic por fatia fixa; o erro de conexão do NATS era descartado; biblioteca go-nats de 2018 impedia o Dependabot. Resolvido com HasPrefix, noop tratado e migração para nats.go v1.25.0 com reconexão. O follow-up do mesmo PR também removeu userinfo das URLs dos logs NATS, com testes para senha e token. PR #118.
+- Dependabot sem cobertura de módulos Go e do frontend do desktop, limite de 1 PR e sem auditorias na CI. PRs #101 e #112 (ignore deliberado do Wails); workflow Security audit com actionlint, zizmor, npm audit e govulncheck.
+
+Baixa
+- Site sem CSP, HSTS, X-Frame-Options, Permissions-Policy nem COOP; API sem nosniff e CSP restritiva. CSP primeiro em observação (#117), depois bloqueante (#119), com testes sobre o dist real e sobre o index.html.
+- TypeScript misto (5.9.3 em web, bot e core; 7.0.2 no limitador): alinhado em 7.0.2, com engines do Node 24 (#112) e .node-version com `24` para o build do Pages (#116). O patch exato do Node usado no build do Pages não foi verificado no log do preview.
+- Docs desatualizados (KV, build:bot, caminho pessoal, token do Worker): #97, #98.
+- Testes de estrutura de workflows (permissões, SHAs, segredos, comentários) e baseline do zizmor: #100, #101, #107, #110.
+
+## Pendente e aceito
+Dono
+- Token da Cloudflare dos deploys sem data de expiração: trocar por volta de 12 meses (docs/configuracao-repositorio.md).
+- Previews do Pages públicos (sem Cloudflare Access): risco baixo aceito; a configuração effective do painel não foi auditada neste PR.
+- Access-Control-Allow-Origin: * na API (nas respostas JSON e de erro); os assets estáticos não definem esse cabeçalho no `_headers`. Dados públicos, sem cookie; risco baixo aceito.
+- Conferir no painel do Pages se o build command usa `npm ci --prefix ../.. && npm run build:web --prefix ../..`; o README foi atualizado, mas a configuração effective do painel não foi auditada.
+- Releases do desktop: o app instalado continua antigo até instalar um release `desktop-v*` posterior ao #118. O desktop-v0.1.4 é de 2026-12-19, é anterior à migração NATS e não deve ser tratado como contendo esse conserto.
+Próxima IA (cada item em PR próprio, com passo 0 e mutação)
+- Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa de compressão).
+- Atualização deliberada do Wails (wails/v3 e @wailsio/runtime) testando o app de verdade.
+- Websocket local do desktop (opt-in): escuta em todas as interfaces e o CheckOrigin dá panic com Origin ausente.
+- Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados pelo limite de contagem; decisão documentada pendente.
+- Permissões do arquivo de log do desktop (0644) e comportamento de permissões no Windows.
+- Erros 400/404/502 da API herdam cache público de 60 s; 429/503 usam `no-store` (hipótese a medir).
+- Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: não verificados em produção.
+- 3 achados do zizmor remanescentes na baseline (fora de desktop-release.yml).
+- compatibility_date de 2024-09-23 do Worker do bot.
+
+## Não verificado
+Limites do plano gratuito da Cloudflare, comportamento do Discord para menções em respostas de interação (só fonte secundária), latência real dos comandos síncronos do bot (limite de 3 s), caminho de pacote hostil de ponta a ponta com fragmentos pela rede real e pcap, código específico de Windows e o app Wails em execução, `go test -race`, e a leitura dos logs de build e de execução da Cloudflare (o auditor só viu o que o dono colou). Não há assinatura de código documentada no workflow de release: a integridade publicada é checksum SHA-256 e atestado de procedência do GitHub.
+
+## Como reverter
+Site: rollback do deployment no painel do Pages ou revert do PR. Workers: `npx wrangler deployments list` e `npx wrangler rollback <id-da-versão>`. Desktop: publicar uma versão nova; o ruleset ativo de tags desktop-v* bloqueia apagar e atualizar tags. Detalhes em docs/deploy.md e docs/cabecalhos-de-seguranca.md.
