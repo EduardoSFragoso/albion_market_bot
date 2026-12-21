@@ -4,6 +4,92 @@ Leia este arquivo **antes** de mexer no repositório. Ele descreve estrutura, co
 contratos que não podem quebrar, armadilhas conhecidas e pendências. Atualizar **na
 mesma alteração** que mudar algo estrutural (regra do [AGENTS.md](AGENTS.md)).
 
+## Estado depois da auditoria (2026-12)
+
+Este bloco resume o estado verificado em 2026-12-21; o histórico anterior é
+preservado abaixo. O relatório e as correções de conferência estão em
+[docs/auditoria-2026-12.md](docs/auditoria-2026-12.md).
+
+### Produção e publicação
+
+- **Site e API (Pages):** projeto Git-connected; merge na `main` dispara build e
+  publish. Root `apps/web`, build `npm ci --prefix ../.. && npm run build:web --prefix ../..`,
+  output `dist`; Node 24 fixado por `engines`, `.node-version` na raiz e em
+  `apps/web/` e pela CI. A configuração effective do painel não foi auditada.
+- **Workers (bot e api-limiter):** workflow **Deploy Workers** no push da `main` ou
+  `workflow_dispatch`, com aprovação no Environment `production`; o limitador
+  publica antes do bot. O registro dos comandos continua manual e usa o token
+  somente na máquina de quem registra.
+- **Desktop:** workflow **Desktop release** com prepare → build → verify-artifacts
+  → publish, Environment `release`, checksum SHA-256 e atestado de procedência.
+  O `workflow_dispatch` tem `modo=ensaio` (sem publicar) e `modo=publicar`; push
+  de tag `desktop-v*` também publica. O release v0.1.4 é anterior ao #118; um
+  release posterior é necessário para os uploaders.
+- **Segurança:** CSP bloqueante no site e cabeçalhos de segurança na API;
+  Security audit informativo e Dependabot completo. Detalhes em
+  [docs/cabecalhos-de-seguranca.md](docs/cabecalhos-de-seguranca.md).
+
+### Pendências aceitas
+
+**Dono**
+- Token da Cloudflare dos deploys sem data de expiração: trocar por volta de 12
+  meses (docs/configuracao-repositorio.md).
+- Previews do Pages públicos (sem Cloudflare Access): risco baixo aceito; a
+  configuração effective do painel não foi auditada neste PR.
+- Access-Control-Allow-Origin: * na API (nas respostas JSON e de erro); os assets
+  estáticos não definem esse cabeçalho no `_headers`. Dados públicos, sem cookie;
+  risco baixo aceito.
+- Conferir no painel do Pages se o build command usa
+  `npm ci --prefix ../.. && npm run build:web --prefix ../..`; o README foi
+  atualizado, mas a configuração effective do painel não foi auditada.
+- Releases do desktop: o app instalado continua antigo até instalar um release
+  `desktop-v*` posterior ao #118. O desktop-v0.1.4 é de 2026-12-19, é anterior à
+  migração NATS e não deve ser tratado como contendo esse conserto.
+
+**Próxima IA (cada item em PR próprio, com passo 0 e mutação)**
+- Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa
+  de compressão).
+- Atualização deliberada do Wails (wails/v3 e @wailsio/runtime) testando o app de
+  verdade.
+- Websocket local do desktop (opt-in): escuta em todas as interfaces e o
+  CheckOrigin dá panic com Origin ausente.
+- Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados
+  pelo limite de contagem; decisão documentada pendente.
+- Permissões do arquivo de log do desktop (0644) e comportamento de permissões no
+  Windows.
+- Erros 400/404/502 da API herdam cache público de 60 s; 429/503 usam `no-store`
+  (hipótese a medir).
+- Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
+  Pages: não verificados em produção.
+- 3 achados do zizmor remanescentes na baseline (fora de desktop-release.yml).
+- compatibility_date de 2024-09-23 do Worker do bot.
+
+### Verificação e rollback
+
+Os runbooks e os comandos já documentados estão em
+[docs/deploy.md](docs/deploy.md) e
+[docs/cabecalhos-de-seguranca.md](docs/cabecalhos-de-seguranca.md).
+
+```bash
+npm run typecheck
+npm run test:ci-scripts
+cd desktop-client && go vet ./... && go test ./...
+cd apps/bot && npx wrangler deployments list
+npx wrangler rollback <id-da-versão>
+curl -sI <url>
+```
+
+Site: rollback do deployment no Pages ou `git revert`. Workers: listar deployments
+e fazer rollback pelo ID copiado. Desktop: publicar uma versão nova; o ruleset
+ativo de tags `desktop-v*` bloqueia apagar e atualizar tags.
+
+### Regra de trabalho
+
+- Um PR por risco.
+- Passo 0 com prova de premissa antes de editar.
+- Mutação em cópia descartável, restaurando o original depois.
+- Teste do artefato real (dist, Function, workflow ou binário), não só do código-fonte.
+
 ## Ponto salvo — 2026-11-29 (catálogo confirmado pelo scan do mercado)
 
 - O scan local de Thetford continha 305.046 registros válidos e 7.028 IDs distintos; nenhum dado bruto, preço ou ordem foi incluído no repositório.
