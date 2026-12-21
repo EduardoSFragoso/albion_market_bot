@@ -94,7 +94,7 @@ test('report-only aparece só no nome da CSP e as duas versões não coexistem',
 });
 
 test('hash sha256 do script inline do dist/index.html está em script-src', () => {
-	const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map((m) => m[1]);
+	const inlineScripts = [...html.matchAll(/<script>([\s\S]*?)<\/script>/gi)].map((m) => m[1]);
 	assert.equal(inlineScripts.length, 1, `esperava 1 script inline, achou ${inlineScripts.length}`);
 	const hash = createHash('sha256').update(inlineScripts[0]).digest('base64');
 	const csp = H['Content-Security-Policy-Report-Only'] ?? '';
