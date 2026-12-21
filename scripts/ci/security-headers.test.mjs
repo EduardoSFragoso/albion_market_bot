@@ -58,10 +58,10 @@ test('_headers existe no dist, tem a regra /*, <= 100 regras e linhas < 2000 cha
 	}
 });
 
-test('CSP está em Report-Only (e NÃO existe a versão que bloqueia)', () => {
-	const csp = H['Content-Security-Policy-Report-Only'];
-	assert.ok(csp, 'falta Content-Security-Policy-Report-Only');
-	assert.equal(H['Content-Security-Policy'], undefined, 'NÃO pode existir Content-Security-Policy bloqueante ainda');
+test('CSP bloqueante existe e a versão Report-Only NÃO existe', () => {
+	const csp = H['Content-Security-Policy'];
+	assert.ok(csp, 'falta Content-Security-Policy bloqueante');
+	assert.equal(H['Content-Security-Policy-Report-Only'], undefined, 'NÃO pode existir a versão Report-Only');
 	for (const directive of [
 		"default-src 'none'",
 		"style-src 'self'",
@@ -83,19 +83,19 @@ test('CSP está em Report-Only (e NÃO existe a versão que bloqueia)', () => {
 	assert.ok(!csp.match(/connect-src\s+\*/), 'connect-src não pode ser *');
 });
 
-test('report-only aparece só no nome da CSP e as duas versões não coexistem', () => {
+test('report-only não aparece e as duas versões da CSP não coexistem', () => {
 	const cspLines = headersText
 		.split('\n')
 		.filter((line) => /^\s+Content-Security-Policy/i.test(line));
 	assert.equal(cspLines.length, 1, 'deve existir uma única versão da CSP');
-	assert.ok(cspLines[0].startsWith('  Content-Security-Policy-Report-Only:'), 'a versão deve ser Report-Only');
+	assert.ok(cspLines[0].startsWith('  Content-Security-Policy:'), 'a versão deve ser bloqueante');
 	const value = cspLines[0].slice(cspLines[0].indexOf(':') + 1);
 	assert.ok(!value.toLowerCase().includes('report-only'), 'report-only não pode aparecer no valor da diretiva');
-	assert.equal(H['Content-Security-Policy'], undefined, 'NÃO pode existir a versão bloqueante');
+	assert.equal(H['Content-Security-Policy-Report-Only'], undefined, 'NÃO pode existir a versão Report-Only');
 });
 
 test('index.html real é aceito e o hash do script inline está em script-src', () => {
-	const csp = H['Content-Security-Policy-Report-Only'] ?? '';
+	const csp = H['Content-Security-Policy'] ?? '';
 	const analysis = analyzeHtml(html, csp);
 	assert.deepEqual(
 		analysis.issues,
