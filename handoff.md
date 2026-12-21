@@ -73,9 +73,9 @@ Os runbooks e os comandos já documentados estão em
 ```bash
 npm run typecheck
 npm run test:ci-scripts
-cd desktop-client && go vet ./... && go test ./...
-cd apps/bot && npx wrangler deployments list
-npx wrangler rollback <id-da-versão>
+(cd desktop-client && go vet ./... && go test ./...)
+(cd apps/bot && npx wrangler deployments list)
+(cd apps/bot && npx wrangler rollback <id-da-versão>)
 curl -sI <url>
 ```
 
