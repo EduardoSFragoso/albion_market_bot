@@ -33,6 +33,10 @@ jobs:
       - name: Testes do bot (assinatura e replay)
         run: npm run test:bot
 
+      - name: Smoke do Worker do bot no workerd
+        run: npm run test:bot-runtime
+        timeout-minutes: 5
+
       - name: Testes do cache da API do core
         run: npm run test:api-cache
 
