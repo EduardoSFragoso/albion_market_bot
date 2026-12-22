@@ -1,9 +1,9 @@
 // Teste da Function REAL de /api/* com os cabeçalhos de segurança.
 // Mesmapattern do api-rate-limit.test.mjs: a Function é carregada do fonte .ts
 // (types stripados com node:module) com ONLY o @albion/core stubado; o
-// api-validation real é importado. Cobre JSON 200, 400, 404, 429 e 503 —
-// nenhum caminho pode ficar sem os 4 cabeçalhos novos, e os antigos
-// (content-type, ACAO, cache-control, retry-after) continuam iguais.
+// api-validation real é importado. Cobre JSON 200, 400, 404, 429, 502 e 503 —
+// nenhum caminho pode ficar sem os 4 cabeçalhos novos; sucessos mantêm o cache
+// antigo e erros usam no-store, sem mudar os demais cabeçalhos.
 
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
@@ -17,7 +17,7 @@ const routePath = process.env.API_ROUTE_UNDER_TEST
 const validationUrl = new URL('../api-validation.ts', import.meta.url).href;
 const coreStub = `
 export const MAIN_CITIES = ['Thetford', 'Fort Sterling', 'Lymhurst', 'Bridgewatch', 'Martlock', 'Caerleon', 'Brecilien', 'Black Market'];
-export async function fetchPrices(server, ids) { globalThis.__aodpCalls++; globalThis.__aodpServer = server; globalThis.__aodpPriceIds = ids; return []; }
+export async function fetchPrices(server, ids) { if (globalThis.__aodpFail) throw new Error('upstream simulated'); globalThis.__aodpCalls++; globalThis.__aodpServer = server; globalThis.__aodpPriceIds = ids; return []; }
 export async function fetchHistory() { globalThis.__aodpCalls++; return []; }
 export function searchItems() { return []; }
 export function getItem(id) { return id === 'T4_BAG' ? { id, en: 'Bag', pt: 'Bolsa', tier: 4, ench: 0, cat: 'bag', craftable: 1 } : undefined; }
@@ -47,7 +47,7 @@ export function safeBuyCities(cities, includeRisky) {
 export function calcJournal(args) { return { ok: true, profit: 1, journalCost: args.buyCity === 'Caerleon' ? 10 : 100 }; }
 export function journalPriceIds() { return []; }
 export function getJournalType(key) { return { key }; }
-export function planTransmute() { return undefined; }
+export function planTransmute() { return { sourceId: 'T4_ORE', targetId: 'T4_ORE@1' }; }
 export function calcTransmute() { return { ok: true, profit: 1 }; }
 export function calcFoundry() { return { ok: true, profit: 1 }; }
 export function foundryPriceIds() { return []; }
@@ -109,24 +109,37 @@ test('JSON 200 (raiz, search, prices, craft, rank) leva os 4 cabeçalhos e mant�
   }
 });
 
-test('transmute também leva os 4 cabeçalhos (qualquer status)', async () => {
-  const response = await onRequest(context('/api/transmute?resource=ore&tier_de=5&tier_para=6', allow, ipHeaders));
+test('transmute também leva os 4 cabeçalhos e mantém o cache de sucesso', async () => {
+  const response = await onRequest(context('/api/transmute?resource=ore&fromTier=5&toTier=6&buyCity=Thetford&sellCity=Thetford', allow, ipHeaders));
+  assert.equal(response.status, 200);
   for (const [name, value] of Object.entries(SECURITY)) {
     assert.equal(response.headers.get(name), value, `cabeçalho ${name} no transmute`);
   }
   assert.equal(response.headers.get('content-type'), 'application/json; charset=utf-8');
+  assert.equal(response.headers.get('cache-control'), CACHE_JSON);
 });
 
-test('404 de rota desconhecida leva os cabeçalhos', async () => {
+test('404 de rota desconhecida leva os cabeçalhos e no-store', async () => {
   const response = await onRequest(context('/api/rota-inexistente', allow, ipHeaders));
   assert.equal(response.status, 404);
-  await assertSecurity(response, CACHE_JSON);
+  await assertSecurity(response, CACHE_NO_STORE);
 });
 
-test('400 de parâmetro inválido leva os cabeçalhos', async () => {
+test('400 de parâmetro inválido leva os cabeçalhos e no-store', async () => {
   const response = await onRequest(context('/api/craft?item=T4_BAG&buyCity=Unknown', allow, ipHeaders));
   assert.equal(response.status, 400);
-  await assertSecurity(response, CACHE_JSON);
+  await assertSecurity(response, CACHE_NO_STORE);
+});
+
+test('502 de upstream leva os cabeçalhos e no-store', async () => {
+  globalThis.__aodpFail = true;
+  try {
+    const response = await onRequest(context('/api/prices?items=T4_BAG', allow, ipHeaders));
+    assert.equal(response.status, 502);
+    await assertSecurity(response, CACHE_NO_STORE);
+  } finally {
+    globalThis.__aodpFail = false;
+  }
 });
 
 test('429 do limitador leva os cabeçalhos e mantém retry-after e no-store', async () => {

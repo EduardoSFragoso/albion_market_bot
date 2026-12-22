@@ -79,7 +79,7 @@ export const onRequest: PagesFunction<Env> = async ({ request, env }) => {
       headers: {
         'content-type': 'application/json; charset=utf-8',
         'access-control-allow-origin': '*',
-        'cache-control': 'public, s-maxage=60, stale-while-revalidate=300',
+        'cache-control': status >= 400 ? 'no-store' : 'public, s-maxage=60, stale-while-revalidate=300',
         ...securityHeaders,
       },
     });
