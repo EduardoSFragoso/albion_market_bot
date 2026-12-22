@@ -93,7 +93,7 @@ func (config *config) SetupFlags() {
 			config.DisableUpload = false
 		}
 
-		log.Infof("config.PublicIngestBaseUrls: %v", config.PublicIngestBaseUrls)
+		log.Infof("config.PublicIngestBaseUrls: %v", redactTargetList(config.PublicIngestBaseUrls))
 		log.Infof("config.DisableUpload: %v", config.DisableUpload)
 	}
 
