@@ -2,8 +2,12 @@ package client
 
 import (
 	"encoding/json"
+	"errors"
+	"fmt"
+	"net"
 	"net/http"
 	"sync"
+	"time"
 
 	"strings"
 
@@ -74,7 +78,10 @@ func createDispatcher() {
 	if ConfigGlobal.EnableWebsockets {
 		wsHub = newHub()
 		go wsHub.run()
-		go runHTTPServer()
+		if err := runHTTPServer(); err != nil {
+			// A websocket failure must not take down packet capture or uploads.
+			ConfigGlobal.EnableWebsockets = false
+		}
 	}
 }
 
@@ -233,16 +240,80 @@ func sendMsgToUploaders(msg []byte, topic string, uploaders []uploader, state *a
 	}
 }
 
-func runHTTPServer() {
-	http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
-		serveWs(wsHub, w, r)
-	})
+const (
+	websocketListenAddr        = "127.0.0.1:8099"
+	websocketReadHeaderTimeout = 5 * time.Second
+	websocketIdleTimeout       = 60 * time.Second
+	websocketMaxHeaderBytes    = 16 * 1024
+)
 
-	err := http.ListenAndServe(":8099", nil)
+type wsHTTPServer struct {
+	server   *http.Server
+	listener net.Listener
+}
 
+func (s *wsHTTPServer) Close() error {
+	return s.server.Close()
+}
+
+func runHTTPServer() error {
+	_, err := startHTTPServer(websocketListenAddr, wsHub)
 	if err != nil {
-		log.Panic("ListenAndServe: ", err)
+		log.Errorf("WebSocket server failed: %v", err)
 	}
+	return err
+}
+
+// startHTTPServer binds before starting Serve so a busy port is returned to
+// the caller instead of becoming a panic in a goroutine.
+func startHTTPServer(addr string, hub *WSHub) (*wsHTTPServer, error) {
+	if hub == nil {
+		return nil, errors.New("websocket hub is nil")
+	}
+
+	listener, err := listenWebsocket(addr)
+	if err != nil {
+		return nil, err
+	}
+
+	mux := http.NewServeMux()
+	mux.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+		serveWs(hub, w, r)
+	})
+	server := &http.Server{
+		Addr:              addr,
+		Handler:           mux,
+		ReadHeaderTimeout: websocketReadHeaderTimeout,
+		IdleTimeout:       websocketIdleTimeout,
+		MaxHeaderBytes:    websocketMaxHeaderBytes,
+	}
+	wsServer := &wsHTTPServer{server: server, listener: listener}
+
+	go func() {
+		// WebSocket connections are hijacked; their read/write deadlines live
+		// in ws_client.go after the upgrade.
+		if err := server.Serve(listener); err != nil && !errors.Is(err, http.ErrServerClosed) {
+			log.Errorf("WebSocket server stopped: %v", err)
+		}
+	}()
+	return wsServer, nil
+}
+
+func listenWebsocket(addr string) (net.Listener, error) {
+	host, _, err := net.SplitHostPort(addr)
+	if err != nil {
+		return nil, fmt.Errorf("invalid websocket listen address %q: %w", addr, err)
+	}
+	ip := net.ParseIP(host)
+	if ip == nil || !ip.IsLoopback() {
+		return nil, fmt.Errorf("websocket listen address %q is not loopback", addr)
+	}
+
+	listener, err := net.Listen("tcp", addr)
+	if err != nil {
+		return nil, fmt.Errorf("listen websocket on %s: %w", addr, err)
+	}
+	return listener, nil
 }
 
 func sendMsgToWebSockets(msg []byte, topic string) {
