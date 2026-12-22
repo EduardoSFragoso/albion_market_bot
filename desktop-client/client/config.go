@@ -227,21 +227,21 @@ func (config *config) setupCommonFlags() {
 		&config.PublicIngestBaseUrls,
 		"i",
 		"https+pow://albion-online-data.com",
-		"Base URL to send PUBLIC data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated.",
+		"Base URL to send PUBLIC data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated. Credentials in URLs are removed from logs.",
 	)
 
 	flag.StringVar(
 		&config.PrivateIngestBaseUrls,
 		"p",
 		"",
-		"Base URL to send PRIVATE data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated.",
+		"Base URL to send PRIVATE data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated. Credentials in URLs are removed from logs.",
 	)
 
 	flag.StringVar(
 		&config.RecordPath,
 		"record",
 		"",
-		"Enable recording commands to a file for debugging later.",
+		"Enable recording commands to a private file for debugging later. Raw packets may contain player data.",
 	)
 }
 
