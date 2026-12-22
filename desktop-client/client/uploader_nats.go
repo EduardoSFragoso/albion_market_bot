@@ -8,12 +8,14 @@ import (
 	"github.com/nats-io/nats.go"
 )
 
+const invalidNATSURL = "<invalid NATS URL>"
+
 // redactNATSURL keeps the original invalid-URL marker for compatibility with
 // the NATS uploader's logs; valid URLs use the shared redactor.
 func redactNATSURL(raw string) string {
 	redacted := redactTarget(raw)
 	if strings.HasPrefix(redacted, invalidTargetPrefix) {
-		return "<invalid NATS URL>"
+		return invalidNATSURL
 	}
 	return redacted
 }
@@ -28,9 +30,18 @@ func natsErrorMessage(err error, rawURL string) string {
 	if err == nil {
 		return ""
 	}
-	message := err.Error()
+	redactedURL := ""
 	if rawURL != "" {
-		message = strings.ReplaceAll(message, rawURL, redactNATSURL(rawURL))
+		redactedURL = redactNATSURL(rawURL)
+		if redactedURL == invalidNATSURL {
+			// nats.go and net/url quote and escape malformed URLs in their
+			// errors. Never return that raw text for an invalid target.
+			return "invalid NATS URL"
+		}
+	}
+	message := err.Error()
+	if redactedURL != "" {
+		message = strings.ReplaceAll(message, rawURL, redactedURL)
 	}
 	return redactNATSLogText(message)
 }

@@ -24,7 +24,7 @@ var logURLPattern = regexp.MustCompile(`(?i)[a-z][a-z0-9+.-]*://[^\s<>"',]+`)
 // These fallbacks cover URLs embedded in library error messages, including a
 // nested URL in a query value. They are deliberately limited to URL authorities
 // and sensitive query names; ordinary log text is left alone.
-var logUserinfoPattern = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^/\s<>"']*@`)
+var logUserinfoPattern = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)(?:\\.|[^/\s<>"'])*@`)
 var logSensitiveQueryPattern = regexp.MustCompile(`(?i)([?&](?:token|key|secret|password|pass|auth|sig|signature|apikey|api_key|access_token|api-key|access-token|client_secret|client-secret)=)[^&\s<>"']*`)
 
 func invalidTarget(raw string) string {
@@ -93,8 +93,11 @@ func redactURLCandidate(candidate string) string {
 // redactLogText redacts URLs embedded in an error or other log message. The
 // fallbacks also cover malformed URLs and URLs nested in another URL's query.
 func redactLogText(text string) string {
-	redacted := logURLPattern.ReplaceAllStringFunc(text, redactURLCandidate)
-	redacted = logUserinfoPattern.ReplaceAllString(redacted, "$1")
+	// Redact authorities before splitting URL candidates at quotes. Library
+	// errors escape embedded quotes, so the escaped-quote form must be consumed
+	// as part of the userinfo rather than left as an unmatched suffix.
+	redacted := logUserinfoPattern.ReplaceAllString(text, "$1")
+	redacted = logURLPattern.ReplaceAllStringFunc(redacted, redactURLCandidate)
 	redacted = logSensitiveQueryPattern.ReplaceAllString(redacted, "${1}***")
 	return redacted
 }
@@ -104,4 +107,17 @@ func redactError(err error) string {
 		return ""
 	}
 	return redactLogText(err.Error())
+}
+
+// redactErrorForTarget fails closed when the configured target itself is not
+// an absolute URL. Library errors quote and escape malformed URLs, so returning
+// their text can otherwise leave credential suffixes outside the redacted part.
+func redactErrorForTarget(err error, target string) string {
+	if err == nil {
+		return ""
+	}
+	if target != "" && strings.HasPrefix(redactTarget(target), invalidTargetPrefix) {
+		return "invalid URL"
+	}
+	return redactError(err)
 }

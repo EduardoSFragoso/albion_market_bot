@@ -36,7 +36,7 @@ func (u *httpUploader) sendToIngest(body []byte, topic string, state *albionStat
 
 	req, err := http.NewRequest("POST", fullURL, bytes.NewBuffer([]byte(body)))
 	if err != nil {
-		log.Errorf("Error while create new request: %s", redactError(err))
+		log.Errorf("Error while create new request: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 
@@ -44,7 +44,7 @@ func (u *httpUploader) sendToIngest(body []byte, topic string, state *albionStat
 
 	resp, err := u.client.Do(req)
 	if err != nil {
-		log.Errorf("Error while sending ingest with data: %s", redactError(err))
+		log.Errorf("Error while sending ingest with data: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 

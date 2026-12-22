@@ -211,3 +211,40 @@ func TestRedactionLargeLogBatch(t *testing.T) {
 	}
 	assertNoLogSecrets(t, logs.String(), "ingestUser", "ingestPassword", "ingestToken")
 }
+
+func TestRedactLogTextEscapedQuotedURL(t *testing.T) {
+	input := `parse "nats://quotedUser:\"quotedSecret\"@": net/url: invalid userinfo`
+	got := redactLogText(input)
+	assertNoLogSecrets(t, got, "quotedUser", "quotedSecret")
+}
+
+func TestNATSUploaderRedactsQuotedMalformedConnectionError(t *testing.T) {
+	tests := []struct {
+		name   string
+		target string
+	}{
+		{name: "double quotes", target: `nats://quotedUser:"quotedSecret"@`},
+		{name: "escaped double quotes", target: `nats://quotedUser:\"quotedSecret\"@`},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			logs := captureRedactionLogs(t, logrus.ErrorLevel)
+			uploader := newNATSUploader(tt.target)
+			if uploader != nil {
+				t.Cleanup(func() { closeUploaderForTest(uploader) })
+			}
+			output := logs.String()
+			assertNoLogSecrets(t, output, "quotedUser", "quotedSecret")
+			if !strings.Contains(output, "Error connecting to NATS ingest target") {
+				t.Fatalf("connection error was not logged: %s", output)
+			}
+		})
+	}
+}
+
+func TestHTTPUploaderRedactsQuotedMalformedRequestError(t *testing.T) {
+	logs := captureRedactionLogs(t, logrus.ErrorLevel)
+	target := `http://quotedUser:"quotedSecret"@127.0.0.1:1/x?token=quotedToken`
+	newHTTPUploader(target).sendToIngest([]byte("x"), "topic", &albionState{}, "")
+	assertNoLogSecrets(t, logs.String(), "quotedUser", "quotedSecret", "quotedToken")
+}

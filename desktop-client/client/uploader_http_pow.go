@@ -57,7 +57,7 @@ func (u *httpUploaderPow) getPow(target interface{}) {
 	resp, err := u.client.Do(req)
 
 	if err != nil {
-		log.Errorf("Error in Pow Get request: %s", redactError(err))
+		log.Errorf("Error in Pow Get request: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 	defer resp.Body.Close()
@@ -93,7 +93,7 @@ func (u *httpUploaderPow) uploadWithPow(pow Pow, solution string, natsmsg []byte
 	resp, err := u.client.Do(req)
 
 	if err != nil {
-		log.Errorf("Error while proving pow: %s", redactError(err))
+		log.Errorf("Error while proving pow: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 
