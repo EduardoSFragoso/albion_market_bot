@@ -7,6 +7,7 @@ package client
 import (
 	"log"
 	"net/http"
+	"net/url"
 	"strings"
 	"time"
 
@@ -35,22 +36,34 @@ var (
 var upgrader = websocket.Upgrader{
 	ReadBufferSize:  1024,
 	WriteBufferSize: 1024,
-	CheckOrigin: func(r *http.Request) bool {
-		var originHost string
-		var originHostname string
-		originHost = r.Header.Get("Origin")
+	CheckOrigin:     checkWebsocketOrigin,
+}
 
-		if originHost != "null" {
-			originHostname = (strings.Split((strings.Split(originHost, "//")[1]), ":")[0])
-			for _, v := range ConfigGlobal.AllowedWSHosts {
-				if v == originHostname {
-					return true
-				}
-			}
-		}
-
+// checkWebsocketOrigin protects browser pages only; a local process can forge
+// any Origin header. Hostnames are compared without ports, case-insensitively.
+func checkWebsocketOrigin(r *http.Request) bool {
+	origin := r.Header.Get("Origin")
+	if origin == "" || strings.EqualFold(origin, "null") {
 		return false
-	},
+	}
+
+	u, err := url.Parse(origin)
+	if err != nil || u.Host == "" || u.Hostname() == "" || u.User != nil {
+		return false
+	}
+	if !strings.EqualFold(u.Scheme, "http") && !strings.EqualFold(u.Scheme, "https") {
+		return false
+	}
+	if u.Opaque != "" || u.Path != "" || u.RawQuery != "" || u.Fragment != "" {
+		return false
+	}
+
+	for _, allowed := range ConfigGlobal.AllowedWSHosts {
+		if strings.EqualFold(strings.TrimSpace(allowed), u.Hostname()) {
+			return true
+		}
+	}
+	return false
 }
 
 // WSClient is a middleman between the websocket connection and the hub.
