@@ -29,6 +29,16 @@ preservado abaixo. O relatório e as correções de conferência estão em
   Security audit informativo e Dependabot completo. Detalhes em
   [docs/cabecalhos-de-seguranca.md](docs/cabecalhos-de-seguranca.md).
 
+### PR 12 — websocket local (`fix/desktop-ws-local`)
+
+- O servidor opt-in usa um mux próprio e escuta somente em `127.0.0.1:8099`, com
+  timeouts e listener criado antes do `Serve`; falha de porta desativa o websocket
+  sem derrubar o aplicativo. `CheckOrigin` valida HTTP(S) e o host sem fatiar.
+  A fila de saída de 256 mensagens desconecta clientes lentos sem bloquear os
+  demais; a carga completa de 200×1.000×100 KiB é opt-in e usa ritmo de 10 ms.
+- **Dono:** no próximo release do desktop (modo ensaio primeiro), testar com o
+  websocket ligado se houver algum cliente seu usando a porta 8099.
+
 ### Pendências aceitas
 
 **Dono**
@@ -51,8 +61,6 @@ preservado abaixo. O relatório e as correções de conferência estão em
   de compressão).
 - Atualização deliberada do Wails (wails/v3 e @wailsio/runtime) testando o app de
   verdade.
-- Websocket local do desktop (opt-in): escuta em todas as interfaces e o
-  CheckOrigin dá panic com Origin ausente.
 - Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados
   pelo limite de contagem; decisão documentada pendente.
 - Permissões do arquivo de log do desktop (0644) e comportamento de permissões no

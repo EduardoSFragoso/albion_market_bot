@@ -49,6 +49,22 @@ desliga o envio para aquele alvo. Espaços ao redor do endereço são removidos;
 alvos sem `://` ou com outro esquema são ignorados com uma mensagem de log e não
 criam um uploader.
 
+## Websocket local (opcional)
+
+O websocket é desativado por padrão (`EnableWebsockets: false`). Quando ativado,
+ele escuta **somente em `127.0.0.1:8099`**, na rota `/ws`. Se a porta estiver
+ocupada ou o endereço não for loopback, o erro é registrado, o websocket é
+desativado e o aplicativo continua funcionando.
+
+`AllowedWebsocketHosts` lista os hosts aceitos no cabeçalho `Origin` de páginas
+de navegador (sem porta, com schemes HTTP ou HTTPS). Esse controle protege contra
+páginas de navegador, **não contra processos locais**, que podem falsificar o
+cabeçalho. Mensagens recebidas do cliente são ignoradas; a leitura tem limite de
+512 bytes e deadlines de leitura/pong. A fila de saída tem 256 mensagens por
+cliente; se encher, o hub desconecta esse cliente lento para não bloquear os
+demais. O teste de carga completo usa ritmo de 10 ms entre envios para não
+classificar clientes locais como lentos.
+
 ## Requisitos no Windows
 
 - Go 1.27.5 ou superior — a versão mínima é a diretiva `go` de `go.mod`,
