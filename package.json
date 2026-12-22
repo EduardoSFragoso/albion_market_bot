@@ -12,6 +12,7 @@
     "build:web": "npm run build --workspace @albion/web",
     "build:bot": "npm run build --workspace @albion/bot",
     "test:bot": "node --experimental-strip-types --test apps/bot/test/worker.test.mjs",
+    "test:bot-runtime": "node scripts/ci/bot-runtime-smoke.mjs",
     "test:bot-contract": "node --import tsx --test apps/bot/test/transmute-real.test.mjs apps/bot/test/register-commands.test.mjs",
     "test:api-cache": "node --experimental-strip-types --test packages/core/test/api-cache.test.mjs",
     "test:api-rate-limit": "node --experimental-strip-types --test apps/api-limiter/test/worker.test.mjs apps/web/test/api-rate-limit.test.mjs",
