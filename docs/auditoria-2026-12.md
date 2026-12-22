@@ -10,11 +10,13 @@ Média
 - Release do desktop: um job com escrita e credencial persistida fazia o build; cache envenenável no setup-node e setup-go; ninguém barrava a publicação. Resolvido com os jobs prepare, build, verify-artifacts e publish, sem cache, Environment release com revisor obrigatório, verificação de SHA-256, atestado de procedência e ruleset de tags desktop-v* ativo com bloqueio de apagar/atualizar. PRs #110, #111.
 - Bot do Discord em produção defasado em relação à API (o /transmutar mostrava "Station fee NaN%"), e os testes do bot usavam um mock do contrato antigo. Corrigido com republicação do bot, teste de contrato contra a Pages Function real e deploy automático dos Workers com aprovação. PRs #98, #100.
 - Segredo DISCORD_BOT_TOKEN guardado no Worker sem nenhum uso no código: removido; docs e README deixaram de mandar recriá-lo no Worker. O token continua apenas no registro local dos comandos. PRs #97, #98 e ação do dono.
+- Respostas de erro da API (400/404/502) herdavam cache público compartilhado de 60 s; 429/503 já usavam `no-store`. Resolvido no PR 13: `json()` usa `no-store` para status >= 400 e mantém o cache antigo para sucessos, com testes da Function real.
 - Uploaders do desktop: alvos de ingestão de 4 a 8 caracteres (inclusive o `noop` documentado) davam panic por fatia fixa; o erro de conexão do NATS era descartado; biblioteca go-nats de 2018 impedia o Dependabot. Resolvido com HasPrefix, noop tratado e migração para nats.go v1.25.0 com reconexão. O follow-up do mesmo PR também removeu userinfo das URLs dos logs NATS, com testes para senha e token. PR #118.
 - Dependabot sem cobertura de módulos Go e do frontend do desktop, limite de 1 PR e sem auditorias na CI. PRs #101 e #112 (ignore deliberado do Wails); workflow Security audit com actionlint, zizmor, npm audit e govulncheck.
 
 Baixa
 - Site sem CSP, HSTS, X-Frame-Options, Permissions-Policy nem COOP; API sem nosniff e CSP restritiva. CSP primeiro em observação (#117), depois bloqueante (#119), com testes sobre o dist real e sobre o index.html.
+- compatibility_date do Worker do bot estava em 2024-09-23; atualizado para 2026-11-25 no PR 13 após revisar as 85 flags e rodar o smoke real nas duas datas. O compatibility_date do Pages permanece 2024-09-23 e segue pendente.
 - TypeScript misto (5.9.3 em web, bot e core; 7.0.2 no limitador): alinhado em 7.0.2, com engines do Node 24 (#112) e .node-version com `24` para o build do Pages (#116). O patch exato do Node usado no build do Pages não foi verificado no log do preview.
 - Docs desatualizados (KV, build:bot, caminho pessoal, token do Worker): #97, #98.
 - Testes de estrutura de workflows (permissões, SHAs, segredos, comentários) e baseline do zizmor: #100, #101, #107, #110.
@@ -32,10 +34,9 @@ Próxima IA (cada item em PR próprio, com passo 0 e mutação)
 - Websocket local do desktop (opt-in): escuta em todas as interfaces e o CheckOrigin dá panic com Origin ausente.
 - Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados pelo limite de contagem; decisão documentada pendente.
 - Permissões do arquivo de log do desktop (0644) e comportamento de permissões no Windows.
-- Erros 400/404/502 da API herdam cache público de 60 s; 429/503 usam `no-store` (hipótese a medir).
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: não verificados em produção.
 - 3 achados do zizmor remanescentes na baseline (fora de desktop-release.yml).
-- compatibility_date de 2024-09-23 do Worker do bot.
+- compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de avaliação em PR próprio; não alterado no PR 13.
 
 ## Não verificado
 Limites do plano gratuito da Cloudflare, comportamento do Discord para menções em respostas de interação (só fonte secundária), latência real dos comandos síncronos do bot (limite de 3 s), caminho de pacote hostil de ponta a ponta com fragmentos pela rede real e pcap, código específico de Windows e o app Wails em execução, `go test -race`, e a leitura dos logs de build e de execução da Cloudflare (o auditor só viu o que o dono colou). Não há assinatura de código documentada no workflow de release: a integridade publicada é checksum SHA-256 e atestado de procedência do GitHub.
