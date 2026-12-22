@@ -1,3 +1,6 @@
 # EnableWebsockets: False
+# O websocket é opt-in e escuta somente em 127.0.0.1:8099.
+# AllowedWebsocketHosts: hosts permitidos no Origin de páginas de navegador.
+# Não autentica processos locais, que podem falsificar o cabeçalho.
 # AllowedWebsocketHosts:
 #   - www.example.com
