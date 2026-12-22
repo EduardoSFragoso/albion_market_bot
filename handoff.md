@@ -6,7 +6,7 @@ mesma alteração** que mudar algo estrutural (regra do [AGENTS.md](AGENTS.md)).
 
 ## Estado depois da auditoria (2026-12)
 
-Este bloco resume o estado verificado em 2026-12-21; o histórico anterior é
+Este bloco resume o estado verificado em 2026-12-22; o histórico anterior é
 preservado abaixo. O relatório e as correções de conferência estão em
 [docs/auditoria-2026-12.md](docs/auditoria-2026-12.md).
 
@@ -23,8 +23,8 @@ preservado abaixo. O relatório e as correções de conferência estão em
 - **Desktop:** workflow **Desktop release** com prepare → build → verify-artifacts
   → publish, Environment `release`, checksum SHA-256 e atestado de procedência.
   O `workflow_dispatch` tem `modo=ensaio` (sem publicar) e `modo=publicar`; push
-  de tag `desktop-v*` também publica. O release v0.1.4 é anterior ao #118; um
-  release posterior é necessário para os uploaders.
+  de tag `desktop-v*` também publica. O release v0.1.4 é anterior ao #118 e ao PR 14; um
+  release posterior é necessário para os uploaders e os arquivos privados.
 - **Segurança:** CSP bloqueante no site e cabeçalhos de segurança na API;
   Security audit informativo e Dependabot completo. Detalhes em
   [docs/cabecalhos-de-seguranca.md](docs/cabecalhos-de-seguranca.md).
@@ -48,6 +48,19 @@ preservado abaixo. O relatório e as correções de conferência estão em
 - **Dono:** depois do merge, aprovar o deploy do bot quando o workflow pedir e
   validar no Discord `/preco T4_BAG` e `/transmutar`.
 
+### PR 14 — arquivos privados e URLs sem credenciais (`fix/desktop-arquivos-privados`)
+
+- `internal/privatefs` cria novos arquivos com `0600` e pastas com `0700`; o log,
+  a gravação bruta de `-record` e o estado da janela usam esse pacote. Escritas de
+  estado são atômicas. Abrir um arquivo existente não muda seu modo atual; em
+  sistemas que respeitam `FileMode`, novos arquivos ficam privados.
+- No Windows, `FileMode` não substitui a ACL: a proteção efetiva depende da pasta
+  de extração. URLs de ingestão têm userinfo e query sensíveis mascarados nos logs
+  HTTP, HTTP+PoW e NATS; entradas inválidas aparecem somente pelo tamanho.
+- **Dono:** no próximo release do desktop (modo ensaio primeiro), conferir os
+  arquivos criados no PC dele e a ACL da pasta de extração. O arquivo de `-record`
+  pode conter jogadores e e-mails e não deve ser compartilhado.
+
 ### Pendências aceitas
 
 **Dono**
@@ -62,8 +75,8 @@ preservado abaixo. O relatório e as correções de conferência estão em
   `npm ci --prefix ../.. && npm run build:web --prefix ../..`; o README foi
   atualizado, mas a configuração effective do painel não foi auditada.
 - Releases do desktop: o app instalado continua antigo até instalar um release
-  `desktop-v*` posterior ao #118. O desktop-v0.1.4 é de 2026-12-19, é anterior à
-  migração NATS e não deve ser tratado como contendo esse conserto.
+  `desktop-v*` posterior ao #118 e ao PR 14. O desktop-v0.1.4 é de 2026-12-19, é
+  anterior à migração NATS e não deve ser tratado como contendo esses consertos.
 
 **Próxima IA (cada item em PR próprio, com passo 0 e mutação)**
 - Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa
@@ -72,8 +85,6 @@ preservado abaixo. O relatório e as correções de conferência estão em
   verdade.
 - Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados
   pelo limite de contagem; decisão documentada pendente.
-- Permissões do arquivo de log do desktop (0644) e comportamento de permissões no
-  Windows.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
   Pages: não verificados em produção.
 - 3 achados do zizmor remanescentes na baseline (fora de desktop-release.yml).
