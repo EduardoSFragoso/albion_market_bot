@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+
+	"github.com/ao-data/albiondata-client/internal/privatefs"
 )
 
 // userConfigDir is a seam for tests; production code always uses
@@ -59,13 +61,9 @@ func Save(b Bounds) error {
 	if err != nil {
 		return err
 	}
-	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
-		return err
-	}
-
 	data, err := json.Marshal(b)
 	if err != nil {
 		return err
 	}
-	return os.WriteFile(path, data, 0o644)
+	return privatefs.WriteFile(path, data)
 }

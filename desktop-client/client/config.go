@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ao-data/albiondata-client/internal/privatefs"
 	"github.com/ao-data/albiondata-client/log"
 
 	"github.com/mattn/go-colorable"
@@ -267,7 +268,7 @@ func (config *config) setupLogs() {
 	// Always log to both file and terminal
 	// Use colors for terminal, strip ANSI codes for file
 	log.SetFormatter(&logrus.TextFormatter{FullTimestamp: true, DisableSorting: true, ForceColors: true})
-	f, err := os.OpenFile(logPath, os.O_WRONLY|os.O_TRUNC|os.O_CREATE, 0644)
+	f, err := privatefs.OpenFile(logPath, os.O_WRONLY|os.O_TRUNC|os.O_CREATE)
 	if err == nil {
 		// Wrap file writer to strip ANSI codes
 		strippedFileWriter := newAnsiStripWriter(f)
