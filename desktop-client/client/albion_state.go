@@ -110,7 +110,7 @@ func (state albionState) GetServer() (int, string) {
 	// if this was a known albion online server ip, then let's log it
 	if isAlbionIP {
 		log.Tracef("Returning Server ID %v (ip src: %v)", serverID, state.GameServerIP)
-		log.Tracef("Returning AODataIngestBaseURL %v (ip src: %v)", AODataIngestBaseURL, state.GameServerIP)
+		log.Tracef("Returning AODataIngestBaseURL %v (ip src: %v)", redactTarget(AODataIngestBaseURL), state.GameServerIP)
 	}
 
 	return serverID, AODataIngestBaseURL

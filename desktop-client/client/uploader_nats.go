@@ -1,9 +1,6 @@
 package client
 
 import (
-	"fmt"
-	"net/url"
-	"regexp"
 	"strings"
 	"time"
 
@@ -11,25 +8,22 @@ import (
 	"github.com/nats-io/nats.go"
 )
 
-var natsURLUserinfoPattern = regexp.MustCompile(`(?i)([a-z][a-z0-9+.-]*://)[^\s]*@`)
-
-// redactNATSURL remove todo o userinfo, inclusive usuário/token sem senha.
-// URLs inválidas não podem ser devolvidas cruas para os logs.
+// redactNATSURL keeps the original invalid-URL marker for compatibility with
+// the NATS uploader's logs; valid URLs use the shared redactor.
 func redactNATSURL(raw string) string {
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Host == "" {
+	redacted := redactTarget(raw)
+	if strings.HasPrefix(redacted, invalidTargetPrefix) {
 		return "<invalid NATS URL>"
 	}
-	parsed.User = nil
-	return parsed.String()
+	return redacted
+}
+
+func redactNATSLogText(text string) string {
+	return redactLogText(text)
 }
 
 // O erro do nats.go pode repetir a URL completa; redactir só o argumento do
 // target não seria suficiente. A expressão também cobre URLs malformadas.
-func redactNATSLogText(text string) string {
-	return natsURLUserinfoPattern.ReplaceAllString(text, "$1")
-}
-
 func natsErrorMessage(err error, rawURL string) string {
 	if err == nil {
 		return ""
@@ -42,7 +36,7 @@ func natsErrorMessage(err error, rawURL string) string {
 }
 
 func natsErrorf(format string, args ...interface{}) {
-	log.Errorf("%s", redactNATSLogText(fmt.Sprintf(format, args...)))
+	log.Errorf(format, args...)
 }
 
 type natsUploader struct {

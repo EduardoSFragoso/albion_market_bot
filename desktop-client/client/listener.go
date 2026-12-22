@@ -190,7 +190,7 @@ func (l *listener) processPacket(packet gopacket.Packet) {
 	l.router.albionstate.GameServerIP = ipv4.SrcIP.String()
 	l.router.albionstate.AODataServerID, l.router.albionstate.AODataIngestBaseURL = l.router.albionstate.GetServer()
 	log.Tracef("Server ID: %d", l.router.albionstate.AODataServerID)
-	log.Tracef("Using AODataIngestBaseURL: %s", l.router.albionstate.AODataIngestBaseURL)
+	log.Tracef("Using AODataIngestBaseURL: %s", redactTarget(l.router.albionstate.AODataIngestBaseURL))
 	dashboard.SetServer(l.router.albionstate.AODataServerID, l.router.albionstate.AODataIngestBaseURL)
 
 	// Extract the raw Photon payload from the UDP or TCP layer.
