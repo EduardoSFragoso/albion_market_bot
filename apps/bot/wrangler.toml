@@ -2,7 +2,7 @@
 # Este worker conversa com a API interna do site (Pages Functions).
 name = "albion-market-bot"
 main = "src/worker.ts"
-compatibility_date = "2024-09-23"
+compatibility_date = "2026-11-25"
 
 # Public Key e Application ID são públicos e podem ficar em [vars].
 # Só DISCORD_BOT_TOKEN é segredo; configure-o com `wrangler secret put`.
