@@ -132,6 +132,23 @@ cd apps/bot
 npx wrangler kv namespace create USER_SETTINGS
 ```
 
+### 5b. compatibility_date e smoke do runtime
+
+- Mantenha `compatibility_date` atualizado de forma deliberada: escolha uma data
+  suportada pelo workerd da versão do Wrangler instalada e já provada em
+  produção; nunca use uma data futura ou posterior à suportada pelo binário.
+  Antes de mudar, revise as flags em
+  https://developers.cloudflare.com/workers/configuration/compatibility-flags/
+  e rode `npm run test:bot-runtime` com a data antiga e de novo com a nova.
+  O smoke usa somente loopback, gera chaves fictícias e mata o processo e seus
+  filhos ao final. A avaliação completa das flags deste PR está em
+  [compatibilidade-bot-2026-11-25.md](compatibilidade-bot-2026-11-25.md).
+- O bot está em `2026-11-25`; o `apps/web/wrangler.toml` (Pages) continua em
+  `2024-09-23` e não foi alterado por este PR.
+- Na API, respostas de sucesso mantêm
+  `public, s-maxage=60, stale-while-revalidate=300`; respostas com status >= 400
+  usam `no-store`.
+
 ## 6. Rate limiter (Worker interno)
 
 **Automático desde 2026-12**: o mesmo workflow **Deploy Workers** publica o

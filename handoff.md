@@ -39,6 +39,15 @@ preservado abaixo. O relatório e as correções de conferência estão em
 - **Dono:** no próximo release do desktop (modo ensaio primeiro), testar com o
   websocket ligado se houver algum cliente seu usando a porta 8099.
 
+### PR 13 — cache de erros e compatibility_date do bot
+
+- A API usa `no-store` para respostas com status >= 400 e mantém o cache público
+  dos sucessos. O bot foi para `2026-11-25` depois do smoke real nas duas datas;
+  o Pages continua em `2024-09-23` e segue pendente. Detalhes e as 85 flags:
+  [compatibilidade-bot-2026-11-25.md](docs/compatibilidade-bot-2026-11-25.md).
+- **Dono:** depois do merge, aprovar o deploy do bot quando o workflow pedir e
+  validar no Discord `/preco T4_BAG` e `/transmutar`.
+
 ### Pendências aceitas
 
 **Dono**
@@ -65,12 +74,11 @@ preservado abaixo. O relatório e as correções de conferência estão em
   pelo limite de contagem; decisão documentada pendente.
 - Permissões do arquivo de log do desktop (0644) e comportamento de permissões no
   Windows.
-- Erros 400/404/502 da API herdam cache público de 60 s; 429/503 usam `no-store`
-  (hipótese a medir).
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
   Pages: não verificados em produção.
 - 3 achados do zizmor remanescentes na baseline (fora de desktop-release.yml).
-- compatibility_date de 2024-09-23 do Worker do bot.
+- compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de
+  avaliação em PR próprio; não alterado no PR 13.
 
 ### Verificação e rollback
 
