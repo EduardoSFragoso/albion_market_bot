@@ -12,6 +12,7 @@ package photon
 // em vez de abortar a suíte inteira.
 
 import (
+	"bytes"
 	"encoding/binary"
 	"os"
 	"os/exec"
@@ -188,6 +189,74 @@ func deepNestingWire(levels int) []byte {
 	return append(wire, 1, typeNull)
 }
 
+// deepObjectArrayWire usa o tipo exato de objeto em cada nível, para que o
+// teste de corte meça a profundidade sem depender do tamanho do pacote.
+func deepObjectArrayWire(levels int) []byte {
+	wire := []byte{1, 0, typeObjectArray}
+	for i := 0; i < levels; i++ {
+		wire = append(wire, 1, typeObjectArray)
+	}
+	return append(wire, 1, typeNull)
+}
+
+func objectArrayNestingDepth(value interface{}) int {
+	depth := 0
+	for {
+		array, ok := value.([]interface{})
+		if !ok || len(array) != 1 {
+			return depth
+		}
+		depth++
+		value = array[0]
+	}
+}
+
+// TestHostile_DepthLimitIsEnforced fixa o ponto de corte, não só a ausência de
+// fatal error: com maxDeserializeDepth+6 níveis, há maxDeserializeDepth+1
+// arrays antes do nil produzido pelo limite.
+func TestHostile_DepthLimitIsEnforced(t *testing.T) {
+	wire := deepObjectArrayWire(maxDeserializeDepth + 6)
+	buf := bytes.NewBuffer(wire[3:])
+	budget := len(wire[3:])
+	value := deserializeDepth(buf, typeObjectArray, 0, &budget)
+	if got := objectArrayNestingDepth(value); got != maxDeserializeDepth+1 {
+		t.Fatalf("profundidade decodificada = %d, esperado %d", got, maxDeserializeDepth+1)
+	}
+}
+
+// TestBodylessNestedArrayHugeCountChild isola o caso 0xFFFFFFFF: um mutante que
+// remova o clamp pode tentar uma allocation gigante, mas o processo filho é
+// contido pelo pai em vez de derrubar a suíte.
+func TestBodylessNestedArrayHugeCountChild(t *testing.T) {
+	if os.Getenv("PHOTON_BODYLESS_CHILD") == "1" {
+		for _, typ := range bodylessTypeCases {
+			wire := bodylessNestedWire(0xFFFFFFFF, typ.tc)
+			buf := bytes.NewBuffer(wire)
+			budget := len(wire)
+			got := deserializeNestedArray(buf, 0, &budget)
+			array, ok := got.([]interface{})
+			if !ok || len(array) != 1 {
+				panic("contagem huge não truncada para 1")
+			}
+		}
+		print("CHILD-OK\n")
+		return
+	}
+
+	cmd := exec.Command(os.Args[0], "-test.run=^TestBodylessNestedArrayHugeCountChild$", "-test.v")
+	cmd.Env = append(os.Environ(), "PHOTON_BODYLESS_CHILD=1")
+	out, err := cmd.CombinedOutput()
+	if err != nil {
+		t.Fatalf("processo filho falhou: %v\nsaída:\n%s", err, out)
+	}
+	if strings.Contains(string(out), "fatal error") {
+		t.Fatalf("fatal error no processo filho:\n%s", out)
+	}
+	if !strings.Contains(string(out), "CHILD-OK") {
+		t.Fatalf("processo filho não completou:\n%s", out)
+	}
+}
+
 // TestHostile_DeepNestingNoFatal: 100.000, 1.000.000 e 4.000.000 níveis
 // (8.000.005 bytes, dentro do teto de 8 MiB de fragmento) retornam sem fatal
 // error no próprio processo — o limite de profundidade corta a recursão.
@@ -326,6 +395,7 @@ func fuzzSeeds() [][]byte {
 		{0, 0, 0},
 		{0x80, 0x80, 0x80, 0x80, 0x80, 0x80},
 	}
+	seeds = append(seeds, bodylessFuzzSeeds()...)
 	return seeds
 }
 
