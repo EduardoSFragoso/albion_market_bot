@@ -36,7 +36,7 @@ func (u *httpUploader) sendToIngest(body []byte, topic string, state *albionStat
 
 	req, err := http.NewRequest("POST", fullURL, bytes.NewBuffer([]byte(body)))
 	if err != nil {
-		log.Errorf("Error while create new request: %v", err)
+		log.Errorf("Error while create new request: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 
@@ -44,7 +44,7 @@ func (u *httpUploader) sendToIngest(body []byte, topic string, state *albionStat
 
 	resp, err := u.client.Do(req)
 	if err != nil {
-		log.Errorf("Error while sending ingest with data: %v", err)
+		log.Errorf("Error while sending ingest with data: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 
@@ -56,7 +56,7 @@ func (u *httpUploader) sendToIngest(body []byte, topic string, state *albionStat
 	// See: https://stackoverflow.com/questions/17948827/reusing-http-connections-in-golang
 	io.Copy(ioutil.Discard, resp.Body)
 
-	log.Infof("Successfully sent ingest request to %v", u.baseURL)
+	log.Infof("Successfully sent ingest request to %v", redactTarget(u.baseURL))
 
 	defer resp.Body.Close()
 }

@@ -5,6 +5,7 @@ import (
 	"os"
 
 	"github.com/ao-data/albiondata-client/client/photon"
+	"github.com/ao-data/albiondata-client/internal/privatefs"
 	"github.com/ao-data/albiondata-client/log"
 )
 
@@ -29,7 +30,7 @@ func (r *Router) run() {
 	var encoder *gob.Encoder
 	var file *os.File
 	if ConfigGlobal.RecordPath != "" {
-		file, err := os.Create(ConfigGlobal.RecordPath)
+		file, err := privatefs.Create(ConfigGlobal.RecordPath)
 		if err != nil {
 			log.Error("Could not open commands output file ", err)
 		} else {

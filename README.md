@@ -1,5 +1,7 @@
 # Albion Market Tools (site, bot do Discord e app pessoal)
 
+[English version](README.en.md) | Versão em português
+
 Ferramentas de mercado para **Albion Online** — servidor **Americas (oeste)**:
 
 - 🌐 **Site** (Cloudflare Pages):
