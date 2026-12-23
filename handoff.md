@@ -6,7 +6,7 @@ mesma alteração** que mudar algo estrutural (regra do [AGENTS.md](AGENTS.md)).
 
 ## Estado depois da auditoria (2026-12)
 
-Este bloco resume o estado verificado em 2026-12-22; o histórico anterior é
+Este bloco resume o estado verificado em 2026-12-23; o histórico anterior é
 preservado abaixo. O relatório e as correções de conferência estão em
 [docs/auditoria-2026-12.md](docs/auditoria-2026-12.md).
 
@@ -61,6 +61,19 @@ preservado abaixo. O relatório e as correções de conferência estão em
   arquivos criados no PC dele e a ACL da pasta de extração. O arquivo de `-record`
   pode conter jogadores e e-mails e não deve ser compartilhado.
 
+### PR 15 — checkouts sem credenciais persistidas (`chore/zizmor-artipacked`)
+
+- Os dois checkouts de `ci.yml` e o checkout de `codeql.yml` usam
+  `persist-credentials: false`, mantendo SHAs fixados. Todos os demais workflows
+  já seguiam a mesma regra; nenhum job precisa de credenciais git após o checkout.
+- `scripts/ci/zizmor-baseline.json` está vazia (`[]`). O teste
+  `checkout-credentials.test.mjs` valida todos os workflows reais e a baseline;
+  qualquer achado novo do zizmor falha o job e só entra na baseline com
+  justificativa no PR. A forma `"false"` entre aspas é aceita deliberadamente
+  porque o zizmor a normaliza para `false`; `true`, opção comentada ou ausente
+  são rejeitados pelos testes. Detalhes em
+  [docs/configuracao-repositorio.md](docs/configuracao-repositorio.md).
+
 ### Pendências aceitas
 
 **Dono**
@@ -87,7 +100,6 @@ preservado abaixo. O relatório e as correções de conferência estão em
   pelo limite de contagem; decisão documentada pendente.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
   Pages: não verificados em produção.
-- 3 achados do zizmor remanescentes na baseline (fora de desktop-release.yml).
 - compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de
   avaliação em PR próprio; não alterado no PR 13.
 

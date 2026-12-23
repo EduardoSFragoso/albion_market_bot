@@ -15,6 +15,7 @@ Média
 - Arquivos do desktop eram criados com modos amplos no log, na gravação de pacotes e no estado da janela. Resolvido no PR 14 com `internal/privatefs` (`0600`/`0700`), escrita atômica e testes de modos e AST. Em sistemas que respeitam `FileMode`, novos arquivos ficam privados; arquivos existentes abertos sem substituição mantêm o modo atual. No Windows, a proteção efetiva depende da ACL da pasta, não desses bits.
 - URLs de ingestão do desktop podían vazar userinfo e valores de query nos logs HTTP e NATS. Resolvido no PR 14 com redação de userinfo e de parâmetros sensíveis, inclusive em erros de rede; entradas inválidas são registradas apenas pelo tamanho.
 - Dependabot sem cobertura de módulos Go e do frontend do desktop, limite de 1 PR e sem auditorias na CI. PRs #101 e #112 (ignore deliberado do Wails); workflow Security audit com actionlint, zizmor, npm audit e govulncheck.
+- Checkouts do CI e do CodeQL persistiam credenciais do GitHub Actions nos artefatos. Resolvido no PR 15 com `persist-credentials: false` nos três checkouts, testes sobre todos os workflows e baseline do zizmor vazia; qualquer achado novo falha o job.
 
 Baixa
 - Site sem CSP, HSTS, X-Frame-Options, Permissions-Policy nem COOP; API sem nosniff e CSP restritiva. CSP primeiro em observação (#117), depois bloqueante (#119), com testes sobre o dist real e sobre o index.html.
@@ -37,7 +38,6 @@ Próxima IA (cada item em PR próprio, com passo 0 e mutação)
 - Websocket local do desktop (opt-in): escuta em todas as interfaces e o CheckOrigin dá panic com Origin ausente.
 - Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados pelo limite de contagem; decisão documentada pendente.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: não verificados em produção.
-- 3 achados do zizmor remanescentes na baseline (fora de desktop-release.yml).
 - compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de avaliação em PR próprio; não alterado no PR 13.
 
 ## Não verificado
