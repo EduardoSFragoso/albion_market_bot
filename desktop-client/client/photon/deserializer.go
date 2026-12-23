@@ -80,8 +80,11 @@ const maxDeserializeDepth = 64
 // dictionary/hashtable/tabela pagam 1 por elemento; bools empacotados pagam
 // (contagem+7)/8. Contagem acima do orçamento restante é reduzida ao que
 // resta (mesmo tratamento de dado malformado: devolver o que foi decodificado,
-// sem panic). Dado válido nunca estoura o orçamento, porque cada elemento
-// consome ao menos 1 byte da entrada — o limite resultante é alocação total
+// sem panic). Para elementos COM corpo, dado válido nunca estoura o orçamento,
+// porque cada elemento consome ao menos 1 byte da entrada. Tipos SEM corpo
+// (null, bool constante e zeros) são a exceção documentada em
+// saneElementCount/deserializeNestedArray: a contagem declarada pode ser
+// truncada mesmo sem bytes de elemento. O limite resultante é alocação total
 // <= cerca de 16x o tamanho da entrada (maior elemento: interface{} de 16
 // bytes; bools empacotados custam 1 byte por elemento). Sem o orçamento, uma
 // entrada de ~1 MiB com contagens de 1.000.000 aninhadas em 60 níveis
@@ -109,13 +112,19 @@ func mapHint(count int) int {
 // profundidade acima do limite): nunca alocar mais que min(contagem, bytes
 // restantes) elementos, nunca dar panic, nunca recursar além do limite, e
 // devolver o que já foi decodificado — o mesmo tratamento do laço de
-// readParameterTable para dados truncados. Dados válidos não mudam de
-// resultado (garantido pelos testes de caracterização).
+// readParameterTable para dados truncados. Dados válidos com elementos com
+// corpo não mudam de resultado (garantido pelos testes de caracterização);
+// o caso de elementos sem corpo é fixado pelos testes de regressão do PR 16.
 
 // saneElementCount valida uma contagem lida do pacote contra os bytes
-// restantes: cada elemento ocupa no mínimo 1 byte, logo contagem maior que os
-// bytes restantes é malformada. Devolve min(contagem, restantes) para limitar
-// a alocação (um count de 0xFFFFFFFF não pode virar um make de 4 GiB).
+// restantes com uma premissa de segurança, não um invariante do protocolo:
+// elementos COM corpo ocupam no mínimo 1 byte. Null, bool constante e zeros
+// NÃO consomem bytes, então a premissa não vale para eles. Nesse caso a
+// contagem declarada é truncada silenciosamente para min(contagem, restantes);
+// como a checagem ocorre antes do typeCode do array aninhado, "restantes"
+// pode incluir esse typeCode e parâmetros seguintes. Devolve esse mínimo para
+// limitar a alocação (um count de 0xFFFFFFFF não pode virar um make de 4 GiB).
+// A decisão de manter o clamp está documentada em deserializeNestedArray.
 func saneElementCount(buf *bytes.Buffer, count uint32) int {
 	if remaining := buf.Len(); int64(count) > int64(remaining) {
 		return remaining
@@ -344,6 +353,17 @@ func deserializeTypedArray(buf *bytes.Buffer, elemType byte, depth int, budget *
 
 // deserializeNestedArray decodes a bare array (0x40) whose elements share one type.
 // Wire: compressed-count | typeCode | element*
+//
+// A contagem é limitada ANTES de ler typeCode porque o orçamento precisa ser
+// decidido sem conhecer o tamanho do elemento. Para tipos sem corpo, zero bytes
+// de elementos ainda deixa o typeCode (e possivelmente parâmetros seguintes)
+// na contagem de bytes restantes; a contagem declarada é truncada para esse
+// valor, não preservada. DECISÃO: manter o clamp, porque ele é necessário para
+// limitar alocação maliciosa e não há evidência de tráfego real do jogo com
+// arrays aninhados cujo tipo compartilhado seja sem corpo. Testes de regressão
+// fixam esse comportamento e os arrays válidos com elementos com corpo.
+// Se dados faltando em um evento com arrays aparecerem, reavaliar com o
+// arquivo de gravação (RecordPath).
 func deserializeNestedArray(buf *bytes.Buffer, depth int, budget *int) interface{} {
 	size := saneElementCount(buf, readCount(buf))
 	// orçamento: 1 por elemento
