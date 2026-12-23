@@ -6,6 +6,7 @@ Escopo: monorepo com packages/core, apps/web (Pages), apps/bot e apps/api-limite
 
 Média
 - Parser Photon do desktop: um pacote de 34 bytes alocava cerca de 1,9 GiB, contagem enorme dava falta de memória e aninhamento de 8 MB dava estouro de pilha; depois do primeiro conserto ainda havia amplificação de cerca de 916 vezes por aninhamento. Resolvido com limite de contagem por bytes restantes, limite de profundidade, orçamento total de alocação (cerca de 16 vezes a entrada) e recover. PR #99.
+- Arrays aninhados de tipos sem corpo: a contagem declarada pode ser truncada porque o clamp de segurança presume 1 byte por elemento. Decisão documentada no PR 16: manter o limite por necessidade de limitar alocações e por não haver evidência de tráfego real com esse formato; testes fixam o truncamento, o orçamento e os arrays válidos com corpo.
 - Build do desktop com Go 1.25.0 (o go.mod): 42 vulnerabilidades da biblioteca padrão alcançadas pelo código (achadas pelo govulncheck do Security audit). go.mod passou para 1.27.5; o executável do release desktop-v0.1.4 embute go1.27.5 (confirmado com `go version -m` no binário publicado). PR #107.
 - Release do desktop: um job com escrita e credencial persistida fazia o build; cache envenenável no setup-node e setup-go; ninguém barrava a publicação. Resolvido com os jobs prepare, build, verify-artifacts e publish, sem cache, Environment release com revisor obrigatório, verificação de SHA-256, atestado de procedência e ruleset de tags desktop-v* ativo com bloqueio de apagar/atualizar. PRs #110, #111.
 - Bot do Discord em produção defasado em relação à API (o /transmutar mostrava "Station fee NaN%"), e os testes do bot usavam um mock do contrato antigo. Corrigido com republicação do bot, teste de contrato contra a Pages Function real e deploy automático dos Workers com aprovação. PRs #98, #100.
@@ -36,7 +37,6 @@ Próxima IA (cada item em PR próprio, com passo 0 e mutação)
 - Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa de compressão).
 - Atualização deliberada do Wails (wails/v3 e @wailsio/runtime) testando o app de verdade.
 - Websocket local do desktop (opt-in): escuta em todas as interfaces e o CheckOrigin dá panic com Origin ausente.
-- Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados pelo limite de contagem; decisão documentada pendente.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: não verificados em produção.
 - compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de avaliação em PR próprio; não alterado no PR 13.
 
