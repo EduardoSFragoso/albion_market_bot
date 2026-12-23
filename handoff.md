@@ -74,6 +74,17 @@ preservado abaixo. O relatório e as correções de conferência estão em
   são rejeitados pelos testes. Detalhes em
   [docs/configuracao-repositorio.md](docs/configuracao-repositorio.md).
 
+### PR 16 — arrays aninhados sem corpo (`docs/photon-arrays-sem-corpo`)
+
+- A decisão é manter o clamp de contagem e o orçamento de alocações: a premissa
+  de 1 byte por elemento não vale para null, bools constantes e zeros, mas não
+  há evidência de tráfego real com esse formato. Comentários, testes de regressão
+  e [desktop-client/docs/photon-arrays.md](desktop-client/docs/photon-arrays.md)
+  documentam o truncamento e preservam arrays válidos com elementos com corpo.
+- **Dono:** se o app mostrar dados faltando de um evento com arrays, reportar o
+  evento e o arquivo de gravação (`RecordPath`, definido por `-record`) para
+  reavaliar a decisão. O arquivo bruto pode conter dados de jogadores.
+
 ### Pendências aceitas
 
 **Dono**
@@ -96,8 +107,6 @@ preservado abaixo. O relatório e as correções de conferência estão em
   de compressão).
 - Atualização deliberada do Wails (wails/v3 e @wailsio/runtime) testando o app de
   verdade.
-- Arrays aninhados de tipos sem corpo (por exemplo bool constante) são truncados
-  pelo limite de contagem; decisão documentada pendente.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
   Pages: não verificados em produção.
 - compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de
