@@ -41,6 +41,28 @@ mantém até 10 cópias antigas. Versões publicadas em Releases do GitHub inclu
 um ZIP com uma pasta própria e o `.exe`, além de `SHA256SUMS.txt` para validar o
 ZIP antes de extrair.
 
+## Arquivos locais e privacidade
+
+Novos arquivos e pastas criados pelo app usam modo privado (`0600` para arquivos
+e `0700` para pastas) em sistemas que respeitam esses bits. O log fica ao lado do
+executável e mantém até 10 rotações; a gravação bruta é definida por `-record`;
+o estado da janela fica em `%APPDATA%\albiondata-client\window.json`; as ordens
+ficam em `%LOCALAPPDATA%\AlbionMarketPersonal\market-orders.jsonl` e as
+preferências em `%APPDATA%\AlbionMarketPersonal\upload-preferences.json`.
+Escritas de estado são atômicas e não deixam um arquivo parcial no destino.
+Abrir um arquivo já existente com `OpenFile` ou `Create` não muda o modo dele;
+logs antigos de versões anteriores podem, portanto, manter permissões anteriores.
+
+**No Windows, esses bits não são uma ACL:** o Go usa `FileMode` principalmente
+para o atributo somente-leitura. A proteção efetiva depende da ACL da pasta onde
+o app foi extraído. Extraia o ZIP em uma pasta do próprio usuário, por exemplo
+dentro de Documentos ou AppData, e não em uma pasta compartilhada.
+
+O arquivo de `-record` guarda pacotes brutos e pode conter dados de jogadores e
+e-mails do jogo; **não o compartilhe**. URLs de ingestão com usuário, senha ou
+parâmetros sensíveis como `token` são mascaradas nos logs; entradas inválidas são
+representadas apenas pelo tamanho. Corpos de requisição não são registrados.
+
 ## Alvos de ingestão
 
 Os destinos de envio aceitos são `https+pow://`, `http+pow://`, `https://`,

@@ -57,7 +57,7 @@ func (u *httpUploaderPow) getPow(target interface{}) {
 	resp, err := u.client.Do(req)
 
 	if err != nil {
-		log.Errorf("Error in Pow Get request: %v", err)
+		log.Errorf("Error in Pow Get request: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 	defer resp.Body.Close()
@@ -93,7 +93,7 @@ func (u *httpUploaderPow) uploadWithPow(pow Pow, solution string, natsmsg []byte
 	resp, err := u.client.Do(req)
 
 	if err != nil {
-		log.Errorf("Error while proving pow: %v", err)
+		log.Errorf("Error while proving pow: %s", redactErrorForTarget(err, fullURL))
 		return
 	}
 
@@ -108,7 +108,7 @@ func (u *httpUploaderPow) uploadWithPow(pow Pow, solution string, natsmsg []byte
 		return
 	}
 
-	log.Infof("Successfully sent ingest request to %v", u.baseURL)
+	log.Infof("Successfully sent ingest request to %v", redactTarget(u.baseURL))
 }
 
 // Generates a random hex string e.g.: faa2743d9181dca5

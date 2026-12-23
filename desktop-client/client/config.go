@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/ao-data/albiondata-client/internal/privatefs"
 	"github.com/ao-data/albiondata-client/log"
 
 	"github.com/mattn/go-colorable"
@@ -92,7 +93,7 @@ func (config *config) SetupFlags() {
 			config.DisableUpload = false
 		}
 
-		log.Infof("config.PublicIngestBaseUrls: %v", config.PublicIngestBaseUrls)
+		log.Infof("config.PublicIngestBaseUrls: %v", redactTargetList(config.PublicIngestBaseUrls))
 		log.Infof("config.DisableUpload: %v", config.DisableUpload)
 	}
 
@@ -226,21 +227,21 @@ func (config *config) setupCommonFlags() {
 		&config.PublicIngestBaseUrls,
 		"i",
 		"https+pow://albion-online-data.com",
-		"Base URL to send PUBLIC data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated.",
+		"Base URL to send PUBLIC data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated. Credentials in URLs are removed from logs.",
 	)
 
 	flag.StringVar(
 		&config.PrivateIngestBaseUrls,
 		"p",
 		"",
-		"Base URL to send PRIVATE data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated.",
+		"Base URL to send PRIVATE data to. Schemes: 'https+pow://', 'http+pow://', 'https://', 'http://', 'nats://'; use 'noop' to disable. Spaces are trimmed. Comma separated. Credentials in URLs are removed from logs.",
 	)
 
 	flag.StringVar(
 		&config.RecordPath,
 		"record",
 		"",
-		"Enable recording commands to a file for debugging later.",
+		"Enable recording commands to a private file for debugging later. Raw packets may contain player data.",
 	)
 }
 
@@ -267,7 +268,7 @@ func (config *config) setupLogs() {
 	// Always log to both file and terminal
 	// Use colors for terminal, strip ANSI codes for file
 	log.SetFormatter(&logrus.TextFormatter{FullTimestamp: true, DisableSorting: true, ForceColors: true})
-	f, err := os.OpenFile(logPath, os.O_WRONLY|os.O_TRUNC|os.O_CREATE, 0644)
+	f, err := privatefs.OpenFile(logPath, os.O_WRONLY|os.O_TRUNC|os.O_CREATE)
 	if err == nil {
 		// Wrap file writer to strip ANSI codes
 		strippedFileWriter := newAnsiStripWriter(f)
