@@ -14,6 +14,9 @@ import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// Registra os testes de checkouts no test:ci-scripts sem alterar package.json.
+import './checkout-credentials.test.mjs';
+
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CHECK = join(ROOT, 'scripts', 'ci', 'zizmor-check.py');
 const BASELINE = join(ROOT, 'scripts', 'ci', 'zizmor-baseline.json');
@@ -46,10 +49,12 @@ function findingsFromBaseline(entries) {
 	});
 }
 
-function runCheck(tmp, currentJson) {
+function runCheck(tmp, currentJson, baseline = baselineEntries) {
 	const current = join(tmp, 'current.json');
+	const baselinePath = join(tmp, 'baseline.json');
 	writeFileSync(current, typeof currentJson === 'string' ? currentJson : JSON.stringify(currentJson));
-	return spawnSync(PYTHON, [CHECK, current, BASELINE], { encoding: 'utf8' });
+	writeFileSync(baselinePath, JSON.stringify(baseline));
+	return spawnSync(PYTHON, [CHECK, current, baselinePath], { encoding: 'utf8' });
 }
 
 function withTmp(fn) {
@@ -82,11 +87,9 @@ test('achado novo (ident inédito) => saída 1 e a mensagem lista o achado', { s
 
 test('achado novo (arquivo inédito) => saída 1', { skip: skipReason }, () => {
 	withTmp((tmp) => {
-		const [first] = baselineEntries;
-		const [ident] = first.split('|');
 		const current = [
 			...findingsFromBaseline(baselineEntries),
-			finding(ident, '.github/workflows/workflow-novo.yml', 1),
+			finding('artipacked', '.github/workflows/workflow-novo.yml', 1),
 		];
 		const r = runCheck(tmp, current);
 		assert.equal(r.status, 1, `esperava falha, saiu ${r.status}: ${r.stdout}`);
@@ -107,12 +110,24 @@ test('lista vazia => saída 0', { skip: skipReason }, () => {
 	});
 });
 
+test('baseline vazia aceita zero findings e rejeita qualquer achado novo', { skip: skipReason }, () => {
+	withTmp((tmp) => {
+		assert.equal(runCheck(tmp, [], []).status, 0);
+		const current = [finding('artipacked', '.github/workflows/ci.yml', 16)];
+		const r = runCheck(tmp, current, []);
+		assert.equal(r.status, 1, 'baseline vazia não pode aceitar um achado novo');
+	});
+});
+
 test('linha deslocada +1 de um achado já na baseline => saída 1 (baseline casa por linha)', { skip: skipReason }, () => {
 	withTmp((tmp) => {
-		const entries = [...baselineEntries];
-		const [ident, path, row] = entries[0].split('|');
-		entries[0] = `${ident}|${path}|${Number(row) + 1}`;
-		const r = runCheck(tmp, findingsFromBaseline(entries));
+		const originalEntries = baselineEntries.length > 0
+			? [...baselineEntries]
+			: ['artipacked|.github/workflows/ci.yml|16'];
+		const currentEntries = [...originalEntries];
+		const [ident, path, row] = currentEntries[0].split('|');
+		currentEntries[0] = `${ident}|${path}|${Number(row) + 1}`;
+		const r = runCheck(tmp, findingsFromBaseline(currentEntries), originalEntries);
 		assert.equal(r.status, 1, 'deslocar a linha do achado deve falhar (a baseline é por linha)');
 	});
 });
