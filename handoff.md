@@ -6,7 +6,7 @@ mesma alteração** que mudar algo estrutural (regra do [AGENTS.md](AGENTS.md)).
 
 ## Estado depois da auditoria (2026-12)
 
-Este bloco resume o estado verificado em 2026-12-23; o histórico anterior é
+Este bloco resume o estado verificado em 2026-12-24; o histórico anterior é
 preservado abaixo. O relatório e as correções de conferência estão em
 [docs/auditoria-2026-12.md](docs/auditoria-2026-12.md).
 
@@ -43,8 +43,8 @@ preservado abaixo. O relatório e as correções de conferência estão em
 
 - A API usa `no-store` para respostas com status >= 400 e mantém o cache público
   dos sucessos. O bot foi para `2026-11-25` depois do smoke real nas duas datas;
-  o Pages continua em `2024-09-23` e segue pendente. Detalhes e as 85 flags:
-  [compatibilidade-bot-2026-11-25.md](docs/compatibilidade-bot-2026-11-25.md).
+  o Pages foi atualizado em PR próprio (PR 17, abaixo). Detalhes e as 85 flags do
+  bot: [compatibilidade-bot-2026-11-25.md](docs/compatibilidade-bot-2026-11-25.md).
 - **Dono:** depois do merge, aprovar o deploy do bot quando o workflow pedir e
   validar no Discord `/preco T4_BAG` e `/transmutar`.
 
@@ -85,6 +85,19 @@ preservado abaixo. O relatório e as correções de conferência estão em
   evento e o arquivo de gravação (`RecordPath`, definido por `-record`) para
   reavaliar a decisão. O arquivo bruto pode conter dados de jogadores.
 
+### PR 17 — compatibility_date das Pages (`chore/compat-pages`)
+
+- Bot, Pages e api-limiter estão em `2026-11-25`. O smoke real das Pages Functions
+  foi executado com a data antiga e com a nova, incluindo cache de erros, carga,
+  429, fail-closed e `_headers`; a avaliação das 85 flags e o probe do cache
+  concorrente estão em
+  [compatibilidade-pages-2026-11-25.md](docs/compatibilidade-pages-2026-11-25.md).
+  O teste das três datas lê os arquivos reais e não aceita comentário.
+- **Dono:** antes do merge, abrir o PREVIEW do Pages e conferir a página inicial,
+  uma busca de item e `/api/search?q=T4_BAG`; depois do merge, repetir a conferência
+  em produção. O deploy do Pages é automático; não fazer rollback manual sem
+  necessidade.
+
 ### Pendências aceitas
 
 **Dono**
@@ -109,8 +122,6 @@ preservado abaixo. O relatório e as correções de conferência estão em
   verdade.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
   Pages: não verificados em produção.
-- compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de
-  avaliação em PR próprio; não alterado no PR 13.
 
 ### Verificação e rollback
 
