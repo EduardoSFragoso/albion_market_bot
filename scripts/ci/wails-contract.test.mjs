@@ -59,16 +59,24 @@ for (const file of frontendFiles) {
 }
 
 const frontendEvents = new Set();
+const frontendListenedEvents = new Set();
+const frontendEmittedEvents = new Set();
 for (const file of frontendFiles) {
   const source = read(file);
-  for (const match of source.matchAll(/Events\.(?:On|Once|Emit)\s*\(\s*['"]([^'"]+)['"]/g)) {
-    frontendEvents.add(match[1]);
+  for (const match of source.matchAll(/Events\.(On|Once|Emit)\s*\(\s*['"]([^'"]+)['"]/g)) {
+    const method = match[1];
+    const event = match[2];
+    frontendEvents.add(event);
+    if (method === 'Emit') frontendEmittedEvents.add(event);
+    else frontendListenedEvents.add(event);
   }
 }
 const goSource = goFiles.map((file) => withoutGoComments(read(file))).join('\n');
 const goEmittedEvents = new Set(names(/\.Emit\s*\(\s*['"]([^'"]+)['"]/g, goSource));
-const goHeardEvents = new Set(names(/\.On\s*\(\s*['"]([^'"]+)['"]/g, goSource));
+const goHeardEvents = new Set(names(/\bEvent\.On\s*\(\s*['"]([^'"]+)['"]/g, goSource));
 const goRegisteredEvents = new Set(names(/RegisterEvent(?:\[[^\n]*\])?\s*\(\s*['"]([^'"]+)['"]/g, goSource));
+// RegisterEvent declara o tipo do evento, mas não produz uma emissão em tempo de
+// execução. Por isso, um evento ouvido pelo frontend precisa de um .Emit real.
 const goKnownEvents = new Set([...goEmittedEvents, ...goHeardEvents, ...goRegisteredEvents]);
 
 function display(path) {
@@ -126,8 +134,20 @@ test('eventos do frontend existem no Go e todo evento emitido pelo Go tem ouvint
   for (const event of frontendEvents) {
     assert.ok(goKnownEvents.has(event), `frontend usa o evento ${event}, mas ele não é registrado, emitido ou ouvido no Go`);
   }
+  for (const event of frontendListenedEvents) {
+    assert.ok(
+      goEmittedEvents.has(event),
+      `frontend ouve o evento ${event}, mas o Go não tem um .Emit("${event}") real; RegisterEvent não conta como emissão`,
+    );
+  }
+  for (const event of frontendEmittedEvents) {
+    assert.ok(
+      goHeardEvents.has(event),
+      `frontend emite o evento ${event}, mas o Go não tem um Event.On/listener para ele`,
+    );
+  }
   for (const event of goEmittedEvents) {
-    assert.ok(frontendEvents.has(event), `Go emite o evento ${event}, mas o frontend não o ouve`);
+    assert.ok(frontendListenedEvents.has(event), `Go emite o evento ${event}, mas o frontend não o ouve`);
   }
 });
 
