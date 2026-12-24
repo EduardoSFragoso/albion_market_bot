@@ -1,7 +1,7 @@
 # apps/web — Cloudflare Pages (site + API Functions)
 
 name = "albion-market-web"
-compatibility_date = "2024-09-23"
+compatibility_date = "2026-11-25"
 pages_build_output_dir = "dist"
 
 [vars]
