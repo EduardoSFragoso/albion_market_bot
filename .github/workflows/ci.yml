@@ -63,6 +63,10 @@ jobs:
       - name: Build do site (o que o Pages publica)
         run: npm run build:web
 
+      - name: Smoke das Pages Functions no workerd
+        run: npm run test:pages-runtime
+        timeout-minutes: 5
+
       - name: Bot — script de registro compila
         run: node --check apps/bot/scripts/register-commands.mjs
       - name: Testes dos scripts de CI
