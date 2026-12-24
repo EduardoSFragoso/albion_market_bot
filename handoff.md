@@ -23,8 +23,9 @@ preservado abaixo. O relatório e as correções de conferência estão em
 - **Desktop:** workflow **Desktop release** com prepare → build → verify-artifacts
   → publish, Environment `release`, checksum SHA-256 e atestado de procedência.
   O `workflow_dispatch` tem `modo=ensaio` (sem publicar) e `modo=publicar`; push
-  de tag `desktop-v*` também publica. O release v0.1.4 é anterior ao #118 e ao PR 14; um
-  release posterior é necessário para os uploaders e os arquivos privados.
+  de tag `desktop-v*` também publica. O release v0.1.4 é anterior ao #118, ao PR 14
+  e ao PR 18; um release posterior é necessário para os uploaders, os arquivos
+  privados e o Wails v3.1.0.
 - **Segurança:** CSP bloqueante no site e cabeçalhos de segurança na API;
   Security audit informativo e Dependabot completo. Detalhes em
   [docs/cabecalhos-de-seguranca.md](docs/cabecalhos-de-seguranca.md).
@@ -98,6 +99,21 @@ preservado abaixo. O relatório e as correções de conferência estão em
   em produção. O deploy do Pages é automático; não fazer rollback manual sem
   necessidade.
 
+### PR 18 — Wails v3.1.0 (`build/wails-3.1.0`)
+
+- O desktop foi atualizado para o par estável `wails/v3` `v3.1.0` +
+  `@wailsio/runtime` `3.1.0`, com bindings regenerados pela CLI da mesma versão.
+  As APIs usadas pelo app continuam presentes; não houve mudança manual em
+  `albiondata-client.go` nem nos usos de Events/Dialogs/Browser.
+- Os ignores do Dependabot para o Wails foram removidos. O teste
+  `scripts/ci/wails-contract.test.mjs` travou a consistência entre serviços Go,
+  bindings, eventos do frontend e versões do Go/npm.
+- O comando e a checklist manual estão em
+  [desktop-client/docs/migracao-wails-3.1.0.md](desktop-client/docs/migracao-wails-3.1.0.md).
+- **Dono:** execute a checklist no PowerShell antes do merge e reporte cada item.
+  A CI compila o app, mas não abre a interface; o app instalado só muda com um
+  release `desktop-v*` posterior.
+
 ### Pendências aceitas
 
 **Dono**
@@ -112,14 +128,13 @@ preservado abaixo. O relatório e as correções de conferência estão em
   `npm ci --prefix ../.. && npm run build:web --prefix ../..`; o README foi
   atualizado, mas a configuração effective do painel não foi auditada.
 - Releases do desktop: o app instalado continua antigo até instalar um release
-  `desktop-v*` posterior ao #118 e ao PR 14. O desktop-v0.1.4 é de 2026-12-19, é
-  anterior à migração NATS e não deve ser tratado como contendo esses consertos.
+  `desktop-v*` posterior ao #118, ao PR 14 e ao PR 18. O desktop-v0.1.4 é de
+  2026-12-19, é anterior à migração NATS e ao Wails v3.1.0 e não deve ser
+  tratado como contendo esses consertos.
 
 **Próxima IA (cada item em PR próprio, com passo 0 e mutação)**
 - Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa
   de compressão).
-- Atualização deliberada do Wails (wails/v3 e @wailsio/runtime) testando o app de
-  verdade.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
   Pages: não verificados em produção.
 
