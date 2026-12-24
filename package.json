@@ -19,7 +19,7 @@
     "test:api-rate-limit": "node --experimental-strip-types --test apps/api-limiter/test/worker.test.mjs apps/web/test/api-rate-limit.test.mjs",
     "test:web-format": "node --experimental-strip-types --test apps/web/test/format.test.mjs",
     "test:web-validation": "node --experimental-strip-types --test apps/web/test/api-validation.test.mjs apps/web/test/security-headers-api.test.mjs",
-    "test:ci-scripts": "node --test scripts/ci/changed-workers.test.mjs scripts/ci/deploy-workflow.test.mjs scripts/ci/assert-main-tip.test.mjs scripts/ci/dependabot-config.test.mjs scripts/ci/security-audit-workflow.test.mjs scripts/ci/zizmor-check.test.mjs scripts/ci/go-toolchain.test.mjs scripts/ci/resolve-release-tag.test.mjs scripts/ci/release-workflow.test.mjs scripts/ci/typescript-single-version.test.mjs scripts/ci/node-version.test.mjs scripts/ci/security-headers.test.mjs scripts/ci/html-csp-check.test.mjs",
+    "test:ci-scripts": "node --test scripts/ci/changed-workers.test.mjs scripts/ci/deploy-workflow.test.mjs scripts/ci/assert-main-tip.test.mjs scripts/ci/dependabot-config.test.mjs scripts/ci/security-audit-workflow.test.mjs scripts/ci/zizmor-check.test.mjs scripts/ci/go-toolchain.test.mjs scripts/ci/resolve-release-tag.test.mjs scripts/ci/release-workflow.test.mjs scripts/ci/typescript-single-version.test.mjs scripts/ci/node-version.test.mjs scripts/ci/security-headers.test.mjs scripts/ci/html-csp-check.test.mjs scripts/ci/compatibility-dates.test.mjs",
     "dev:web": "npm run dev --workspace @albion/web",
     "dev:bot": "npm run dev --workspace @albion/bot",
     "bot:register": "npm run register --workspace @albion/bot",
