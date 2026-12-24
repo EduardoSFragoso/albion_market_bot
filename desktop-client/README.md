@@ -107,14 +107,18 @@ Set-Location .\desktop-client\frontend
 npm ci       # uma vez, usando as versões do package-lock.json
 npm run build
 Set-Location ..
-& "$env:USERPROFILE\go\bin\wails3.exe" generate bindings ./...
+go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0 generate bindings ./...
 .\scripts\build-windows.ps1 -OutputPath .\bin\albion-market-archive.exe -Version dev
 ```
 
-Instale a CLI Wails compatível com `go install github.com/wailsapp/wails/v3/cmd/wails3@v3.0.0-beta.5`.
+A regeneração dos bindings usa a CLI da mesma versão do módulo Go (`v3.1.0`),
+sem exigir `wails3` instalado no PATH. Para instalá-la manualmente, use
+`go install github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0`.
 O script de build usa `go-winres` v0.3.3 via `go run` para embutir e conferir o
 ícone; o Go baixa a ferramenta para o cache de módulos, sem instalá-la no PATH.
-O executável é compilado, mas não iniciado.
+O executável é compilado, mas não iniciado. A migração para o par estável
+Wails `v3.1.0` + `@wailsio/runtime` `3.1.0` e a checklist de teste manual estão
+em [docs/migracao-wails-3.1.0.md](docs/migracao-wails-3.1.0.md).
 
 ## Publicar uma versão
 
