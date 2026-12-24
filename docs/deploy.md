@@ -139,12 +139,14 @@ npx wrangler kv namespace create USER_SETTINGS
   produção; nunca use uma data futura ou posterior à suportada pelo binário.
   Antes de mudar, revise as flags em
   https://developers.cloudflare.com/workers/configuration/compatibility-flags/
-  e rode `npm run test:bot-runtime` com a data antiga e de novo com a nova.
-  O smoke usa somente loopback, gera chaves fictícias e mata o processo e seus
-  filhos ao final. A avaliação completa das flags deste PR está em
-  [compatibilidade-bot-2026-11-25.md](compatibilidade-bot-2026-11-25.md).
-- O bot está em `2026-11-25`; o `apps/web/wrangler.toml` (Pages) continua em
-  `2024-09-23` e não foi alterado por este PR.
+  e rode `npm run test:bot-runtime` **e** `npm run test:pages-runtime` com a data
+  antiga e de novo com a nova. Os smokes usam somente loopback, geram dados
+  fictícios quando necessário e matam os processos e filhos ao final. As
+  avaliações estão em [compatibilidade-bot-2026-11-25.md](compatibilidade-bot-2026-11-25.md)
+  e [compatibilidade-pages-2026-11-25.md](compatibilidade-pages-2026-11-25.md).
+- Bot, Pages e api-limiter estão em `2026-11-25`; o teste
+  `scripts/ci/compatibility-dates.test.mjs` impede que uma das três datas fique
+  para trás ou seja mascarada por comentário.
 - Na API, respostas de sucesso mantêm
   `public, s-maxage=60, stale-while-revalidate=300`; respostas com status >= 400
   usam `no-store`.

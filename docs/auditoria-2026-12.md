@@ -20,7 +20,7 @@ Média
 
 Baixa
 - Site sem CSP, HSTS, X-Frame-Options, Permissions-Policy nem COOP; API sem nosniff e CSP restritiva. CSP primeiro em observação (#117), depois bloqueante (#119), com testes sobre o dist real e sobre o index.html.
-- compatibility_date do Worker do bot estava em 2024-09-23; atualizado para 2026-11-25 no PR 13 após revisar as 85 flags e rodar o smoke real nas duas datas. O compatibility_date do Pages permanece 2024-09-23 e segue pendente.
+- compatibility_date do Worker do bot estava em 2024-09-23; atualizado para 2026-11-25 no PR 13 após revisar as 85 flags e rodar o smoke real nas duas datas. O compatibility_date das Pages também foi para 2026-11-25 no PR 17, com a avaliação das flags, probe do cache concorrente e smokes antes/depois.
 - TypeScript misto (5.9.3 em web, bot e core; 7.0.2 no limitador): alinhado em 7.0.2, com engines do Node 24 (#112) e .node-version com `24` para o build do Pages (#116). O patch exato do Node usado no build do Pages não foi verificado no log do preview.
 - Docs desatualizados (KV, build:bot, caminho pessoal, token do Worker): #97, #98.
 - Testes de estrutura de workflows (permissões, SHAs, segredos, comentários) e baseline do zizmor: #100, #101, #107, #110.
@@ -38,7 +38,6 @@ Próxima IA (cada item em PR próprio, com passo 0 e mutação)
 - Atualização deliberada do Wails (wails/v3 e @wailsio/runtime) testando o app de verdade.
 - Websocket local do desktop (opt-in): escuta em todas as interfaces e o CheckOrigin dá panic com Origin ausente.
 - Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: não verificados em produção.
-- compatibility_date de 2024-09-23 do Worker do Pages (Pages): pendente de avaliação em PR próprio; não alterado no PR 13.
 
 ## Não verificado
 Limites do plano gratuito da Cloudflare, comportamento do Discord para menções em respostas de interação (só fonte secundária), latência real dos comandos síncronos do bot (limite de 3 s), caminho de pacote hostil de ponta a ponta com fragmentos pela rede real e pcap, código específico de Windows, a ACL efetiva da pasta de extração e o app Wails em execução, `go test -race`, e a leitura dos logs de build e de execução da Cloudflare (o auditor só viu o que o dono colou). Não há assinatura de código documentada no workflow de release: a integridade publicada é checksum SHA-256 e atestado de procedência do GitHub.
