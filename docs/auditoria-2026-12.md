@@ -34,10 +34,10 @@ Dono
 - Conferir no painel do Pages se o build command usa `npm ci --prefix ../.. && npm run build:web --prefix ../..`; o README foi atualizado, mas a configuração effective do painel não foi auditada.
 - Releases do desktop: o app instalado continua antigo até instalar um release `desktop-v*` posterior ao #118 e ao PR 14. O desktop-v0.1.4 é de 2026-12-19, é anterior à migração NATS e não deve ser tratado como contendo esses consertos.
 - No próximo release do desktop (ensaio primeiro), conferir os arquivos criados no PC do dono e a ACL da pasta de extração; os bits `FileMode` não são a proteção efetiva no Windows.
+- Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: protocolo e sonda no PR 19; a conclusão depende da medição manual do dono em [docs/limitador-medicao.md](limitador-medicao.md).
 Próxima IA (cada item em PR próprio, com passo 0 e mutação)
 - Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa de compressão).
 - Websocket local do desktop (opt-in): escuta em todas as interfaces e o CheckOrigin dá panic com Origin ausente.
-- Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: não verificados em produção.
 
 ## Não verificado
 Limites do plano gratuito da Cloudflare, comportamento do Discord para menções em respostas de interação (só fonte secundária), latência real dos comandos síncronos do bot (limite de 3 s), caminho de pacote hostil de ponta a ponta com fragmentos pela rede real e pcap, código específico de Windows, a ACL efetiva da pasta de extração e o app Wails em execução, `go test -race`, e a leitura dos logs de build e de execução da Cloudflare (o auditor só viu o que o dono colou). Não há assinatura de código documentada no workflow de release: a integridade publicada é checksum SHA-256 e atestado de procedência do GitHub.
