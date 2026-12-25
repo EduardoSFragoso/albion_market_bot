@@ -16,6 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 // Registra os testes de checkouts no test:ci-scripts sem alterar package.json.
 import './checkout-credentials.test.mjs';
+import './rate-limit-probe-suite.test.mjs';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const CHECK = join(ROOT, 'scripts', 'ci', 'zizmor-check.py');
