@@ -106,6 +106,27 @@ async function request(base, pathname, ip, options = {}) {
   });
 }
 
+// Regression of the local wiring only. Production rate-limit counters are
+// approximate and eventually consistent; these constants describe workerd local.
+const LOCAL_LIMIT = 60;
+const SEARCH_WEIGHT = 1;
+const RANK_WEIGHT = 10;
+const expectedFirst429 = (weight) => Math.floor(LOCAL_LIMIT / weight) + 1;
+
+async function measureFirst429(base, pathname, ip, expectedStatus, weight) {
+  const statuses = [];
+  for (let index = 1; index <= 100; index++) {
+    const response = await request(base, pathname, ip);
+    const status = response.status;
+    const body = await response.text();
+    statuses.push(status);
+    if (status === 429) return { first429: index, statuses };
+    assert.equal(status, expectedStatus, `${pathname}: status ${status}, esperado ${expectedStatus}`);
+    if (expectedStatus === 400) assert.equal(JSON.parse(body).error, 'invalid enchants');
+  }
+  throw new Error(`${pathname}: sem 429 após 100 requisições (peso ${weight})`);
+}
+
 const API_SECURITY = {
   'x-content-type-options': 'nosniff',
   'content-security-policy': "default-src 'none'; frame-ancestors 'none'",
@@ -239,6 +260,23 @@ try {
     console.log('aviso: o rate limit local não reproduziu 429; usando os testes existentes como prova');
     await runExistingRateLimitTests();
   }
+
+  const searchWeight = await measureFirst429(
+    pagesBase, '/api/search?q=T4_BAG', '198.51.100.201', 200, SEARCH_WEIGHT,
+  );
+  assert.equal(searchWeight.first429, expectedFirst429(SEARCH_WEIGHT));
+  assert.equal(searchWeight.first429 - 1, LOCAL_LIMIT / SEARCH_WEIGHT);
+
+  // invalid enchants is rejected after the limiter and before rankOpportunities/AODP.
+  const rankWeight = await measureFirst429(
+    pagesBase, '/api/rank?enchants=9', '198.51.100.202', 400, RANK_WEIGHT,
+  );
+  assert.equal(rankWeight.first429, expectedFirst429(RANK_WEIGHT));
+  assert.equal(rankWeight.first429 - 1, LOCAL_LIMIT / RANK_WEIGHT);
+  console.log('ok peso local no limitador ' + JSON.stringify({
+    search: { first429: searchWeight.first429, before429: searchWeight.first429 - 1 },
+    rank: { first429: rankWeight.first429, before429: rankWeight.first429 - 1 },
+  }));
 
   await assertApi(await request(missingBase, '/api/search?q=T4_BAG', '198.51.100.13'), 503, 'no-store');
   console.log('ok fail-closed sem o limitador');
