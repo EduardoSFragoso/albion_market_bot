@@ -114,6 +114,18 @@ preservado abaixo. O relatório e as correções de conferência estão em
   A CI compila o app, mas não abre a interface; o app instalado só muda com um
   release `desktop-v*` posterior.
 
+### PR 19 — medição do limitador (`docs/medicao-limitador`)
+
+- O smoke local prova a ligação do peso: 60 respostas de `/search` antes do primeiro
+  429 (requisição 61) e 6 respostas inválidas de `/rank` antes do primeiro 429
+  (requisição 7). Isso é regressão do workerd, não prova de produção.
+- A sonda manual e os testes com servidor falso estão em `scripts/ops/`; o protocolo,
+  as hipóteses de IP e a árvore de decisão estão em
+  [docs/limitador-medicao.md](docs/limitador-medicao.md).
+- **Dono:** execute o protocolo fora do horário de pico e reporte a tabela de
+  resultados. A conclusão sobre peso e identidade compartilhada depende dessa
+  medição; nenhum comportamento de produção foi alterado.
+
 ### Pendências aceitas
 
 **Dono**
@@ -135,8 +147,6 @@ preservado abaixo. O relatório e as correções de conferência estão em
 **Próxima IA (cada item em PR próprio, com passo 0 e mutação)**
 - Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa
   de compressão).
-- Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o
-  Pages: não verificados em produção.
 
 ### Verificação e rollback
 
