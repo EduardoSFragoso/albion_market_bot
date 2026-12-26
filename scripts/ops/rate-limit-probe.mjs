@@ -1,16 +1,22 @@
+import http from 'node:http';
+import https from 'node:https';
 import { resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 export const MAX_TOTAL_REQUESTS = 200;
+export const MAX_PHASE_REQUESTS = 70;
+export const DEFAULT_PHASE_C_REQUESTS = 8;
 export const REQUEST_TIMEOUT_MS = 15_000;
 export const WAIT_AFTER_PHASE_A_MS = 65_000;
 export const USER_AGENT = 'albion-market-bot-probe';
 export const CONSENT_FLAG = '--i-understand-this-consumes-my-own-ip-quota';
+export const NO_429_REUSED_MESSAGE = 'sem 429 em 8 requisições: com conexão reaproveitada isso indica que o peso NÃO foi aplicado OU que os contadores são por instância; repita com --fresh-connections e com 70 requisições na fase C';
+export const INTERLEAVED_429_MESSAGE = '429 intercalados indicam contadores por instância';
 
 const SEARCH_PATH = '/api/search?q=T4_BAG';
 // invalid enchants is rejected by the Function after the limiter and before AODP.
 const RANK_PATH = '/api/rank?enchants=9';
-const USAGE = `Uso: node scripts/ops/rate-limit-probe.mjs --site <URL> ${CONSENT_FLAG} [--allow-local]
+const USAGE = `Uso: node scripts/ops/rate-limit-probe.mjs --site <URL> ${CONSENT_FLAG} [--allow-local] [--fresh-connections]
 A sonda consome a cota de IP da rede usada e pode causar 429 por cerca de 60 s.`;
 
 export class ProbeUsageError extends Error {
@@ -45,7 +51,7 @@ export function validateSite(value, allowLocal = false) {
 }
 
 export function parseArgs(argv) {
-  const options = { site: null, consent: false, allowLocal: false };
+  const options = { site: null, consent: false, allowLocal: false, freshConnections: false };
   for (let index = 0; index < argv.length; index++) {
     const argument = argv[index];
     if (argument === '--site') {
@@ -55,6 +61,8 @@ export function parseArgs(argv) {
       options.consent = true;
     } else if (argument === '--allow-local') {
       options.allowLocal = true;
+    } else if (argument === '--fresh-connections') {
+      options.freshConnections = true;
     } else {
       throw new ProbeUsageError(`argumento desconhecido: ${argument}`);
     }
@@ -67,8 +75,18 @@ export function parseArgs(argv) {
   return options;
 }
 
-export function interpretWeight(first429A, first429C) {
-  if (!first429A || !first429C) return 'inconclusivo';
+export function interpretWeight(first429A, first429C, context = {}) {
+  const freshConnections = context.freshConnections === true;
+  const phaseCRequests = context.phaseCRequests
+    ?? (freshConnections ? MAX_PHASE_REQUESTS : DEFAULT_PHASE_C_REQUESTS);
+  const interleaved429 = context.interleaved429 === true;
+  if (!first429C) {
+    if (!freshConnections && phaseCRequests === DEFAULT_PHASE_C_REQUESTS) return NO_429_REUSED_MESSAGE;
+    const mode = freshConnections ? 'com conexões novas' : 'com conexão reaproveitada';
+    return `sem 429 em ${phaseCRequests} requisições ${mode}: os contadores aproximados por instância podem explicar o resultado`;
+  }
+  if (interleaved429) return INTERLEAVED_429_MESSAGE;
+  if (!first429A) return 'inconclusivo';
   if (first429A === first429C) return 'peso NÃO aplicado';
   // Around one tenth is the expected weighted result. The wide upper bound
   // accommodates the approximate nature of production counters.
@@ -86,6 +104,26 @@ function countStatuses(records) {
   return counts;
 }
 
+function statusRuns(records) {
+  const runs = [];
+  for (const record of records) {
+    const previous = runs.at(-1);
+    if (previous?.status === record.status) previous.count++;
+    else runs.push({ status: record.status, count: 1 });
+  }
+  return runs;
+}
+
+export function formatStatusBlocks(records) {
+  return statusRuns(records).map((run) => `${run.status}x${run.count}`).join(' ');
+}
+
+export function classify429(records) {
+  if (!records.some((record) => record.status === 429)) return 'sem 429';
+  const limitedRuns = statusRuns(records).filter((run) => run.status === 429);
+  return limitedRuns.length > 1 ? '429 intercalados' : '429 em bloco';
+}
+
 function phaseSummary(name, phase) {
   const counts = countStatuses(phase.records);
   const first = phase.records.find((record) => record.status === 429);
@@ -99,6 +137,8 @@ function phaseSummary(name, phase) {
     outros: counts.other,
     primeiro429: phase.first429 ?? '—',
     'retry-after': first?.retryAfter ?? '—',
+    blocos: formatStatusBlocks(phase.records),
+    padrao429: classify429(phase.records),
   };
 }
 
@@ -112,18 +152,70 @@ async function waitCountdown(milliseconds, sleep, logger) {
   }
 }
 
+// Node's fetch pools connections. The fresh mode uses a new, non-keep-alive
+// agent and an explicit Connection: close header for each request instead.
+function freshFetch(url, init) {
+  const transport = url.protocol === 'https:' ? https : http;
+  return new Promise((resolve, reject) => {
+    const agent = new transport.Agent({ keepAlive: false });
+    const request = transport.request(url, {
+      method: init.method,
+      headers: { ...init.headers, connection: 'close' },
+      agent,
+      signal: init.signal,
+    }, (response) => {
+      const chunks = [];
+      response.on('data', (chunk) => chunks.push(chunk));
+      response.on('end', () => {
+        const status = response.statusCode ?? 500;
+        const headers = new Headers();
+        for (const [name, value] of Object.entries(response.headers)) {
+          if (value === undefined) continue;
+          if (Array.isArray(value)) {
+            for (const item of value) headers.append(name, item);
+          } else {
+            headers.set(name, String(value));
+          }
+        }
+        const body = Buffer.concat(chunks);
+        try {
+          if (status < 200 || status > 599) throw new Error(`status HTTP inválido: ${status}`);
+          resolve(new Response([204, 205, 304].includes(status) ? null : body, { status, headers }));
+        } catch (error) {
+          reject(error);
+        } finally {
+          agent.destroy();
+        }
+      });
+      response.on('error', (error) => {
+        agent.destroy();
+        reject(error);
+      });
+    });
+    request.on('error', (error) => {
+      agent.destroy();
+      reject(error);
+    });
+    request.end();
+  });
+}
+
 export async function runProbe(options) {
   if (!options.consent) {
     throw new ProbeUsageError(`A flag ${CONSENT_FLAG} é obrigatória: esta sonda consome a cota de IP da sua rede`);
   }
   const site = validateSite(options.site, options.allowLocal);
-  const maxRequests = options.maxRequests ?? MAX_TOTAL_REQUESTS;
-  const phaseAMax = options.phaseAMax ?? 70;
-  const phaseCMax = options.phaseCMax ?? 8;
+  const freshConnections = options.freshConnections === true;
+  const maxRequests = Math.min(options.maxRequests ?? MAX_TOTAL_REQUESTS, MAX_TOTAL_REQUESTS);
+  const phaseAMax = Math.min(options.phaseAMax ?? MAX_PHASE_REQUESTS, MAX_PHASE_REQUESTS);
+  const phaseCDefault = freshConnections ? MAX_PHASE_REQUESTS : DEFAULT_PHASE_C_REQUESTS;
+  const phaseCMax = Math.min(options.phaseCMax ?? phaseCDefault, phaseCDefault);
   const afterFirst429 = options.afterFirst429 ?? 5;
   const waitMs = options.waitMs ?? WAIT_AFTER_PHASE_A_MS;
   const timeoutMs = options.requestTimeoutMs ?? REQUEST_TIMEOUT_MS;
-  const fetcher = options.fetchImpl ?? fetch;
+  const fetcher = freshConnections
+    ? (options.freshFetchImpl ?? options.fetchImpl ?? freshFetch)
+    : (options.fetchImpl ?? fetch);
   const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
   const logger = options.logger ?? console.log;
   let totalRequests = 0;
@@ -138,7 +230,11 @@ export async function runProbe(options) {
     try {
       response = await fetcher(new URL(pathname, site), {
         method: 'GET',
-        headers: { 'user-agent': USER_AGENT, accept: 'application/json' },
+        headers: {
+          'user-agent': USER_AGENT,
+          accept: 'application/json',
+          ...(freshConnections ? { connection: 'close' } : {}),
+        },
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (error) {
@@ -168,11 +264,11 @@ export async function runProbe(options) {
       const record = await request(SEARCH_PATH, 'A', index);
       records.push(record);
       if (record.status === 429) {
-        first429 = index;
-        break;
+        if (first429 === null) first429 = index;
+        if (!freshConnections) break;
       }
     }
-    if (first429 !== null) {
+    if (!freshConnections && first429 !== null) {
       for (let extra = 1; extra <= afterFirst429; extra++) {
         const record = await request(SEARCH_PATH, 'A', records.length + 1);
         records.push(record);
@@ -188,8 +284,8 @@ export async function runProbe(options) {
       const record = await request(RANK_PATH, 'C', index);
       records.push(record);
       if (record.status === 429) {
-        first429 = index;
-        break;
+        if (first429 === null) first429 = index;
+        if (!freshConnections) break;
       }
     }
     return { name: 'C', records, first429 };
@@ -198,20 +294,42 @@ export async function runProbe(options) {
   const phaseAResult = await phaseA();
   await waitCountdown(waitMs, sleep, logger);
   const phaseCResult = await phaseC();
-  const interpretation = interpretWeight(phaseAResult.first429, phaseCResult.first429);
+  const interleavedPhases = [phaseAResult, phaseCResult]
+    .filter((phase) => classify429(phase.records) === '429 intercalados')
+    .map((phase) => phase.name);
+  const interpretation = interpretWeight(phaseAResult.first429, phaseCResult.first429, {
+    freshConnections,
+    phaseCRequests: phaseCResult.records.length,
+    interleaved429: interleavedPhases.includes('C'),
+  });
+  const phaseNote = interleavedPhases.includes('A')
+    ? `; ${INTERLEAVED_429_MESSAGE} (fase A)`
+    : '';
   const phases = { A: phaseAResult, C: phaseCResult };
   const summary = [
     phaseSummary('A', phaseAResult),
-    { fase: 'B (espera)', requisicoes: 0, '200': 0, '400': 0, '429': 0, '5xx': 0, outros: 0, primeiro429: '—', 'retry-after': '—' },
+    { fase: 'B (espera)', requisicoes: 0, '200': 0, '400': 0, '429': 0, '5xx': 0, outros: 0, primeiro429: '—', 'retry-after': '—', blocos: '—', padrao429: '—' },
     phaseSummary('C', phaseCResult),
   ];
-  return { phases, summary, interpretation, totalRequests };
+  return {
+    phases,
+    summary,
+    interpretation: `${interpretation}${phaseNote}`,
+    totalRequests,
+    freshConnections,
+    interleavedPhases,
+  };
 }
 
 export function printReport(result, logger = console.log) {
   logger('Resumo da sonda:');
   console.table(result.summary);
   for (const phase of Object.values(result.phases)) {
+    const phaseResult = result.summary.find((entry) => entry.fase === phase.name);
+    logger(`Fase ${phase.name}: ${phaseResult.blocos} — ${phaseResult.padrao429}`);
+    if (phaseResult.padrao429 === '429 intercalados') {
+      logger(`${INTERLEAVED_429_MESSAGE} (fase ${phase.name})`);
+    }
     logger(`Responses da fase ${phase.name}:`);
     console.table(phase.records.map((record) => ({
       fase: record.phase,
