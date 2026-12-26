@@ -34,7 +34,7 @@ Dono
 - Conferir no painel do Pages se o build command usa `npm ci --prefix ../.. && npm run build:web --prefix ../..`; o README foi atualizado, mas a configuração effective do painel não foi auditada.
 - Releases do desktop: o app instalado continua antigo até instalar um release `desktop-v*` posterior ao #118 e ao PR 14. O desktop-v0.1.4 é de 2026-12-19, é anterior à migração NATS e não deve ser tratado como contendo esses consertos.
 - No próximo release do desktop (ensaio primeiro), conferir os arquivos criados no PC do dono e a ACL da pasta de extração; os bits `FileMode` não são a proteção efetiva no Windows.
-- Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: protocolo e sonda no PR 19; a conclusão depende da medição manual do dono em [docs/limitador-medicao.md](limitador-medicao.md).
+- Peso do /rank no limitador (delta) e identidade por IP no tráfego do bot para o Pages: medição manual do dono em 2026-12-26 registrada em [docs/limitador-medicao.md](limitador-medicao.md). Decisão: **risco aceito** para o contador aproximado por instância (hipótese), com a prova local do peso no PR 19 (#135) e a sonda revisada neste PR 20. A medição do bot no Discord não foi feita; reabrir somente com aumento de chamadas ao AODP, relatos de usuários ou picos de requisições por IP.
 Próxima IA (cada item em PR próprio, com passo 0 e mutação)
 - Atualizar nats.go além da v1.25.0 (hoje é a última antes da dependência externa de compressão).
 - Websocket local do desktop (opt-in): escuta em todas as interfaces e o CheckOrigin dá panic com Origin ausente.
