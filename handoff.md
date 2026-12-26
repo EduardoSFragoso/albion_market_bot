@@ -122,9 +122,22 @@ preservado abaixo. O relatório e as correções de conferência estão em
 - A sonda manual e os testes com servidor falso estão em `scripts/ops/`; o protocolo,
   as hipóteses de IP e a árvore de decisão estão em
   [docs/limitador-medicao.md](docs/limitador-medicao.md).
-- **Dono:** execute o protocolo fora do horário de pico e reporte a tabela de
-  resultados. A conclusão sobre peso e identidade compartilhada depende dessa
-  medição; nenhum comportamento de produção foi alterado.
+- A medição manual foi feita pelo dono em 2026-12-26; os resultados e a decisão de
+  risco aceito estão registrados no PR 20. Nenhum comportamento de produção foi
+  alterado.
+
+### PR 20 — resultado da medição do limitador (`docs/limitador-resultado`)
+
+- A sonda ganhou `--fresh-connections`, com `Connection: close` e agente sem
+  keep-alive por requisição, além de blocos de status e interpretação revisada para
+  contadores aproximados por instância.
+- O dono mediu em 2026-12-26: a leitura antiga de peso não aplicado foi revista;
+  a hipótese é que conexões novas alcancem instâncias diferentes. A medição do bot
+  no Discord não foi feita e não há sinal de abuso.
+- **Decisão do dono: RISCO ACEITO.** Um Durable Object para contagem exata foi
+  descartado por complexidade e custo de uma chamada extra por requisição. Reabrir
+  somente com aumento de chamadas ao AODP, relatos de usuários ou picos por IP.
+  Detalhes em [docs/limitador-medicao.md](docs/limitador-medicao.md).
 
 ### Pendências aceitas
 
