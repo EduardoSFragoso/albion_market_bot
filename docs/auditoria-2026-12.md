@@ -78,7 +78,7 @@ Este relatório substitui a lista anterior de pendências; o histórico permanec
 - Pacote hostil de ponta a ponta pela rede real, com pcap; menções no Discord conforme a documentação oficial.
 - `go test -race`, logs de build/execução da Cloudflare e o patch exato do Node usado no preview do Pages.
 - Comportamento específico do Windows além do teste manual do release 0.2.0; ACL efetiva da pasta de extração.
-- Abertura do app e atestado foram confirmados pelo dono, não indipendentemente por este agente.
+- Abertura do app e atestado foram confirmados pelo dono, não independentemente por este agente.
 - A medição do limitador no tráfego real do bot no Discord não foi executada.
 
 ## 6. Como reverter
