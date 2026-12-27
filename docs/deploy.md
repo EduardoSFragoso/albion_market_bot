@@ -68,7 +68,7 @@ npm run bot:register
 **Nada a fazer**: PRs que tocam `apps/web/` (funções da API ou interface) sobem
 sozinhos quando o merge entra na `main`. Acompanhar o build no dashboard
 (Workers & Pages → `albion-market-web` → Deployments) e verificar o healthcheck
-depois: `https://albion-market-web.pages.dev/api/` deve listar todos os
+depois: `https://<seu-site>.example.com/api/` deve listar todos os
 endpoints vigentes.
 
 - **Node do build fixado por arquivo**: o painel do projeto não gerencia
@@ -218,7 +218,7 @@ concorrência nunca acumula runs cuja ordem fique ambígua.
 
 ## 7. Verificação pós-deploy
 
-- Healthcheck da API: `curl https://albion-market-web.pages.dev/api/`
+- Healthcheck da API: `curl https://<seu-site>.example.com/api/`
 - Logs ao vivo do bot: `cd apps/bot && npx wrangler tail --format pretty`
   (usar um comando no Discord e ver a interação chegar)
 - Última versão publicada: `cd apps/bot && npx wrangler deployments list`

@@ -64,7 +64,7 @@ Configurações de conta/dashboard **o agente não altera** — propõe, a pesso
 - **CORS das functions:** hoje `*` (sem cookies). Confira sempre que uma rota nova for criada:
 
 ```bash
-curl -s -D - -o /dev/null -H 'Origin: https://evil.example' https://SEU-SITE.pages.dev/api/? | grep -i access-control
+curl -s -D - -o /dev/null -H 'Origin: https://evil.example' https://SEU-SITE.example.com/api/? | grep -i access-control
 ```
 
   Se um dia houver autenticação/cookies, trocar `*` pela origem exata.

@@ -13,3 +13,7 @@ assert.ok(
   pkg.scripts['test:ci-scripts']?.includes('scripts/ops/rate-limit-probe.test.mjs'),
   'test:ci-scripts deve incluir scripts/ops/rate-limit-probe.test.mjs',
 );
+assert.ok(
+  pkg.scripts['test:ci-scripts']?.includes('scripts/ci/docs-hygiene.test.mjs'),
+  'test:ci-scripts deve incluir scripts/ci/docs-hygiene.test.mjs',
+);

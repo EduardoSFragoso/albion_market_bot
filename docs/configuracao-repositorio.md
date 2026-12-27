@@ -16,7 +16,7 @@ serve de guia de bootstrap; não repita passos de criação em uma instalação 
 
 ```bash
 # na raiz do repositório
-git remote add origin git@github.com:SEU-USUARIO/albion_market_bot.git   # ou https
+git remote add origin https://github.com/SEU-USUARIO/albion_market_bot.git
 git push -u origin main
 ```
 
@@ -129,8 +129,8 @@ Se algo desses aparecer versionado: remover do índice (`git rm --cached`), comm
 ## 7. Cloudflare: configuração atual e bootstrap
 
 Configuração deste projeto: Pages `albion-market-web`, site em
-`https://albion-market-web.pages.dev`, root `apps/web`, build
-`npm install --prefix ../.. && npm run build:web --prefix ../..`, saída `dist` e
+`https://<seu-site>.example.com`, root `apps/web`, build
+`npm ci --prefix ../.. && npm run build:web --prefix ../..`, saída `dist` e
 `AODP_SERVER=west`. O Pages também empacota `apps/web/functions`; o binding `API_LIMITER`
 chama o Worker privado `albion-market-api-limiter`. Merge em `main` inicia o deploy
 automático do Pages.

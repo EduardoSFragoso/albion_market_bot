@@ -38,7 +38,7 @@ cp .dev.vars.example .dev.vars   # rode dentro de apps/bot; arquivo local ignora
 ```
 
 > **SITE_URL** deve apontar para o deploy do site no Cloudflare Pages
-> (produção: `https://albion-market-web.pages.dev`, ou uma URL de preview).
+> (produção: `https://<seu-site>.example.com`, ou uma URL de preview).
 > Só troque via `wrangler.toml` se quiser outro destino; em `.dev.vars` use
 > `http://127.0.0.1:8788` para testar contra um `wrangler dev` do `apps/web`.
 
@@ -81,7 +81,7 @@ npx wrangler deploy    # ou: npm run deploy --workspace @albion/bot
 ```
 
 Depois do primeiro deploy, cole a URL do worker (ex.
-`https://albion-market-bot.seu-subdominio.workers.dev/`) em
+`https://<seu-worker>.example.com/`) em
 **Interactions Endpoint URL** no portal. O Discord chama essa URL com o PING
 inicial — o worker responde `{"type":1}`.
 
