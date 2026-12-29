@@ -59,7 +59,7 @@ npm run dev:web      # Vite interface at http://localhost:5173 (no Pages Functio
 To use the API together with the site, also see the section below "To test the API locally with the site";
 it starts the limiter Worker and the local Pages Functions.
 
-TypeScript is single at the monorepo root (`7.0.2`); the workspaces consume the
+TypeScript is single at the monorepo root (`7.1.2`); the workspaces consume the
 same version. To validate changes locally (Node 24, as in CI):
 
 ```bash
@@ -92,7 +92,7 @@ cd apps/api-limiter && npm run dev
 cd apps/web && npm run build && npx wrangler pages dev dist --service API_LIMITER=albion-market-api-limiter --port 8788
 ```
 
-The limiter's `workers.dev` is disabled; the Pages Function calls it via Service Binding.
+The limiter's public URL is disabled; the Pages Function calls it via Service Binding.
 The initial limit is 60 units per minute per IP; `/api/rank` costs 10. The counter
 is approximate per Cloudflare locale and shared IPs share the same quota.
 
@@ -126,7 +126,7 @@ to `main`: `cd apps/web && npm run build && npx wrangler pages deploy dist`.)
 
 ```bash
 cd apps/bot
-# local .dev.vars (not going to git): DISCORD_BOT_TOKEN=..., DISCORD_PUBLIC_KEY=..., DISCORD_APPLICATION_ID=..., SITE_URL=https://<your-site>.pages.dev
+# local .dev.vars (not going to git): DISCORD_BOT_TOKEN=..., DISCORD_PUBLIC_KEY=..., DISCORD_APPLICATION_ID=..., SITE_URL=https://<your-site>.example.com
 npm run register          # registers the bot commands with Discord (uses DISCORD_BOT_TOKEN from .dev.vars/env, only on this machine)
 npm run deploy            # npx wrangler deploy
 ```
@@ -135,7 +135,7 @@ npm run deploy            # npx wrangler deploy
    registers the commands — the Worker code does not read it.
 
 3. In the Developer Portal → General Information, paste the **Public Key** (check against wrangler.toml) and:
-   - **Interactions Endpoint URL**: `https://albion-market-bot.<your-subdomain>.workers.dev`
+   - **Interactions Endpoint URL**: `https://<your-worker>.example.com`
 
 Workers deploy is automatic via GitHub Actions when there is a push to `main`
 that affects `apps/bot` or `apps/api-limiter`: the **Deploy Workers** workflow uses the

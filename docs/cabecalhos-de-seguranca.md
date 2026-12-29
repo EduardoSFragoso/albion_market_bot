@@ -39,8 +39,8 @@ Mensagens com `[Report Only]` não devem existir nesta versão.
 Conferir pelos cabeçalhos:
 
 ```bash
-curl -sI https://<seu-site>.pages.dev/ | grep -i "content-security\|x-frame\|strict-transport\|x-content"
-curl -sI https://<seu-site>.pages.dev/api/ | grep -i "content-security\|x-content\|referrer\|cross-origin"
+curl -sI https://<seu-site>.example.com/ | grep -i "content-security\|x-frame\|strict-transport\|x-content"
+curl -sI https://<seu-site>.example.com/api/ | grep -i "content-security\|x-content\|referrer\|cross-origin"
 ```
 
 No site estático você deve ver `content-security-policy` (bloqueante) e **não**
