@@ -126,6 +126,13 @@ preservado abaixo. O relatório final e as correções de conferência estão em
   Este PR não cria tag, release nem deploy; o app instalado só muda com um release
   `desktop-v*` posterior.
 
+### Correção de vulnerabilidade npm — `ws` (`fix/npm-ws-dos`)
+
+- O override restrito `miniflare.ws` para `8.23.4` corrige o achado de DoS sem
+  downgrade do Wrangler; o lock resolve `node_modules/ws` na versão corrigida.
+- `npm audit` da raiz e do frontend desktop passaram sem vulnerabilidades; o smoke
+  real das Pages Functions e a suíte de scripts continuaram verdes.
+
 ### PR 19 — medição do limitador (`docs/medicao-limitador`)
 
 - O smoke local prova a ligação do peso: 60 respostas de `/search` antes do primeiro
