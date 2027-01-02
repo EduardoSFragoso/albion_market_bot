@@ -29,6 +29,11 @@
     "tsx": "^4.23.16",
     "typescript": "^7.1.2"
   },
+  "overrides": {
+    "miniflare": {
+      "ws": "8.23.4"
+    }
+  },
   "engines": {
     "node": ">=24"
   }
