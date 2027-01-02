@@ -10,7 +10,7 @@ release. O app não publica nem instala atualizações por conta própria.
 Pré-requisitos: Go 1.27.5+ (a versão mínima é a diretiva `go` de `go.mod`,
 usada pela CI e pelo release via `go-version-file`), Node.js 24+, npm, WebView2
 Runtime e Npcap em modo compatível com WinPcap. Os bindings são regenerados com
-a CLI Wails `v3.1.0` via `go run`, sem exigir instalação no PATH. Na raiz do monorepo, gere os
+a CLI Wails `v3.2.0` via `go run`, sem exigir instalação no PATH. Na raiz do monorepo, gere os
 dados de itens se quiser nomes localizados; essa etapa requer rede:
 
 ```powershell
@@ -24,7 +24,7 @@ Set-Location frontend
 npm ci
 npm run build
 Set-Location ..
-go run github.com/wailsapp/wails/v3/cmd/wails3@v3.1.0 generate bindings ./...
+go run github.com/wailsapp/wails/v3/cmd/wails3@v3.2.0 generate bindings ./...
 .\scripts\build-windows.ps1 -OutputPath .\bin\albion-market-archive.exe -Version dev
 ```
 
