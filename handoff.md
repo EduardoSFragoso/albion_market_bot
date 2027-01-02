@@ -113,6 +113,19 @@ preservado abaixo. O relatório final e as correções de conferência estão em
   manualmente com sucesso; o atestado foi confirmado pelo dono. A CI compila o app,
   mas não abre a interface; detalhes individuais da checklist não foram reexecutados aqui.
 
+### PR combinado — Wails v3.2.0 (`build/wails-3.2.0-combined`)
+
+- Combina os PRs #140 e #141: o desktop passa ao par `wails/v3` `v3.2.0` +
+  `@wailsio/runtime` `3.2.0`, com a CLI da mesma versão usada para regenerar os
+  bindings. O PR #139 é independente e já está mergeado.
+- Não houve mudança manual em `albiondata-client.go` nem diff semântico nos
+  bindings. O comando, as dependências e a checklist manual estão em
+  [desktop-client/docs/migracao-wails-3.2.0.md](desktop-client/docs/migracao-wails-3.2.0.md);
+  o documento 3.1.0 permanece como histórico.
+- **Dono:** executar a checklist do Windows antes do merge e reportar cada item.
+  Este PR não cria tag, release nem deploy; o app instalado só muda com um release
+  `desktop-v*` posterior.
+
 ### PR 19 — medição do limitador (`docs/medicao-limitador`)
 
 - O smoke local prova a ligação do peso: 60 respostas de `/search` antes do primeiro
