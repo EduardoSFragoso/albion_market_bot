@@ -133,6 +133,13 @@ preservado abaixo. O relatório final e as correções de conferência estão em
 - `npm audit` da raiz e do frontend desktop passaram sem vulnerabilidades; o smoke
   real das Pages Functions e a suíte de scripts continuaram verdes.
 
+### Correção de vulnerabilidade Go — `x/crypto` (`fix/go-x-crypto`)
+
+- `golang.org/x/crypto` foi atualizado de `v0.57.0` para `v0.62.0`; `x/term` e
+  `x/text` acompanharam as dependências, sem mudança no código do app.
+- O `govulncheck -show verbose ./...` passou sem achados, inclusive no módulo
+  requerido que antes aparentava o aviso de `openpgp`.
+
 ### PR 19 — medição do limitador (`docs/medicao-limitador`)
 
 - O smoke local prova a ligação do peso: 60 respostas de `/search` antes do primeiro
